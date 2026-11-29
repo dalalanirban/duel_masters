@@ -74,6 +74,14 @@ interface DuelArenaProps {
   presetDecks?: Deck[];
   cardMap?: Map<string, CardDefinition>;
   onNavigateToBuilder?: () => void;
+  /**
+   * When set, the arena resolves this opponent deck by name (from the available
+   * opponent decks) and restarts with it — used by the Match History "Rematch"
+   * action. Cleared once resolved via `onRematchResolved`.
+   */
+  pendingRematchDeckName?: string | null;
+  /** Called once a pending rematch deck has been resolved (found or fell back). */
+  onRematchResolved?: () => void;
 }
 
 type ArenaAction = GameAction | { type: 'RESET_GAME'; playerDeck: Deck; opponentDeck: Deck };
@@ -90,7 +98,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   savedDecks,
   presetDecks,
   cardMap,
-  onNavigateToBuilder
+  onNavigateToBuilder,
+  pendingRematchDeckName,
+  onRematchResolved
 }) => {
   const resolvedPresetDecks = useMemo(
     () => presetDecks ?? getRegisteredCardCatalog()?.presetDecks ?? [],
@@ -276,6 +286,48 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       );
     }
   }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck]);
+
+  // Resolve a pending rematch deck requested from the Match History tab.
+  // Matches by name against available opponent decks; falls back to the first
+  // available deck when not found. Clears the pending request once resolved so
+  // the rematch duel itself is recorded too.
+  useEffect(() => {
+    if (!pendingRematchDeckName) return;
+
+    const normalized = pendingRematchDeckName.trim().toLowerCase();
+    const chosen = availableOpponentDecks.find(
+      (deck) => deck.name.trim().toLowerCase() === normalized
+    );
+    const target =
+      chosen ?? availableOpponentDecks[0] ?? resolvedPresetDecks[0];
+    if (!target) return;
+
+    setVfxClearSignal((s) => s + 1);
+    setSelectedPlayerDeck(defaultPlayerDeck);
+    setSelectedOpponentDeck(target);
+    setSelectedAttackerId(null);
+    setSelectedShieldIndices([]);
+    setEvolutionCandidate(null);
+    setSpellCandidate(null);
+    setBlockerArenaSelection(false);
+    setTriggerTargetSelection(null);
+    setManaPaymentCandidate(null);
+    setInspectedCreature(null);
+    setHoveredCreature(null);
+    dispatch({
+      type: 'RESET_GAME',
+      playerDeck: defaultPlayerDeck,
+      opponentDeck: target
+    });
+    onRematchResolved?.();
+  }, [
+    pendingRematchDeckName,
+    availableOpponentDecks,
+    resolvedPresetDecks,
+    defaultPlayerDeck,
+    dispatch,
+    onRematchResolved
+  ]);
 
   const isPresentingRef = useRef(isPresenting);
   isPresentingRef.current = isPresenting;

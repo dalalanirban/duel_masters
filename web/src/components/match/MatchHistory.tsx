@@ -310,3 +310,5 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
     </div>
   );
 };
+
+export default MatchHistory;

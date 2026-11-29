@@ -38,9 +38,9 @@ export function useMatchHistory(): MatchHistoryState {
     setMatches(prev => addMatch(params, prev));
   }, []);
 
-  const deleteMatch = useCallback((id: string) => {
+  const handleDeleteMatch = useCallback((id: string) => {
     setMatches(prev => deleteMatch(id, prev));
   }, []);
 
-  return { matches, recordMatch, deleteMatch };
+  return { matches, recordMatch, deleteMatch: handleDeleteMatch };
 }
