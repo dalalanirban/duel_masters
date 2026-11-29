@@ -63,6 +63,8 @@ import {
   type AudioEngine
 } from '../../audio/AudioEngine.ts';
 import { StageAnchorRegistry } from '../../vfx/anchorRegistry.ts';
+import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
+import { buildMatchRecord } from './matchRecordFactory.ts';
 
 const LazyThreeVfxStage = React.lazy(() => import('../../vfx/ThreeVfxStage.tsx'));
 
@@ -253,6 +255,27 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     onBeatStart: handleBeatStart,
     onInstantUiTick: handleInstantUiTick
   });
+
+  // Record finished duels into match history exactly once per game.
+  const { recordMatch } = useMatchHistory();
+  const recordedMatchRef = useRef<boolean>(false);
+
+  // Reset the "recorded" flag whenever a game ends (winner cleared on restart).
+  useEffect(() => {
+    if (state.winner === null) {
+      recordedMatchRef.current = false;
+    }
+  }, [state.winner]);
+
+  // Record a match the moment a winner is decided (null -> value transition).
+  useEffect(() => {
+    if (state.winner !== null && !recordedMatchRef.current) {
+      recordedMatchRef.current = true;
+      recordMatch(
+        buildMatchRecord(state, selectedPlayerDeck.name, selectedOpponentDeck.name)
+      );
+    }
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck]);
 
   const isPresentingRef = useRef(isPresenting);
   isPresentingRef.current = isPresenting;
