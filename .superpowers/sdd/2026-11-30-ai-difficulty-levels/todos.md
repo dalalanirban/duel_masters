@@ -1,0 +1,4 @@
+- [ ] Task 1: AI difficulty config + error helper (aiDifficulty.ts)
+- [ ] Task 2: Wire difficulty into getAiAction (ai.ts)
+- [ ] Task 3: Difficulty selector in UtilityCornerPill (UtilityCornerPill.tsx, DuelArena.tsx)
+- [ ] Task 4: Full test sweep + build
