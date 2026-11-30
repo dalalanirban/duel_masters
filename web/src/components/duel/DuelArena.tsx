@@ -6,6 +6,7 @@ import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../en
 import { initializeGame } from '../../engine/state';
 import { step } from '../../engine/reducer';
 import { getAiAction } from '../../engine/ai';
+import type { AiDifficulty } from '../../engine/aiDifficulty';
 import {
   canPayManaCost,
   getEffectiveManaCost,
@@ -170,6 +171,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const stageRootRef = useRef<HTMLDivElement | null>(null);
   const anchorRegistry = useMemo(() => new StageAnchorRegistry(), []);
   const [visualMode, setVisualMode] = useState<VisualMode>(() => resolveInitialVisualMode());
+  const [difficulty, setDifficulty] = useState<AiDifficulty>('challenging');
   const [audioMuted, setAudioMuted] = useState<boolean>(() => {
     try {
       return typeof window !== 'undefined' && window.localStorage.getItem(AUDIO_MUTED_STORAGE_KEY) === 'true';
@@ -686,11 +688,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       return;
     }
 
-    const action = getAiAction(current, 'opponent');
+    const action = getAiAction(current, 'opponent', difficulty);
     if (action) {
       dispatch(action);
     }
-  }, [canonicalStateRef, dispatch]);
+  }, [canonicalStateRef, dispatch, difficulty]);
 
   // Auto-play timer loop for opponent (paused while presentation beats play or deck blocker active)
   useEffect(() => {
@@ -1594,6 +1596,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               isLogExpanded={isDesktopLogExpanded}
               onToggleLogRail={() => setIsDesktopLogExpanded((e) => !e)}
               logCount={state.actionLog.length}
+              difficulty={difficulty}
+              onDifficultyChange={setDifficulty}
             />
           </div>
 

@@ -1,16 +1,30 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  GraduationCap,
   Layers,
   RotateCcw,
+  Skull,
+  SlidersHorizontal,
   Sparkles,
+  Sword,
   Volume2,
   VolumeX,
   Zap,
   PanelLeft,
-  ScrollText,
-  SlidersHorizontal
+  ScrollText
 } from 'lucide-react';
 import type { VisualMode } from '../../presentation/types.ts';
+import { AI_DIFFICULTIES, type AiDifficulty } from '../../engine/aiDifficulty.ts';
+
+// Map the icon *names* declared in `AI_DIFFICULTIES` to real lucide-react
+// components, keeping this module free of any assumption about which icon is
+// used for which level.
+const DIFFICULTY_ICON: Record<string, React.ElementType> = {
+  GraduationCap,
+  Sword,
+  Skull,
+  Zap
+};
 
 export interface UtilityCornerPillProps {
   visualMode: VisualMode;
@@ -28,6 +42,8 @@ export interface UtilityCornerPillProps {
   onToggleLogRail?: () => void;
   logCount?: number;
   className?: string;
+  difficulty?: AiDifficulty;
+  onDifficultyChange?: (next: AiDifficulty) => void;
 }
 
 export const UtilityCornerPill: React.FC<UtilityCornerPillProps> = ({
@@ -45,8 +61,23 @@ export const UtilityCornerPill: React.FC<UtilityCornerPillProps> = ({
   isLogExpanded,
   onToggleLogRail,
   logCount = 0,
-  className = ''
+  className = '',
+  difficulty = 'challenging',
+  onDifficultyChange
 }) => {
+  const [isDifficultyOpen, setIsDifficultyOpen] = useState(false);
+  const difficultyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isDifficultyOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (difficultyRef.current && !difficultyRef.current.contains(e.target as Node)) {
+        setIsDifficultyOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isDifficultyOpen]);
   const [isVolumeOpen, setIsVolumeOpen] = useState(false);
   const volumePopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -133,6 +164,57 @@ export const UtilityCornerPill: React.FC<UtilityCornerPillProps> = ({
           <span>Drama</span>
         </button>
       </div>
+
+      {/* AI Difficulty Selector */}
+      {onDifficultyChange && (
+        <div ref={difficultyRef} className="relative flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setIsDifficultyOpen((o) => !o)}
+            title="Set AI Difficulty"
+            aria-label="AI Difficulty"
+            aria-expanded={isDifficultyOpen}
+            className={`flex items-center gap-1 px-2 py-1 rounded-full border transition-colors cursor-pointer ${
+              isDifficultyOpen
+                ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300 hover:text-rose-300'
+            }`}
+          >
+            <SlidersHorizontal className="w-2.5 h-2.5" />
+            <span className="hidden sm:inline font-cinzel font-bold text-[10px] uppercase tracking-wider">
+              {AI_DIFFICULTIES.find((d) => d.id === difficulty)?.label ?? 'Challenging'}
+            </span>
+          </button>
+
+          {isDifficultyOpen && (
+            <div className="absolute right-0 top-full mt-2 w-40 p-1.5 rounded-xl bg-slate-950/95 border border-slate-700/90 shadow-2xl backdrop-blur-md z-50 flex flex-col gap-0.5">
+              {AI_DIFFICULTIES.map((level) => {
+                const Icon = DIFFICULTY_ICON[level.icon];
+                if (!Icon) return null;
+                return (
+                  <button
+                    key={level.id}
+                    type="button"
+                    onClick={() => {
+                      onDifficultyChange(level.id);
+                      setIsDifficultyOpen(false);
+                    }}
+                    aria-label={`Set AI Difficulty to ${level.label}`}
+                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-cinzel font-bold transition-all cursor-pointer ${
+                      difficulty === level.id
+                        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/50'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-rose-300'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    <span>{level.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Audio Mute & Volume Popover */}
       <div ref={volumePopoverRef} className="relative flex items-center gap-0.5">
