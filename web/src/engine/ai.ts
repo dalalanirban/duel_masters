@@ -31,6 +31,8 @@ import {
   isCreatureMandatoryAttacker,
   normalizeRace
 } from './cardUtils.ts';
+import { getAiLevelConfig, shouldAiError, type AiDifficulty } from './aiDifficulty.ts';
+import { buildOpponentModel } from './opponentModel.ts';
 
 /**
  * Intelligent AI player step generator.
@@ -81,12 +83,27 @@ function shouldAiSkipSpell(
   return false;
 }
 
-export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): GameAction | null {
-  if (Boolean(state.winner)) return null;
-
+/**
+ * Core AI decision path for a single difficulty profile. The `config` toggles
+ * degrade decision quality per level (decline blocks, skip spells/tap abilities,
+ * shallow combat) and the `adaptive` flag enables within-game opponent-model
+ * reactions. Difficulty only ever *degrades* quality — it never produces an
+ * illegal action.
+ */
+function getAiActionInternal(
+  state: GameState,
+  aiPlayer: PlayerId,
+  difficulty: AiDifficulty
+): GameAction | null {
   const defendingPlayer: PlayerId = aiPlayer === 'player' ? 'opponent' : 'player';
   const aiState = state.players[aiPlayer];
   const oppState = state.players[defendingPlayer];
+
+  // Difficulty profile: drives per-decision toggles and the error-rate knob.
+  const config = getAiLevelConfig(difficulty);
+  // Within-game opponent model (Insane-only): no persistence, derived from the
+  // board on every call so adaptation survives a mid-match difficulty change.
+  const opponentModel = config.adaptive ? buildOpponentModel(state, aiPlayer) : null;
 
   // 1. Pending interactions
   if (state.pendingInteraction) {
@@ -116,6 +133,12 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         };
       }
       const candidateBlockers = mandatoryBlockers.length > 0 ? mandatoryBlockers : validBlockers;
+
+      // Beginner (smartBlocking=false) declines every non-forced block, even a
+      // winning one. Forced blocks (mandatory `blocksIfAble`) still resolve.
+      if (!config.smartBlocking) {
+        return { type: 'DECLARE_BLOCK', player: aiPlayer, blockerId: null };
+      }
 
       const attacker = oppState.battleZone.find((c) => c.instanceId === interaction.attackerId);
       const attPower = attacker
@@ -506,43 +529,46 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       }
 
       // 2. Cast affordable spell that satisfies preconditions & valid targets
-      for (const item of aiState.hand) {
-        if (!item.card.type.includes('Spell')) continue;
-        if (!canPayManaCost(aiState.manaZone, item.card, aiState.battleZone, oppState.battleZone)) {
-          continue;
-        }
-        if (!canCastSpell(state, aiPlayer, item.card).allowed) {
-          continue;
-        }
-
-        const req = getSpellTargetRequirement(item.card, aiState, oppState);
-        if (shouldAiSkipSpell(item.card, aiState, oppState, req)) {
-          continue;
-        }
-
-        let targets: string[] | undefined;
-        if (req.minTargets > 0 || (req.requiresTarget && req.validTargetIds.length > 0)) {
-          const oppTargets = oppState.battleZone.filter((c) =>
-            req.validTargetIds.includes(c.instanceId)
-          );
-          if (oppTargets.length > 0) {
-            oppTargets.sort(
-              (a, b) =>
-                getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-                getCreatureEffectivePower(a, false, oppState, aiState, false, state)
-            );
-            targets = oppTargets.slice(0, req.maxTargets).map((c) => c.instanceId);
-          } else {
-            targets = req.validTargetIds.slice(0, req.maxTargets);
+      // Beginner (castSpells=false) never casts spells.
+      if (config.castSpells) {
+        for (const item of aiState.hand) {
+          if (!item.card.type.includes('Spell')) continue;
+          if (!canPayManaCost(aiState.manaZone, item.card, aiState.battleZone, oppState.battleZone)) {
+            continue;
           }
-        }
+          if (!canCastSpell(state, aiPlayer, item.card).allowed) {
+            continue;
+          }
 
-        return {
-          type: 'CAST_SPELL',
-          player: aiPlayer,
-          cardInstanceId: item.instanceId,
-          targets
-        };
+          const req = getSpellTargetRequirement(item.card, aiState, oppState);
+          if (shouldAiSkipSpell(item.card, aiState, oppState, req)) {
+            continue;
+          }
+
+          let targets: string[] | undefined;
+          if (req.minTargets > 0 || (req.requiresTarget && req.validTargetIds.length > 0)) {
+            const oppTargets = oppState.battleZone.filter((c) =>
+              req.validTargetIds.includes(c.instanceId)
+            );
+            if (oppTargets.length > 0) {
+              oppTargets.sort(
+                (a, b) =>
+                  getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
+                  getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+              );
+              targets = oppTargets.slice(0, req.maxTargets).map((c) => c.instanceId);
+            } else {
+              targets = req.validTargetIds.slice(0, req.maxTargets);
+            }
+          }
+
+          return {
+            type: 'CAST_SPELL',
+            player: aiPlayer,
+            cardInstanceId: item.instanceId,
+            targets
+          };
+        }
       }
 
       return { type: 'PASS_PHASE', player: aiPlayer };
@@ -562,7 +588,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           canCreatureAttack(state, c, undefined, aiPlayer).valid
       );
 
-      if (!hasMandatoryPending) {
+      // Beginner (activateTapAbilities=false) never taps/activates tap abilities.
+      if (config.activateTapAbilities && !hasMandatoryPending) {
         const tapCandidate = aiState.battleZone.find((c) => {
           if (!canActivateTapAbility(state, c, aiPlayer).valid) return false;
           const n = getCardCapabilities(c.card).nameLower;
@@ -635,17 +662,24 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
             attPower > getCreatureEffectivePower(c, false, oppState, aiState, false, state)
         );
         if (beatableTargets.length > 0) {
-          beatableTargets.sort(
-            (a, b) =>
-              getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-              getCreatureEffectivePower(a, false, oppState, aiState, false, state)
-          );
-          return {
-            type: 'DECLARE_ATTACK',
-            player: aiPlayer,
-            attackerInstanceId: attacker.instanceId,
-            target: { type: 'creature', instanceId: beatableTargets[0].instanceId }
-          };
+          // Adaptive (Insane): if the opponent is hoarding removal (lots of
+          // unspent mana, few creatures), avoid committing a creature into their
+          // board when we can instead chip a shield — preserving board strength.
+          if (opponentModel?.removalThreat && unbrokenShields.length > 0) {
+            // defer to the shield strategy below
+          } else {
+            beatableTargets.sort(
+              (a, b) =>
+                getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
+                getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+            );
+            return {
+              type: 'DECLARE_ATTACK',
+              player: aiPlayer,
+              attackerInstanceId: attacker.instanceId,
+              target: { type: 'creature', instanceId: beatableTargets[0].instanceId }
+            };
+          }
         }
 
         // Strategy 3: Attack shield(s) if legal
@@ -695,4 +729,245 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
     default:
       return { type: 'END_TURN', player: aiPlayer };
   }
+}
+
+/**
+ * A naive-but-legal action, used when a difficulty level's `errorRate` fires.
+ * It reuses the engine's canonical legality helpers (`canCreatureAttack`,
+ * `canCastSpell`, `canPayManaCost`) so it never produces an illegal move — it
+ * only ever makes a *worse* choice: declining blocks, charging/casting the
+ * cheapest affordable card, attacking with the weakest creature into the
+ * weakest target, or declining optional effects.
+ */
+function getNaiveLegalAction(state: GameState, aiPlayer: PlayerId): GameAction | null {
+  const aiState = state.players[aiPlayer];
+  const oppState = state.players[aiPlayer === 'player' ? 'opponent' : 'player'];
+
+  // Pending interactions: make the most conservative legal choice.
+  if (state.pendingInteraction) {
+    const interaction = state.pendingInteraction;
+
+    if (
+      (interaction.type === 'BLOCK_DECLARATION' ||
+        interaction.type === 'BLOCKER_CHOICE') &&
+      interaction.defendingPlayer === aiPlayer
+    ) {
+      return { type: 'DECLARE_BLOCK', player: aiPlayer, blockerId: null };
+    }
+
+    if (interaction.type === 'TARGET_SELECTION' && interaction.player === aiPlayer) {
+      const oppTargets = oppState.battleZone.filter((c) =>
+        interaction.validTargetIds.includes(c.instanceId)
+      );
+      let selected: string[];
+      if (oppTargets.length > 0) {
+        // Naive: pick the lowest-value targets.
+        oppTargets.sort(
+          (a, b) =>
+            getCreatureEffectivePower(a, false, oppState, aiState, false, state) -
+            getCreatureEffectivePower(b, false, oppState, aiState, false, state)
+        );
+        selected = oppTargets
+          .slice(0, Math.min(interaction.maxTargets || 1, oppTargets.length))
+          .map((c) => c.instanceId);
+      } else {
+        const needed = Math.min(interaction.minTargets || 0, interaction.validTargetIds.length);
+        selected = interaction.validTargetIds.slice(0, needed);
+      }
+      return { type: 'SELECT_TARGETS', player: aiPlayer, selectedIds: selected };
+    }
+
+    if (interaction.type === 'OPTIONAL_CHOICE' && interaction.player === aiPlayer) {
+      // Naive: decline draws / shield sacrifices; the saver/gigaberos cases are
+      // already gated by their own value checks above, so a blanket decline is
+      // legal and conservative.
+      return { type: 'RESOLVE_OPTIONAL_CHOICE', player: aiPlayer, accept: false };
+    }
+
+    if (interaction.type === 'SILENT_SKILL_CHOICE' && interaction.player === aiPlayer) {
+      return { type: 'RESOLVE_SILENT_SKILL_CHOICE', player: aiPlayer, activate: false };
+    }
+
+    if (
+      (interaction.type === 'SHIELD_TRIGGER_RESOLUTION' ||
+        interaction.type === 'SHIELD_TRIGGER_CHOICE') &&
+      interaction.player === aiPlayer
+    ) {
+      const triggers = interaction.triggers || [];
+      if (triggers.length === 0) {
+        return null;
+      }
+      return {
+        type: 'RESOLVE_SHIELD_TRIGGER',
+        player: aiPlayer,
+        shieldId: triggers[0].shieldId,
+        activate: false
+      };
+    }
+
+    if (interaction.type === 'DECK_SEARCH' && interaction.player === aiPlayer) {
+      return { type: 'RESOLVE_DECK_SEARCH', player: aiPlayer, selectedCardInstanceId: null };
+    }
+
+    if (interaction.type === 'ZONE_SELECTION' && interaction.player === aiPlayer) {
+      return {
+        type: 'RESOLVE_ZONE_SELECTION',
+        player: aiPlayer,
+        selectedIds: [],
+        selectedRace: interaction.raceOptions?.[0] || '2000'
+      };
+    }
+  }
+
+  // If not the AI's turn, no action.
+  if (state.activePlayer !== aiPlayer) {
+    return null;
+  }
+
+  switch (state.phase) {
+    case 'MANA_CHARGE': {
+      if (!aiState.manaChargedThisTurn && aiState.hand.length > 0) {
+        // Naive: charge the cheapest affordable card.
+        const sortedHand = [...aiState.hand].sort(
+          (a, b) => a.card.manaCost - b.card.manaCost
+        );
+        const pick = sortedHand.find((c) =>
+          canPayManaCost(aiState.manaZone, c.card, aiState.battleZone, oppState.battleZone)
+        );
+        if (pick) {
+          return { type: 'CHARGE_MANA', player: aiPlayer, cardInstanceId: pick.instanceId };
+        }
+      }
+      return { type: 'PASS_PHASE', player: aiPlayer };
+    }
+
+    case 'MAIN': {
+      // Naive: summon the cheapest affordable creature, else cast the cheapest
+      // affordable spell, else pass.
+      for (const item of aiState.hand) {
+        if (!item.card.type.includes('Creature')) continue;
+        if (
+          canSummonCreature(state, aiPlayer, item.card).allowed &&
+          canPayManaCost(aiState.manaZone, item.card, aiState.battleZone, oppState.battleZone)
+        ) {
+          return { type: 'SUMMON_CREATURE', player: aiPlayer, cardInstanceId: item.instanceId };
+        }
+      }
+      for (const item of aiState.hand) {
+        if (!item.card.type.includes('Spell')) continue;
+        if (
+          canPayManaCost(aiState.manaZone, item.card, aiState.battleZone, oppState.battleZone) &&
+          canCastSpell(state, aiPlayer, item.card).allowed
+        ) {
+          return { type: 'CAST_SPELL', player: aiPlayer, cardInstanceId: item.instanceId };
+        }
+      }
+      return { type: 'PASS_PHASE', player: aiPlayer };
+    }
+
+    case 'ATTACK': {
+      const eligible = aiState.battleZone.filter((c) =>
+        canCreatureAttack(state, c, undefined, aiPlayer).valid
+      );
+      if (eligible.length === 0) {
+        return { type: 'END_TURN', player: aiPlayer };
+      }
+      // Naive: attack with the weakest attacker.
+      const attacker = [...eligible].sort(
+        (a, b) =>
+          getCreatureEffectivePower(a, true, aiState, oppState, false, state) -
+          getCreatureEffectivePower(b, true, aiState, oppState, false, state)
+      )[0];
+
+      const unbrokenShields = oppState.shields
+        .map((s, index) => ({ s, index }))
+        .filter((x) => !x.s.isBroken);
+
+      // Naive: hit the player if unshielded, else the weakest creature, else a shield.
+      if (
+        unbrokenShields.length === 0 &&
+        canCreatureAttack(state, attacker, { type: 'player' }, aiPlayer).valid
+      ) {
+        return {
+          type: 'DECLARE_ATTACK',
+          player: aiPlayer,
+          attackerInstanceId: attacker.instanceId,
+          target: { type: 'player' }
+        };
+      }
+
+      const legalCreatures = oppState.battleZone.filter((c) =>
+        canCreatureAttack(state, attacker, { type: 'creature', instanceId: c.instanceId }, aiPlayer)
+          .valid
+      );
+      if (legalCreatures.length > 0) {
+        legalCreatures.sort(
+          (a, b) =>
+            getCreatureEffectivePower(a, false, oppState, aiState, false, state) -
+            getCreatureEffectivePower(b, false, oppState, aiState, false, state)
+        );
+        return {
+          type: 'DECLARE_ATTACK',
+          player: aiPlayer,
+          attackerInstanceId: attacker.instanceId,
+          target: { type: 'creature', instanceId: legalCreatures[0].instanceId }
+        };
+      }
+
+      if (unbrokenShields.length > 0) {
+        const breakerCount = getCreatureBreakerCount(
+          attacker,
+          aiState.battleZone,
+          oppState.battleZone,
+          state,
+          aiPlayer
+        );
+        const targetIndices = unbrokenShields.slice(0, breakerCount).map((x) => x.index);
+        const shieldTarget: AttackTarget = {
+          type: 'shield',
+          index: targetIndices[0],
+          indices: targetIndices
+        };
+        if (canCreatureAttack(state, attacker, shieldTarget, aiPlayer).valid) {
+          return {
+            type: 'DECLARE_ATTACK',
+            player: aiPlayer,
+            attackerInstanceId: attacker.instanceId,
+            target: shieldTarget
+          };
+        }
+      }
+
+      return { type: 'END_TURN', player: aiPlayer };
+    }
+
+    default:
+      return { type: 'END_TURN', player: aiPlayer };
+  }
+}
+
+/**
+ * Public AI entry point. Applies the requested `difficulty` profile.
+ *
+ * Difficulty only ever *degrades* decision quality: when the level's
+ * `errorRate` fires, the smart action is replaced with a naive-but-legal one
+ * (`getNaiveLegalAction`). It never produces an illegal action, and changing
+ * difficulty mid-match takes effect on the AI's next call.
+ *
+ * @param state   current game state
+ * @param aiPlayer the AI's player id
+ * @param difficulty one of 'beginner' | 'easy' | 'challenging' | 'insane' (default 'challenging')
+ */
+export function getAiAction(
+  state: GameState,
+  aiPlayer: PlayerId = 'opponent',
+  difficulty: AiDifficulty = 'challenging'
+): GameAction | null {
+  if (Boolean(state.winner)) return null;
+
+  const smart = getAiActionInternal(state, aiPlayer, difficulty);
+  if (smart && shouldAiError(difficulty)) {
+    return getNaiveLegalAction(state, aiPlayer);
+  }
+  return smart;
 }

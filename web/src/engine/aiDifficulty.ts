@@ -25,6 +25,12 @@ export interface AiLevelConfig {
   castSpells: boolean;
   /** How deeply the AI evaluates combat. */
   combatDepth: 'none' | 'greedy' | 'optimal';
+  /**
+   * Whether the AI builds and reacts to an in-game opponent model (within-game
+   * adaptation). Insane-only: it reads the opponent's board/mana each turn and
+   * adjusts its posture. Challenging stays byte-identical to the current bot.
+   */
+  adaptive: boolean;
 }
 
 /**
@@ -51,28 +57,32 @@ const CONFIG_TABLE: Record<AiDifficulty, AiLevelConfig> = {
     activateTapAbilities: false,
     smartBlocking: false,
     castSpells: false,
-    combatDepth: 'none'
+    combatDepth: 'none',
+    adaptive: false
   },
   easy: {
     errorRate: 0.35,
     activateTapAbilities: false,
     smartBlocking: true,
     castSpells: true,
-    combatDepth: 'greedy'
+    combatDepth: 'greedy',
+    adaptive: false
   },
   challenging: {
     errorRate: 0.0,
     activateTapAbilities: true,
     smartBlocking: true,
     castSpells: true,
-    combatDepth: 'optimal'
+    combatDepth: 'optimal',
+    adaptive: false
   },
   insane: {
     errorRate: 0.0,
     activateTapAbilities: true,
     smartBlocking: true,
     castSpells: true,
-    combatDepth: 'optimal'
+    combatDepth: 'optimal',
+    adaptive: true
   }
 };
 
