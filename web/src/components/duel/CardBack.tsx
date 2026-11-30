@@ -6,6 +6,8 @@ export interface CardBackProps {
   title?: string;
   'data-vfx-id'?: string;
   children?: React.ReactNode;
+  /** Flip the artwork 180° so it reads from the owner's perspective (opponent cards). */
+  rotate?: boolean;
 }
 
 /**
@@ -18,7 +20,8 @@ export const CardBack: React.FC<CardBackProps> = ({
   className = '',
   title,
   'data-vfx-id': vfxId,
-  children
+  children,
+  rotate = false
 }) => {
   return (
     <div
@@ -30,7 +33,7 @@ export const CardBack: React.FC<CardBackProps> = ({
       <img
         src="/cards/card-back.jpg"
         alt=""
-        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+        className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${rotate ? 'rotate-180' : ''}`}
         aria-hidden="true"
       />
 

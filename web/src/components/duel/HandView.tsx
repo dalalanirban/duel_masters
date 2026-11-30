@@ -80,6 +80,7 @@ export const HandView: React.FC<HandViewProps> = ({
             <CardBack
               data-vfx-id={`hand-card-${item.instanceId || idx}`}
               variant="compact"
+              rotate={isOpponent}
               className="w-5 h-7 sm:w-6 sm:h-[34px] md:w-7 md:h-[38px] rounded-[3px]"
             />
           </m.div>
