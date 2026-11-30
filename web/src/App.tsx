@@ -1,5 +1,5 @@
-import React, { useState, useEffect, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw } from 'lucide-react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, History } from 'lucide-react';
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
@@ -7,16 +7,20 @@ import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
+const loadMatchHistory = () => import('./components/match/MatchHistory');
 
 const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
+const LazyMatchHistory = React.lazy(loadMatchHistory);
 
-type ActiveTab = 'explorer' | 'duel';
+type ActiveTab = 'explorer' | 'duel' | 'matchHistory';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
   const tab = new URLSearchParams(window.location.search).get('tab');
-  return tab === 'duel' ? 'duel' : 'explorer';
+  if (tab === 'duel') return 'duel';
+  if (tab === 'matchHistory') return 'matchHistory';
+  return 'explorer';
 }
 
 const ExplorerLoadingSkeleton: React.FC = () => (
@@ -59,6 +63,22 @@ const DuelLoadingSkeleton: React.FC = () => (
       </div>
     </div>
     <div className="h-24 rounded-2xl bg-slate-900/70 border border-slate-800/75 animate-pulse" />
+  </div>
+);
+
+const MatchHistoryLoadingSkeleton: React.FC = () => (
+  <div
+    data-testid="match-history-loading-skeleton"
+    className="flex flex-col gap-4 animate-pulse max-w-3xl mx-auto w-full"
+  >
+    <div className="h-28 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
+    <div className="h-14 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
+    {Array.from({ length: 4 }).map((_, idx) => (
+      <div
+        key={idx}
+        className="h-32 rounded-2xl bg-slate-900/70 border border-slate-800/70"
+      />
+    ))}
   </div>
 );
 
@@ -107,6 +127,21 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
     onNotify('Decklist copied to clipboard!');
   };
 
+  // Pending rematch deck requested from the Match History tab. When set, the
+  // Duel Arena resolves it (by name) against the available opponent decks and
+  // restarts with that deck, so the rematch itself is recorded too.
+  const [rematchDeckName, setRematchDeckName] = useState<string | null>(null);
+
+  const handleRematch = useCallback(
+    (opponentDeckName: string) => {
+      setRematchDeckName(opponentDeckName);
+      onSelectTab('duel');
+    },
+    [onSelectTab]
+  );
+
+  const clearRematch = useCallback(() => setRematchDeckName(null), []);
+
   return (
     <>
       {activeTab !== 'duel' && (
@@ -127,13 +162,23 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
       >
         <ChunkErrorBoundary
           key={`${activeTab}-${tabRetryKey}`}
-          label={activeTab === 'duel' ? 'Duel Battle Arena' : 'Card Explorer'}
+          label={
+            activeTab === 'duel'
+              ? 'Duel Battle Arena'
+              : activeTab === 'matchHistory'
+                ? 'Match History'
+                : 'Card Explorer'
+          }
           fullViewport={activeTab === 'duel'}
           onRetry={onRetryTab}
         >
           <Suspense
             fallback={
-              activeTab === 'duel' ? <DuelLoadingSkeleton /> : <ExplorerLoadingSkeleton />
+              activeTab === 'duel'
+                ? <DuelLoadingSkeleton />
+                : activeTab === 'matchHistory'
+                  ? <MatchHistoryLoadingSkeleton />
+                  : <ExplorerLoadingSkeleton />
             }
           >
             {activeTab === 'explorer' ? (
@@ -160,6 +205,8 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                 onExportText={handleExportText}
                 onNotify={onNotify}
               />
+            ) : activeTab === 'matchHistory' ? (
+              <LazyMatchHistory onRematch={handleRematch} />
             ) : (
               <LazyDuelArena
                 activeDeck={activeDeck}
@@ -167,6 +214,8 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                 presetDecks={catalog.presetDecks}
                 cardMap={catalog.cardMap}
                 onNavigateToBuilder={() => onSelectTab('explorer')}
+                pendingRematchDeckName={rematchDeckName}
+                onRematchResolved={clearRematch}
               />
             )}
           </Suspense>
@@ -235,6 +284,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('matchHistory')}
+          className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
+            activeTab === 'matchHistory'
+              ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <History className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">Match History</span>
+          <span className="lg:hidden">History</span>
         </button>
       </nav>
 
