@@ -1,4 +1,4 @@
-- [ ] Task 1: AI difficulty config + error helper (aiDifficulty.ts)
-- [ ] Task 2: Wire difficulty into getAiAction (ai.ts)
-- [ ] Task 3: Difficulty selector in UtilityCornerPill (UtilityCornerPill.tsx, DuelArena.tsx)
-- [ ] Task 4: Full test sweep + build
+- [x] Task 1: AI difficulty config + error helper (aiDifficulty.ts) — commit 0ac8b2c
+- [x] Task 2: Wire difficulty into getAiAction (ai.ts) — commit f458a23
+- [x] Task 3: Difficulty selector in UtilityCornerPill (UtilityCornerPill.tsx, DuelArena.tsx) — commit 8c6822e
+- [x] Task 4: Full test sweep + build — 496/496 PASS, tsc clean, build clean
