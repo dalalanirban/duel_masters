@@ -285,7 +285,8 @@ export function isWaveStrikerUnblockable(
   friendlyZone: CreatureInstance[] = [],
   opponentZone: CreatureInstance[] = [],
   attackerState?: PlayerState,
-  defenderState?: PlayerState
+  defenderState?: PlayerState,
+  state?: GameState
 ): boolean {
   if (!isWaveStrikerConditionMet([friendlyZone, opponentZone])) return false;
   if (getCardCapabilities(attacker.card).nameLower.includes('ninja pumpkin')) {
@@ -294,7 +295,9 @@ export function isWaveStrikerUnblockable(
       blocker,
       false,
       defenderState ?? { battleZone: opponentZone } as PlayerState,
-      attackerState ?? { battleZone: friendlyZone } as PlayerState
+      attackerState ?? { battleZone: friendlyZone } as PlayerState,
+      state ? state.activePlayer !== blocker.owner : true,
+      state
     );
     return blockerPower <= 5000;
   }
@@ -1207,6 +1210,13 @@ export function getCreatureEffectivePower(
     extraAttackerBonus += fireCount * 1000;
   }
 
+  const resolvedIsOpponentsTurn =
+    isOpponentsTurn !== undefined
+      ? isOpponentsTurn
+      : state?.activePlayer
+      ? state.activePlayer !== creature.owner
+      : false;
+
   const aura = calculateContinuousAuraPower(
     creature,
     isAttacking,
@@ -1214,7 +1224,7 @@ export function getCreatureEffectivePower(
     oZone,
     playerState,
     opponentState,
-    isOpponentsTurn,
+    resolvedIsOpponentsTurn,
     state,
     battlingCreature
   );
@@ -1450,7 +1460,8 @@ export function canCreatureIndividuallyBlock(
       attackerState.battleZone,
       defenderState.battleZone,
       attackerState,
-      defenderState
+      defenderState,
+      state
     )
   ) {
     return false;
@@ -1545,7 +1556,10 @@ export function canCreatureBeAttackedBy(
     };
   }
 
-  if (defCaps.cantBeAttackedByDragon && hasDragonRace(getCreatureRaces(attacker))) {
+  if (
+    (defCaps.cantBeAttackedByDragon || defCaps.nameLower.includes('misha')) &&
+    hasDragonRace(getCreatureRaces(attacker))
+  ) {
     return {
       allowed: false,
       reason: `${defender.card.name} cannot be attacked by Dragons.`
@@ -1615,7 +1629,14 @@ export function canCreatureAttack(
   const allBZ = [...activePlayer.battleZone, ...defendingPlayer.battleZone];
   const hasNariel = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('nariel'));
   if (hasNariel && !ignorePreventionForPlayers) {
-    const curPower = getCreatureEffectivePower(attacker, false, activePlayer, defendingPlayer, false, state);
+    const curPower = getCreatureEffectivePower(
+      attacker,
+      false,
+      activePlayer,
+      defendingPlayer,
+      state.activePlayer !== attacker.owner,
+      state
+    );
     if (curPower >= 3000) {
       return {
         valid: false,

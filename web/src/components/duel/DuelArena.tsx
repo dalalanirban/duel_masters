@@ -4,6 +4,11 @@ import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/rea
 import type { Deck, CardDefinition } from '../../types/card';
 import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
 import { initializeGame } from '../../engine/state';
+import {
+  flipStartingCoin,
+  resolveStartingPlayerFromToss,
+  type CoinTossOutcome
+} from '../../engine/coinToss';
 import { step } from '../../engine/reducer';
 import { getAiAction } from '../../engine/ai';
 import {
@@ -44,6 +49,7 @@ import { OptionalChoiceModal } from './OptionalChoiceModal';
 import { DeckSearchModal } from './DeckSearchModal';
 import { ZoneSelectionModal } from './ZoneSelectionModal';
 import { SilentSkillModal } from './SilentSkillModal';
+import { CoinTossModal } from './CoinTossModal';
 import { MidlineControlAnchor } from './MidlineControlAnchor.tsx';
 import { UtilityCornerPill } from './UtilityCornerPill.tsx';
 import { PlayerClockBadge } from './PlayerClockBadge.tsx';
@@ -84,11 +90,18 @@ interface DuelArenaProps {
   onRematchResolved?: () => void;
 }
 
-type ArenaAction = GameAction | { type: 'RESET_GAME'; playerDeck: Deck; opponentDeck: Deck };
+type ArenaAction =
+  | GameAction
+  | { type: 'RESET_GAME'; playerDeck: Deck; opponentDeck: Deck; startingPlayer?: PlayerId };
 
 const arenaReducer = (currentState: GameState, action: ArenaAction): GameState => {
   if (action.type === 'RESET_GAME') {
-    return initializeGame(action.playerDeck, action.opponentDeck, 'player', { interactiveHuman: true });
+    return initializeGame(
+      action.playerDeck,
+      action.opponentDeck,
+      action.startingPlayer ?? 'player',
+      { interactiveHuman: true }
+    );
   }
   return step(currentState, action as GameAction);
 };
@@ -148,6 +161,23 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   const fallbackPresetDeck = availableOpponentDecks[0] ?? resolvedPresetDecks[0];
   const isDeckBlocked = isActiveDeckIllegal && !usingPresetFallback;
+
+  const [coinToss, setCoinToss] = useState<{ outcome: CoinTossOutcome; isFlipping: boolean } | null>(() =>
+    isActiveDeckIllegal ? null : { outcome: flipStartingCoin(), isFlipping: true }
+  );
+
+  const startNewCoinToss = useCallback(() => {
+    setToastMessage(null);
+    setCoinToss({ outcome: flipStartingCoin(), isFlipping: true });
+  }, []);
+
+  useEffect(() => {
+    if (!coinToss?.isFlipping) return;
+    const timer = setTimeout(() => {
+      setCoinToss((prev) => (prev ? { ...prev, isFlipping: false } : null));
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [coinToss?.isFlipping]);
 
   // Select which deck player and opponent use (never initialize a duel with an undersized <40 or >4-copy deck)
   const defaultPlayerDeck = useMemo(
@@ -318,6 +348,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       playerDeck: defaultPlayerDeck,
       opponentDeck: target
     });
+    startNewCoinToss();
     onRematchResolved?.();
   }, [
     pendingRematchDeckName,
@@ -325,6 +356,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     resolvedPresetDecks,
     defaultPlayerDeck,
     dispatch,
+    startNewCoinToss,
     onRematchResolved
   ]);
 
@@ -451,12 +483,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // Turn change impact banner
   useEffect(() => {
+    if (isDeckBlocked || coinToss !== null) {
+      setTurnBanner(null);
+      return;
+    }
     setTurnBanner({ turn: state.turn, player: state.activePlayer });
     const timer = setTimeout(() => {
       setTurnBanner(null);
     }, 1400);
     return () => clearTimeout(timer);
-  }, [state.turn, state.activePlayer]);
+  }, [state.turn, state.activePlayer, isDeckBlocked, coinToss]);
 
   // Evolution bait mode (supports both standard 1-bait and Vortex 2-bait evolutions)
   const [evolutionCandidate, setEvolutionCandidate] = useState<{
@@ -614,7 +650,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setInspectedCreature(null);
     setHoveredCreature(null);
     dispatch({ type: 'RESET_GAME', playerDeck: selectedPlayerDeck, opponentDeck: selectedOpponentDeck });
-  }, [selectedPlayerDeck, selectedOpponentDeck, dispatch]);
+    startNewCoinToss();
+  }, [selectedPlayerDeck, selectedOpponentDeck, dispatch, startNewCoinToss]);
 
   // AI Battle Deck selection handler
   const handleSelectOpponentDeck = useCallback(
@@ -640,9 +677,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         playerDeck: selectedPlayerDeck,
         opponentDeck: chosen
       });
+      startNewCoinToss();
       showToast(`AI Battle Deck set to: ${chosen.name}. Match restarted.`);
     },
-    [availableOpponentDecks, selectedPlayerDeck, dispatch, showToast]
+    [availableOpponentDecks, selectedPlayerDeck, dispatch, startNewCoinToss, showToast]
   );
 
   // Switch player's illegal >4-copy deck to a legal preset deck
@@ -665,8 +703,41 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       playerDeck: fallbackPresetDeck,
       opponentDeck: selectedOpponentDeck
     });
+    startNewCoinToss();
     showToast(`Switched to legal preset: ${fallbackPresetDeck.name}.`);
-  }, [fallbackPresetDeck, selectedOpponentDeck, dispatch, showToast]);
+  }, [fallbackPresetDeck, selectedOpponentDeck, dispatch, startNewCoinToss, showToast]);
+
+  const handleResolveCoinToss = useCallback(
+    (headsChoice?: PlayerId) => {
+      if (!coinToss || coinToss.isFlipping) return;
+      const startingPlayer = resolveStartingPlayerFromToss(coinToss.outcome, headsChoice);
+      setVfxClearSignal((s) => s + 1);
+      setSelectedAttackerId(null);
+      setSelectedShieldIndices([]);
+      setEvolutionCandidate(null);
+      setSpellCandidate(null);
+      setBlockerArenaSelection(false);
+      setTriggerTargetSelection(null);
+      setManaPaymentCandidate(null);
+      setInspectedCreature(null);
+      setHoveredCreature(null);
+      setCoinToss(null);
+      dispatch({
+        type: 'RESET_GAME',
+        playerDeck: selectedPlayerDeck,
+        opponentDeck: selectedOpponentDeck,
+        startingPlayer
+      });
+      showToast(
+        startingPlayer === 'player'
+          ? 'Heads! You go first (Turn 1 draw skipped).'
+          : coinToss.outcome === 'tails'
+          ? 'Tails! Opponent AI goes first.'
+          : 'You chose Opponent AI to go first.'
+      );
+    },
+    [coinToss, dispatch, selectedPlayerDeck, selectedOpponentDeck, showToast]
+  );
 
 
   // AI Step Trigger (reads canonicalStateRef directly to stay immune to view lag)
@@ -691,9 +762,17 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }
   }, [canonicalStateRef, dispatch]);
 
-  // Auto-play timer loop for opponent (paused while presentation beats play or deck blocker active)
+  // Auto-play timer loop for opponent (paused while presentation beats play, coin toss runs, or deck blocker active)
   useEffect(() => {
-    if (isDeckBlocked || !isAutoPlayOpponent || isPresenting || canonicalState.winner !== null) return;
+    if (
+      isDeckBlocked ||
+      coinToss !== null ||
+      !isAutoPlayOpponent ||
+      isPresenting ||
+      canonicalState.winner !== null
+    ) {
+      return;
+    }
 
     const isPlayerPendingInteraction = Boolean(
       canonicalState.pendingInteraction &&
@@ -719,7 +798,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       }, breatherMs);
       return () => clearTimeout(timer);
     }
-  }, [isAutoPlayOpponent, isPresenting, canonicalState, visualMode, triggerAiStep]);
+  }, [isDeckBlocked, coinToss, isAutoPlayOpponent, isPresenting, canonicalState, visualMode, triggerAiStep]);
 
   // Clear selected attacker & interactive candidates if turn/phase changes
   useEffect(() => {
@@ -1004,7 +1083,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }
 
     const card = cardInstance.card;
-    const req = getSpellTargetRequirement(card, state.players.player, state.players.opponent);
+    const req = getSpellTargetRequirement(card, state, 'player');
 
     if (req.minTargets > req.validTargetIds.length) {
       showToast(`No valid target creatures in the battle zone for ${card.name}!`);
@@ -1285,8 +1364,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       ? state.pendingInteraction
       : null;
 
-  // Safe peeking lock: while an interrupt interaction is pending (even minimized via Peek Board), prevent non-interrupt mutations
-  const isInterruptLocked = state.pendingInteraction !== null;
+  // Safe peeking lock: while an interrupt interaction or opening coin toss is pending, prevent non-interrupt mutations
+  const isInterruptLocked = state.pendingInteraction !== null || coinToss !== null;
   const disableBoardMutations =
     isInterruptLocked && !blockerArenaSelection && !triggerTargetSelection && !pendingTargetSelection;
 
@@ -2068,6 +2147,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         sourceCard={optionalSourceCard}
         onAccept={handleAcceptOptionalChoice}
         onDecline={handleDeclineOptionalChoice}
+      />
+
+      <CoinTossModal
+        isOpen={!isDeckBlocked && coinToss !== null}
+        outcome={coinToss?.outcome ?? null}
+        isFlipping={coinToss?.isFlipping ?? false}
+        onResolve={handleResolveCoinToss}
       />
 
       {/* Floating Attack vs $tap Choice Bar */}

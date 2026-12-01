@@ -49,6 +49,7 @@ import { shuffleCards } from './state.ts';
 import { triggerCIP } from './triggers.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { dispatchRegisteredSpell, registerEngineDispatchHooks } from './cardEffectRegistry.ts';
+import { collectSpellCastWatcherBuffs, commitOrDeferSpellWatcherBuffs } from './spellWatchers.ts';
 
 // Re-export zone primitives for existing direct imports from './spells.ts' without duplication
 export {
@@ -203,7 +204,7 @@ export function resolveSpellEffect(
   const rules = card.rulesText || '';
 
   const effPower = (c: CreatureInstance, owner: PlayerState, opp: PlayerState) =>
-    getCreatureEffectivePower(c, false, owner, opp, false, state);
+    getCreatureEffectivePower(c, false, owner, opp, state.activePlayer !== c.owner, state);
 
   // 1. Holy Awe: Tap all opponent creatures
   if (cardName === 'holy awe' || /tap all (?:your )?opponent's creatures/i.test(rules)) {
@@ -2513,6 +2514,8 @@ export function castSpell(
     actionLog: [...state.actionLog, spellActionLog]
   };
 
+  const spellWatchers = collectSpellCastWatcherBuffs(stateAfterPayment);
+
   const stateAfterEffect = resolveSpellEffect(
     stateAfterPayment,
     player,
@@ -2541,13 +2544,17 @@ export function castSpell(
     };
   }
 
-  return enforceZeroPowerDestruction({
+  const stateWithPlacedSpell: GameState = {
     ...stateAfterEffect,
     players: {
       ...stateAfterEffect.players,
       [player]: nextCasterState
     }
-  });
+  };
+
+  return enforceZeroPowerDestruction(
+    commitOrDeferSpellWatcherBuffs(stateWithPlacedSpell, spellWatchers)
+  );
 }
 
 registerEngineDispatchHooks({ resolveSpellEffect });

@@ -430,7 +430,7 @@ export function resolveTapAbility(
             false,
             nextState.players[c.owner],
             nextState.players[getOpponentId(c.owner)],
-            false,
+            nextState.activePlayer !== c.owner,
             nextState
           ) <= 3000
       )
@@ -559,7 +559,7 @@ export function resolveTapAbility(
 
   if (nameLower.includes("kipo's contraption")) {
     const smallOpp = oppState.battleZone.filter(
-      (c) => getCreatureEffectivePower(c, false, oppState, pState, false, nextState) <= 2000
+      (c) => getCreatureEffectivePower(c, false, oppState, pState, nextState.activePlayer !== c.owner, nextState) <= 2000
     );
     if (smallOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
@@ -582,9 +582,9 @@ export function resolveTapAbility(
   }
 
   if (nameLower.includes('heavyweight dragon')) {
-    const myPower = getCreatureEffectivePower(creature, false, pState, oppState, false, nextState);
+    const myPower = getCreatureEffectivePower(creature, false, pState, oppState, nextState.activePlayer !== creature.owner, nextState);
     const tappedOpp = oppState.battleZone.filter(
-      (c) => c.isTapped && getCreatureEffectivePower(c, false, oppState, pState, false, nextState) < myPower
+      (c) => c.isTapped && getCreatureEffectivePower(c, false, oppState, pState, nextState.activePlayer !== c.owner, nextState) < myPower
     );
     if (tappedOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
@@ -609,12 +609,12 @@ export function resolveTapAbility(
       ? tappedOpp.filter((c) => targets.includes(c.instanceId))
       : [...tappedOpp].sort(
           (a, b) =>
-            getCreatureEffectivePower(b, false, oppState, pState, false, nextState) -
-            getCreatureEffectivePower(a, false, oppState, pState, false, nextState)
+            getCreatureEffectivePower(b, false, oppState, pState, nextState.activePlayer !== b.owner, nextState) -
+            getCreatureEffectivePower(a, false, oppState, pState, nextState.activePlayer !== a.owner, nextState)
         );
     for (const c of pool) {
       if (chosen.length >= 2) break;
-      const pwr = getCreatureEffectivePower(c, false, oppState, pState, false, nextState);
+      const pwr = getCreatureEffectivePower(c, false, oppState, pState, nextState.activePlayer !== c.owner, nextState);
       if (sum + pwr < myPower) {
         chosen.push(c);
         sum += pwr;

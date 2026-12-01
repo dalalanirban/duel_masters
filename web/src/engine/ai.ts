@@ -199,7 +199,7 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
             };
           }
 
-          const req = getSpellTargetRequirement(currentTrigger.card, aiState, oppState);
+          const req = getSpellTargetRequirement(currentTrigger.card, state, aiPlayer);
 
           // Decline if required targets are missing or pure removal spell has no legal target
           if (shouldAiSkipSpell(currentTrigger.card, aiState, oppState, req)) {
@@ -219,8 +219,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
             if (oppTargets.length > 0) {
               oppTargets.sort(
                 (a, b) =>
-                  getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-                  getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+                  getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state) -
+                  getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state)
               );
               targets = oppTargets.slice(0, req.maxTargets).map((c) => c.instanceId);
             } else if (req.minTargets === 0) {
@@ -250,8 +250,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         if (oppState.battleZone.length > 0) {
           const sortedOpp = [...oppState.battleZone].sort(
             (a, b) =>
-              getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-              getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+              getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state) -
+              getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state)
           );
           targets = [sortedOpp[0].instanceId];
         }
@@ -274,8 +274,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       if (oppTargets.length > 0) {
         oppTargets.sort(
           (a, b) =>
-            getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-            getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+            getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state) -
+            getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state)
         );
         const count = Math.min(interaction.maxTargets || 1, oppTargets.length);
         selected = oppTargets.slice(0, count).map((c) => c.instanceId);
@@ -295,6 +295,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       let accept = true;
       if (interaction.effectType === 'DRAW') {
         accept = aiState.deck.length > 2;
+      } else if (interaction.effectType === 'MANA_ADD_SHIELD_DECK') {
+        accept = aiState.deck.length > 1;
       } else if (interaction.effectType === 'SHIELD_SACRIFICE_REPLACEMENT') {
         accept = aiState.shields.filter((s) => !s.isBroken).length <= 2;
       } else if (interaction.effectType === 'SAVER_REPLACEMENT' && interaction.targetInstanceId) {
@@ -531,7 +533,7 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           continue;
         }
 
-        const req = getSpellTargetRequirement(item.card, aiState, oppState);
+        const req = getSpellTargetRequirement(item.card, state, aiPlayer);
         if (shouldAiSkipSpell(item.card, aiState, oppState, req)) {
           continue;
         }
@@ -544,8 +546,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           if (oppTargets.length > 0) {
             oppTargets.sort(
               (a, b) =>
-                getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-                getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+                getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state) -
+                getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state)
             );
             targets = oppTargets.slice(0, req.maxTargets).map((c) => c.instanceId);
           } else {
@@ -590,7 +592,7 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           if (
             n.includes("kipo's contraption") &&
             oppState.battleZone.some(
-              (o) => getCreatureEffectivePower(o, false, oppState, aiState, false, state) <= 2000
+              (o) => getCreatureEffectivePower(o, false, oppState, aiState, state.activePlayer !== o.owner, state) <= 2000
             )
           ) {
             return true;
@@ -623,8 +625,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           ? mandatory
           : [...eligible].sort(
               (a, b) =>
-                getCreatureEffectivePower(b, true, aiState, oppState, false, state) -
-                getCreatureEffectivePower(a, true, aiState, oppState, false, state)
+                getCreatureEffectivePower(b, true, aiState, oppState, state.activePlayer !== b.owner, state) -
+                getCreatureEffectivePower(a, true, aiState, oppState, state.activePlayer !== a.owner, state)
             );
 
       const unbrokenShields = oppState.shields
@@ -653,14 +655,14 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         );
         const beatableTargets = legalCreatureTargets.filter(
           (c) =>
-            getCreatureEffectivePower(attacker, true, aiState, oppState, false, state, c) >
-            getCreatureEffectivePower(c, false, oppState, aiState, false, state, attacker)
+            getCreatureEffectivePower(attacker, true, aiState, oppState, state.activePlayer !== attacker.owner, state, c) >
+            getCreatureEffectivePower(c, false, oppState, aiState, state.activePlayer !== c.owner, state, attacker)
         );
         if (beatableTargets.length > 0) {
           beatableTargets.sort(
             (a, b) =>
-              getCreatureEffectivePower(b, false, oppState, aiState, false, state, attacker) -
-              getCreatureEffectivePower(a, false, oppState, aiState, false, state, attacker)
+              getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state, attacker) -
+              getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state, attacker)
           );
           return {
             type: 'DECLARE_ATTACK',
@@ -700,8 +702,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         if (legalCreatureTargets.length > 0) {
           const sortedWeakest = [...legalCreatureTargets].sort(
             (a, b) =>
-              getCreatureEffectivePower(a, false, oppState, aiState, false, state) -
-              getCreatureEffectivePower(b, false, oppState, aiState, false, state)
+              getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state) -
+              getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state)
           );
           return {
             type: 'DECLARE_ATTACK',

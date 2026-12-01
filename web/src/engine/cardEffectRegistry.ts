@@ -26,6 +26,18 @@ import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import {
+  canPutHandCreatureIntoBZ,
+  findAllValidVortexBaitPairs,
+  isEvolutionCreature,
+  isValidEvolutionBait,
+  isVortexEvolution
+} from './evolutionRules.ts';
+import {
+  collectSpellCastWatcherBuffs,
+  commitOrDeferSpellWatcherBuffs,
+  incrementSpellsCastCount
+} from './spellWatchers.ts';
+import {
   addShieldFromDeck,
   bounceCreature,
   deEvolveCreature,
@@ -163,7 +175,215 @@ function effPower(
   ownerState: PlayerState,
   oppState: PlayerState
 ): number {
-  return getCreatureEffectivePower(c, false, ownerState, oppState, false, state);
+  return getCreatureEffectivePower(c, false, ownerState, oppState, state.activePlayer !== c.owner, state);
+}
+
+/**
+ * Casts a spell directly from a shield for free (e.g., Cosmic Darts), moving the shield to graveyard
+ * while firing `spellsCastThisTurn` and post-spell watchers like Sol Galla.
+ */
+export function castFreeShieldSpellViaRegistry(
+  state: GameState,
+  caster: PlayerId,
+  shieldId: string,
+  spellCard: CardDefinition
+): GameState {
+  const casterState = state.players[caster];
+  const afterShieldRemove: GameState = incrementSpellsCastCount(
+    {
+      ...state,
+      players: {
+        ...state.players,
+        [caster]: {
+          ...casterState,
+          shields: casterState.shields.filter((s) => s.id !== shieldId)
+        }
+      }
+    },
+    caster
+  );
+  const spellWatchers = collectSpellCastWatcherBuffs(afterShieldRemove);
+  const afterEffect = runRegisteredSpellHook(afterShieldRemove, caster, spellCard);
+  const afterCaster = afterEffect.players[caster];
+  const withGraveyard: GameState = {
+    ...afterEffect,
+    players: {
+      ...afterEffect.players,
+      [caster]: {
+        ...afterCaster,
+        graveyard: [
+          ...afterCaster.graveyard,
+          { instanceId: shieldId, card: spellCard, owner: caster }
+        ]
+      }
+    }
+  };
+  return commitOrDeferSpellWatcherBuffs(withGraveyard, spellWatchers);
+}
+
+/**
+ * Shared placement helper for Rapid Reincarnation: puts a chosen hand creature (standard or Evolution onto valid bait)
+ * into `player`'s battle zone, or opens an interactive bait prompt when multiple baits exist.
+ */
+export function putRapidReincarnationCreatureIntoBZ(
+  state: GameState,
+  player: PlayerId,
+  chosenHandCard: CardInstance,
+  sourceCardId: string,
+  sourceCardName: string,
+  explicitBaitIds?: string[]
+): GameState {
+  const pS = state.players[player];
+  const summonedTurn = player === state.activePlayer ? state.turn : state.turn - 1;
+  const isEvo = isEvolutionCreature(chosenHandCard.card);
+
+  if (isEvo) {
+    const isVortex = isVortexEvolution(chosenHandCard.card);
+    if (isVortex) {
+      const pairs = findAllValidVortexBaitPairs(chosenHandCard.card, pS.battleZone);
+      if (pairs.length === 0) return state;
+
+      let chosenPair = pairs[0];
+      if (explicitBaitIds && explicitBaitIds.length >= 2) {
+        const matched = pairs.find(
+          ([a, b]) =>
+            (a.instanceId === explicitBaitIds[0] && b.instanceId === explicitBaitIds[1]) ||
+            (a.instanceId === explicitBaitIds[1] && b.instanceId === explicitBaitIds[0])
+        );
+        if (matched) chosenPair = matched;
+      } else if (pairs.length > 1 && player === 'player' && state.interactiveHuman) {
+        const uniqueBaitIds = new Set(pairs.flatMap(([a, b]) => [a.instanceId, b.instanceId]));
+        return enqueueInteraction(state, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId,
+          sourceCardName,
+          actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
+          prompt: `${sourceCardName}: Choose 2 bait creatures to evolve ${chosenHandCard.card.name} onto.`,
+          options: buildZoneOptions(state, 'player', ['battleZone'], (o) => uniqueBaitIds.has(o.instanceId)),
+          minSelections: 2,
+          maxSelections: 2,
+          contextData: { handCardId: chosenHandCard.instanceId, isVortex: true }
+        });
+      }
+
+      const [bait1, bait2] = chosenPair;
+      const evolvedOnStack: CardInstance[] = [bait1, bait2].map((b) => ({
+        instanceId: b.instanceId,
+        card: b.card,
+        owner: b.owner,
+        summonedTurn: b.summonedTurn,
+        ...(b.evolvedOn?.length ? { evolvedOn: b.evolvedOn } : {})
+      }));
+      const newC: CreatureInstance = {
+        instanceId: chosenHandCard.instanceId,
+        card: chosenHandCard.card,
+        owner: player,
+        isTapped: bait1.isTapped || bait2.isTapped,
+        summonedTurn,
+        powerModifier: 0,
+        evolvedOn: evolvedOnStack
+      };
+      const removedBaits = new Set([bait1.instanceId, bait2.instanceId]);
+      const nextState: GameState = {
+        ...state,
+        players: {
+          ...state.players,
+          [player]: {
+            ...pS,
+            hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
+            battleZone: [...pS.battleZone.filter((c) => !removedBaits.has(c.instanceId)), newC]
+          }
+        },
+        actionLog: [
+          ...state.actionLog,
+          `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone (evolved on ${bait1.card.name} & ${bait2.card.name}).`
+        ]
+      };
+      return runRegisteredCipHook(nextState, player, newC);
+    }
+
+    const validBaits = pS.battleZone.filter((b) => isValidEvolutionBait(chosenHandCard.card, b));
+    if (validBaits.length === 0) return state;
+
+    let bait = validBaits[0];
+    if (explicitBaitIds && explicitBaitIds.length > 0) {
+      const matched = validBaits.find((b) => b.instanceId === explicitBaitIds[0]);
+      if (matched) bait = matched;
+    } else if (validBaits.length > 1 && player === 'player' && state.interactiveHuman) {
+      const validIds = new Set(validBaits.map((b) => b.instanceId));
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId,
+        sourceCardName,
+        actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
+        prompt: `${sourceCardName}: Choose 1 bait creature to evolve ${chosenHandCard.card.name} onto.`,
+        options: buildZoneOptions(state, 'player', ['battleZone'], (o) => validIds.has(o.instanceId)),
+        minSelections: 1,
+        maxSelections: 1,
+        contextData: { handCardId: chosenHandCard.instanceId }
+      });
+    }
+
+    const baitCard: CardInstance = {
+      instanceId: bait.instanceId,
+      card: bait.card,
+      owner: bait.owner,
+      summonedTurn: bait.summonedTurn,
+      ...(bait.evolvedOn?.length ? { evolvedOn: bait.evolvedOn } : {})
+    };
+    const newC: CreatureInstance = {
+      instanceId: chosenHandCard.instanceId,
+      card: chosenHandCard.card,
+      owner: player,
+      isTapped: bait.isTapped,
+      summonedTurn,
+      powerModifier: 0,
+      evolvedOn: [baitCard]
+    };
+    const nextState: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        [player]: {
+          ...pS,
+          hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
+          battleZone: pS.battleZone.map((c) => (c.instanceId === bait.instanceId ? newC : c))
+        }
+      },
+      actionLog: [
+        ...state.actionLog,
+        `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone (evolved on ${bait.card.name}).`
+      ]
+    };
+    return runRegisteredCipHook(nextState, player, newC);
+  }
+
+  const newC: CreatureInstance = {
+    instanceId: chosenHandCard.instanceId,
+    card: chosenHandCard.card,
+    owner: player,
+    isTapped: false,
+    summonedTurn,
+    powerModifier: 0
+  };
+  const nextState: GameState = {
+    ...state,
+    players: {
+      ...state.players,
+      [player]: {
+        ...pS,
+        hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
+        battleZone: [...pS.battleZone, newC]
+      }
+    },
+    actionLog: [
+      ...state.actionLog,
+      `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone.`
+    ]
+  };
+  return runRegisteredCipHook(nextState, player, newC);
 }
 
 function getAllBoardRaces(state: GameState, excludeRaceNormalized?: string): string[] {
@@ -1543,37 +1763,21 @@ registerCard('rapid reincarnation', {
     let nextState = destroyCreature(state, sacCreature.instanceId);
     const cAfter = nextState.players[player];
     const maxCost = cAfter.manaZone.length;
-    const validHand = cAfter.hand.filter(
-      (h) => h.card.type === 'Creature' && !h.card.isEvolution && h.card.manaCost <= maxCost
+    const validHand = cAfter.hand.filter((h) =>
+      canPutHandCreatureIntoBZ(h.card, cAfter.battleZone, maxCost)
     );
-    if (validHand.length > 0) {
+    if (validHand.length > 0 && !cAfter.battleZone.some((c) => c.instanceId === sacCreature.instanceId)) {
       const picked =
         (targets?.[1] && validHand.find((h) => h.instanceId === targets[1])) ||
         [...validHand].sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))[0];
-      const newC: CreatureInstance = {
-        instanceId: picked.instanceId,
-        card: picked.card,
-        owner: player,
-        isTapped: false,
-        summonedTurn: nextState.turn,
-        powerModifier: 0
-      };
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...cAfter,
-            hand: cAfter.hand.filter((h) => h.instanceId !== picked.instanceId),
-            battleZone: [...cAfter.battleZone, newC]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${card.name}: put ${picked.card.name} from hand into the battle zone!`
-        ]
-      };
-      nextState = runRegisteredCipHook(nextState, player, newC);
+      nextState = putRapidReincarnationCreatureIntoBZ(
+        nextState,
+        player,
+        picked,
+        card.id,
+        card.name,
+        targets?.slice(2)
+      );
     }
     return nextState;
   }
@@ -1976,32 +2180,7 @@ registerCard('cosmic darts', {
         });
       }
       // Non-interactive: cast spell immediately for free
-      const curP = nextState.players[player];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...curP,
-            shields: curP.shields.filter((s) => s.id !== chosenShield.id)
-          }
-        }
-      };
-      nextState = runRegisteredSpellHook(nextState, player, chosenShield.card);
-      const afterP = nextState.players[player];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...afterP,
-            graveyard: [
-              ...afterP.graveyard,
-              { instanceId: chosenShield.id, card: chosenShield.card, owner: player }
-            ]
-          }
-        }
-      };
+      nextState = castFreeShieldSpellViaRegistry(nextState, player, chosenShield.id, chosenShield.card);
     }
 
     return nextState;

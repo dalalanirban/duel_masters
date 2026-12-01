@@ -252,6 +252,11 @@ export type PendingInteraction =
   | SilentSkillChoiceInteraction
   | DeckSearchInteraction;
 
+export interface SpellWatcherBuff {
+  instanceId: string;
+  bonus: number;
+}
+
 export interface GameState {
   turn: number;
   startingPlayer?: PlayerId;
@@ -262,6 +267,7 @@ export interface GameState {
   pendingInteraction: PendingInteraction | null;
   pendingTriggerQueue?: ShieldTriggerChoiceInteraction[];
   pendingInteractionQueue?: PendingInteraction[];
+  pendingSpellWatcherBuffs?: SpellWatcherBuff[];
   pendingKeptSilentIds?: string[];
   interactiveHuman?: boolean;
   extraTurnPlayer?: PlayerId | null;
