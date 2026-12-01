@@ -14,6 +14,7 @@ import {
 import { shuffleCards } from './state.ts';
 import { toManaCard } from './mana.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { getSpellCastRestrictionReason } from './continuous.ts';
 import {
   hasShieldBurnReplacement,
   isMadnessDiscardReplacement
@@ -590,18 +591,33 @@ export function breakOpponentShields(
     };
   }
 
-  // Check Fu Reil (blocks Darkness ST) & Gigabolver (blocks Light ST) across both battle zones
+  // Check Fu Reil (blocks Darkness ST), Gigabolver (blocks Light ST) & Alcadeias (blocks non-Light spells) across both battle zones
   const allBZ = [...(attackerPlayerState.battleZone || []), ...(defendingPlayer.battleZone || [])];
   const blockDarknessST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('fu reil'));
   const blockLightST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('gigabolver'));
+  const alcadeiasBlockedNames: string[] = [];
 
   const triggerShields = shieldsToBreak.filter((s) => {
     if (!s.card.isShieldTrigger) return false;
     const civs = getCardCivilizations(s.card);
     if (blockDarknessST && civs.includes('Darkness')) return false;
     if (blockLightST && civs.includes('Light')) return false;
+    if (getSpellCastRestrictionReason(s.card, attackerPlayerState.battleZone, defendingPlayer.battleZone)) {
+      alcadeiasBlockedNames.push(s.card.name);
+      return false;
+    }
     return true;
   });
+
+  if (alcadeiasBlockedNames.length > 0 && triggerShields.length === 0) {
+    return {
+      ...stateWithBrokenShields,
+      actionLog: [
+        ...stateWithBrokenShields.actionLog,
+        `Alcadeias, Lord of Spirits prevented non-Light Shield Trigger spell(s): ${alcadeiasBlockedNames.join(', ')}.`
+      ]
+    };
+  }
 
   if (triggerShields.length > 0) {
     const newTriggers = triggerShields.map((s) => ({
@@ -1002,6 +1018,15 @@ export function moveOwnShieldsToHand(
       const civs = getCardCivilizations(s.card);
       if (blockDarknessST && civs.includes('Darkness')) return false;
       if (blockLightST && civs.includes('Light')) return false;
+      if (
+        getSpellCastRestrictionReason(
+          s.card,
+          nextState.players[owner].battleZone,
+          nextState.players[opp].battleZone
+        )
+      ) {
+        return false;
+      }
       return true;
     });
     if (triggers.length > 0) {

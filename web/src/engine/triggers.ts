@@ -55,10 +55,23 @@ import {
   resolveSummonWatchersInTriggers
 } from './cardEffectRegistry.ts';
 
+function effPowerOf(state: GameState, c: CreatureInstance): number {
+  const opp = getOpponentId(c.owner);
+  return getCreatureEffectivePower(
+    c,
+    false,
+    state.players[c.owner],
+    state.players[opp],
+    state.activePlayer !== c.owner,
+    state
+  );
+}
+
 /**
  * Helper: puts a chosen opponent creature on top of its owner's deck or resolves Emeral/Wind Axe/etc.
  */
 function pickTargetByIdOrFallback(
+  state: GameState,
   candidates: CreatureInstance[],
   targets?: string[]
 ): CreatureInstance | undefined {
@@ -67,9 +80,7 @@ function pickTargetByIdOrFallback(
     const exact = candidates.find((c) => c.instanceId === targets[0]);
     if (exact) return exact;
   }
-  const sorted = [...candidates].sort(
-    (a, b) => (b.card.power ?? 0) + b.powerModifier - ((a.card.power ?? 0) + a.powerModifier)
-  );
+  const sorted = [...candidates].sort((a, b) => effPowerOf(state, b) - effPowerOf(state, a));
   return sorted[0];
 }
 
@@ -292,7 +303,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    const chosen = pickTargetByIdOrFallback(oppBlockers, targets);
+    const chosen = pickTargetByIdOrFallback(nextState, oppBlockers, targets);
     if (chosen) {
       nextState = destroyCreature(nextState, chosen.instanceId);
     }
@@ -316,7 +327,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    const chosen = pickTargetByIdOrFallback(oppBZ, targets);
+    const chosen = pickTargetByIdOrFallback(nextState, oppBZ, targets);
     if (chosen) {
       return sendCreatureToTopOfDeck(nextState, chosen.instanceId);
     }
@@ -519,9 +530,7 @@ export function triggerCIP(
     } else {
       const opponentBZ = nextState.players[opponent].battleZone;
       if (opponentBZ.length > 0) {
-        const sorted = [...opponentBZ].sort(
-          (a, b) => (b.card.power ?? 0) + b.powerModifier - ((a.card.power ?? 0) + a.powerModifier)
-        );
+        const sorted = [...opponentBZ].sort((a, b) => effPowerOf(nextState, b) - effPowerOf(nextState, a));
         targetsToBounce = sorted.slice(0, bounceCount).map((c) => c.instanceId);
       }
     }
@@ -854,7 +863,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    const lowest = [...oppBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+    const lowest = [...oppBZ].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
     return destroyCreature(nextState, lowest.instanceId);
   }
 
@@ -874,7 +883,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    const lowest = [...oppBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+    const lowest = [...oppBZ].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
     return sendCreatureToManaZone(nextState, lowest.instanceId);
   }
 
@@ -895,7 +904,7 @@ export function triggerCIP(
       });
     }
     if (ownBZ.length > 0) {
-      const ownLowest = [...ownBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+      const ownLowest = [...ownBZ].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
       nextState = destroyCreature(nextState, ownLowest.instanceId);
     }
     const oppBZ = nextState.players[opponent].battleZone;
@@ -913,7 +922,7 @@ export function triggerCIP(
           maxSelections: 1
         });
       }
-      const oppLowest = [...oppBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+      const oppLowest = [...oppBZ].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
       nextState = destroyCreature(nextState, oppLowest.instanceId);
     }
     return nextState;
@@ -1132,7 +1141,7 @@ export function triggerCIP(
   if (cardName.includes('dolmarks')) {
     const pSelf = nextState.players[player];
     if (pSelf.battleZone.length > 0) {
-      const ownLowest = [...pSelf.battleZone].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+      const ownLowest = [...pSelf.battleZone].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
       nextState = destroyCreature(nextState, ownLowest.instanceId);
     }
     const pSelfAfter = nextState.players[player];
@@ -1165,7 +1174,7 @@ export function triggerCIP(
           maxSelections: 1
         });
       } else {
-        const oppLowest = [...pOpp.battleZone].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+        const oppLowest = [...pOpp.battleZone].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
         nextState = destroyCreature(nextState, oppLowest.instanceId);
       }
     }
@@ -1241,25 +1250,39 @@ export function triggerAttack(
     const oppState = nextState.players[opponent];
     const burnCount = Math.min(2, oppState.manaZone.length);
     if (burnCount > 0) {
-      const lostMana = oppState.manaZone.slice(0, burnCount);
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [opponent]: {
-            ...oppState,
-            manaZone: oppState.manaZone.slice(burnCount),
-            graveyard: [
-              ...oppState.graveyard,
-              ...lostMana.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))
-            ]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `Überdragon Bajula destroyed ${burnCount} card(s) in ${opponent}'s mana zone!`
-        ]
-      };
+      if (player === 'player' && nextState.interactiveHuman) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'OPPONENT_MANA_TO_GY',
+          prompt: `${attacker.card.name}: Choose up to ${burnCount} card(s) in opponent's mana zone to put into their graveyard.`,
+          options: buildZoneOptions(nextState, opponent, ['manaZone']),
+          minSelections: 0,
+          maxSelections: burnCount
+        });
+      } else {
+        const lostMana = oppState.manaZone.slice(0, burnCount);
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [opponent]: {
+              ...oppState,
+              manaZone: oppState.manaZone.slice(burnCount),
+              graveyard: [
+                ...oppState.graveyard,
+                ...lostMana.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))
+              ]
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `Überdragon Bajula destroyed ${burnCount} card(s) in ${opponent}'s mana zone!`
+          ]
+        };
+      }
     }
   }
 
@@ -1350,7 +1373,7 @@ export function triggerAttack(
     rules.match(
       /whenever this creature attacks.*(?:your )?opponent discards (?:a|1|(\d+)) cards?(?: at random)?/i
     ) || rules.match(/whenever this creature attacks.*opponent discards a card/i);
-  if (nameLower.includes('gregoria, princess of war') || nameLower.includes('gigamantis') || Boolean(discardMatch)) {
+  if (nameLower.includes('gigamantis') || Boolean(discardMatch)) {
     const discardCount = discardMatch?.[1] ? parseInt(discardMatch[1], 10) : 1;
     nextState = discardRandomHandCards(nextState, opponent, discardCount);
   }
@@ -1390,7 +1413,6 @@ export function triggerAttack(
     if (survivorAbilities.hasAttackDiscard) {
       const alreadyDiscarded =
         Boolean(discardMatch) ||
-        nameLower.includes('gregoria, princess of war') ||
         nameLower.includes('gigamantis');
       if (!alreadyDiscarded) {
         if (opponent === 'player' && nextState.interactiveHuman && nextState.players['player'].hand.length > 0) {
@@ -1430,7 +1452,7 @@ export function triggerAttack(
     const oppBlockers = oppBZ.filter((c) =>
       hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
     );
-    const chosen = pickTargetByIdOrFallback(oppBlockers);
+    const chosen = pickTargetByIdOrFallback(nextState, oppBlockers);
     if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
   }
 
@@ -1444,9 +1466,9 @@ export function triggerAttack(
   ) {
     const maxPower = destroyPowerMatch ? parseInt(destroyPowerMatch[1], 10) : 2000;
     const validOpponents = nextState.players[opponent].battleZone.filter(
-      (c) => (c.card.power ?? 0) + c.powerModifier <= maxPower
+      (c) => effPowerOf(nextState, c) <= maxPower
     );
-    const chosen = pickTargetByIdOrFallback(validOpponents);
+    const chosen = pickTargetByIdOrFallback(nextState, validOpponents);
     if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
   }
 
@@ -1489,15 +1511,24 @@ export function triggerAttack(
   // 6. On-Attack Power Buff
   const powerMatch =
     rules.match(
-      /whenever this creature attacks(?: a creature)?.*(?:this creature|it) gets \+(\d+) power/i
+      /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets \+(\d+) power/i
     ) ||
     rules.match(
-      /whenever this creature attacks(?: a creature)?.*(?:this creature|it) gets ["']?power attacker \+(\d+)["']?/i
+      /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets ["']?power attacker \+(\d+)["']?/i
     );
   if (powerMatch) {
     const isAttackingCreatureOnly = /attacks a creature/i.test(powerMatch[0]);
-    if (!isAttackingCreatureOnly || target.type === 'creature') {
-      const buff = parseInt(powerMatch[1], 10);
+    const minTargetPower = powerMatch[1] ? parseInt(powerMatch[1], 10) : null;
+    const targetCreature =
+      target.type === 'creature'
+        ? nextState.players[opponent].battleZone.find((c) => c.instanceId === target.instanceId)
+        : undefined;
+    const meetsPowerCondition =
+      minTargetPower === null ||
+      (Boolean(targetCreature) && effPowerOf(nextState, targetCreature!) >= minTargetPower);
+
+    if ((!isAttackingCreatureOnly || target.type === 'creature') && meetsPowerCondition) {
+      const buff = parseInt(powerMatch[2], 10);
       nextState = {
         ...nextState,
         players: {
@@ -1594,7 +1625,8 @@ export function triggerAttack(
       } else {
         // Pick strongest blocker or first blocker (or explicit target if passed)
         const chosenBlocker = pickTargetByIdOrFallback(
-          [...oppUntappedBlockers].sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))
+          nextState,
+          [...oppUntappedBlockers].sort((a, b) => effPowerOf(nextState, b) - effPowerOf(nextState, a))
         );
         if (chosenBlocker) {
           nextState = {
@@ -1691,7 +1723,7 @@ export function triggerAttack(
         });
       } else {
         const weakest = [...friendlyNow].sort(
-          (a, b) => (a.card.power ?? 0) + a.powerModifier - ((b.card.power ?? 0) + b.powerModifier)
+          (a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b)
         )[0];
         nextState = destroyCreature(nextState, weakest.instanceId);
       }
@@ -2296,7 +2328,7 @@ export function triggerBlocked(
           maxSelections: 1
         });
       } else {
-        const weakest = [...attBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+        const weakest = [...attBZ].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
         nextState = bounceCreature(nextState, weakest.instanceId);
       }
     }
@@ -2515,7 +2547,7 @@ export function triggerUnblocked(
     }
     if (attName.includes('shock trooper mykee')) {
       const small = nextState.players[defendingPlayer].battleZone.find(
-        (c) => (c.card.power ?? 0) + c.powerModifier <= 3000
+        (c) => effPowerOf(nextState, c) <= 3000
       );
       if (small) nextState = destroyCreature(nextState, small.instanceId);
     }

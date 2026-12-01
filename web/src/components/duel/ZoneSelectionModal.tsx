@@ -53,7 +53,10 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
   const currentTotalPower = useMemo(() => {
     if (!interaction || maxTotalPower === undefined) return 0;
     const byId = new Map(interaction.options.map((o) => [o.instanceId, o]));
-    return selectedIds.reduce((sum, id) => sum + (byId.get(id)?.card.power ?? 0), 0);
+    return selectedIds.reduce((sum, id) => {
+      const opt = byId.get(id);
+      return sum + (opt?.effectivePower ?? opt?.card.power ?? 0);
+    }, 0);
   }, [interaction, selectedIds, maxTotalPower]);
 
   if (!isOpen || !interaction) return null;
@@ -267,8 +270,9 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                     )}
                     {!opt.isHidden && (
                       <div className="text-[10px] font-mono text-slate-400">
-                        {opt.card.power !== null && opt.card.power !== undefined
-                          ? `${opt.card.power} Power \u2022 `
+                        {(opt.effectivePower ?? opt.card.power) !== null &&
+                        (opt.effectivePower ?? opt.card.power) !== undefined
+                          ? `${opt.effectivePower ?? opt.card.power} Power \u2022 `
                           : ''}
                         {opt.card.manaCost} Mana
                       </div>

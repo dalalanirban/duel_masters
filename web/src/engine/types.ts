@@ -166,6 +166,7 @@ export interface ZoneCardOption {
   card: CardDefinition;
   isTapped?: boolean;
   isHidden?: boolean;
+  effectivePower?: number;
   label?: string;
 }
 

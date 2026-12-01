@@ -18,7 +18,7 @@ import {
   normalizeRace
 } from './cardUtils.ts';
 import { isMultiCivilization, toManaCard } from './mana.ts';
-import { isWaveStrikerConditionMet } from './continuous.ts';
+import { getCreatureEffectivePower, isWaveStrikerConditionMet } from './continuous.ts';
 import { shuffleCards } from './state.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import {
@@ -297,11 +297,29 @@ export function triggerDestroyed(
     const powerMatch = rules.match(/power (\d+) or less/i);
     const maxPower = powerMatch ? parseInt(powerMatch[1], 10) : 3000;
     const targets = [
-      ...nextState.players.player.battleZone,
-      ...nextState.players.opponent.battleZone
-    ]
-      .filter((c) => (c.card.power ?? 0) + c.powerModifier <= maxPower)
-      .map((c) => c.instanceId);
+      ...nextState.players.player.battleZone.filter(
+        (c) =>
+          getCreatureEffectivePower(
+            c,
+            false,
+            nextState.players.player,
+            nextState.players.opponent,
+            nextState.activePlayer !== 'player',
+            nextState
+          ) <= maxPower
+      ),
+      ...nextState.players.opponent.battleZone.filter(
+        (c) =>
+          getCreatureEffectivePower(
+            c,
+            false,
+            nextState.players.opponent,
+            nextState.players.player,
+            nextState.activePlayer !== 'opponent',
+            nextState
+          ) <= maxPower
+      )
+    ].map((c) => c.instanceId);
     nextState = destroyCreaturesBatch(nextState, targets);
   } else if (
     /when(?:ever)? this creature is destroyed.*destroy (?:one|1|a) of your opponent's creatures/i.test(rules)
@@ -309,7 +327,23 @@ export function triggerDestroyed(
     const oppBZ = nextState.players[opponent].battleZone;
     if (oppBZ.length > 0) {
       const sorted = [...oppBZ].sort(
-        (a, b) => (b.card.power ?? 0) + b.powerModifier - ((a.card.power ?? 0) + a.powerModifier)
+        (a, b) =>
+          getCreatureEffectivePower(
+            b,
+            false,
+            nextState.players[opponent],
+            nextState.players[owner],
+            nextState.activePlayer !== opponent,
+            nextState
+          ) -
+          getCreatureEffectivePower(
+            a,
+            false,
+            nextState.players[opponent],
+            nextState.players[owner],
+            nextState.activePlayer !== opponent,
+            nextState
+          )
       );
       nextState = destroyCreature(nextState, sorted[0].instanceId);
     }
@@ -325,24 +359,40 @@ export function triggerDestroyed(
     const oppBZ = nextState.players[opponent].battleZone;
     const untapped = oppBZ.filter((c) => !c.isTapped);
     if (untapped.length > 0) {
-      const toTap = untapped.slice(0, count);
-      const tapIds = new Set(toTap.map((c) => c.instanceId));
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [opponent]: {
-            ...nextState.players[opponent],
-            battleZone: oppBZ.map((c) =>
-              tapIds.has(c.instanceId) ? { ...c, isTapped: true } : c
-            )
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${creature.card.name}'s destruction effect tapped ${toTap.map((c) => c.card.name).join(', ')}.`
-        ]
-      };
+      if (owner === 'player' && nextState.interactiveHuman) {
+        const tapOpts = buildZoneOptions(nextState, opponent, ['battleZone'], (o) => !o.isTapped);
+        const maxPick = Math.min(count, tapOpts.length);
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: creature.card.id,
+          sourceCardName: creature.card.name,
+          actionKind: 'PLAYER_TAP_OPP_BZ',
+          prompt: `${creature.card.name}: Choose up to ${maxPick} of your opponent's creatures to tap.`,
+          options: tapOpts,
+          minSelections: 0,
+          maxSelections: maxPick
+        });
+      } else {
+        const toTap = untapped.slice(0, count);
+        const tapIds = new Set(toTap.map((c) => c.instanceId));
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [opponent]: {
+              ...nextState.players[opponent],
+              battleZone: oppBZ.map((c) =>
+                tapIds.has(c.instanceId) ? { ...c, isTapped: true } : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${creature.card.name}'s destruction effect tapped ${toTap.map((c) => c.card.name).join(', ')}.`
+          ]
+        };
+      }
     }
   }
 
@@ -1004,6 +1054,7 @@ export interface DestroyOptions {
   skipInteractiveSaver?: boolean;
   skipInteractiveReplacement?: boolean;
   remainingDestroyIds?: string[];
+  skipZeroPowerCheck?: boolean;
 }
 
 function isOptionalDestroyReplacement(
@@ -1326,7 +1377,44 @@ export function destroyCreature(
     ]
   };
 
-  return triggerDestroyed(stateAfterDestruction, owner, creature);
+  const destroyedState = triggerDestroyed(stateAfterDestruction, owner, creature);
+  if (excludedSaverIds || options?.skipZeroPowerCheck || destroyedState.pendingInteraction || destroyedState.winner) {
+    return destroyedState;
+  }
+  return enforceZeroPowerDestruction(destroyedState);
+}
+
+/**
+ * State-based action: destroys any creature in either battle zone whose effective power is 0 or less
+ * (e.g., Terradragon Anrist Vhal, Necrodragon Izorist Vhal, Magmadragon Ogrist Vhal),
+ * iterating to a fixed point so cascading aura losses resolve in full.
+ */
+export function enforceZeroPowerDestruction(state: GameState): GameState {
+  let cur = state;
+  for (let pass = 0; pass < 8; pass++) {
+    if (cur.winner || cur.pendingInteraction) return cur;
+    const zeroIds: string[] = [];
+    for (const pid of ['player', 'opponent'] as const) {
+      const opp = getOpponentId(pid);
+      const isOpponentsTurn = cur.activePlayer !== pid;
+      for (const c of cur.players[pid].battleZone) {
+        const eff = getCreatureEffectivePower(
+          c,
+          false,
+          cur.players[pid],
+          cur.players[opp],
+          isOpponentsTurn,
+          cur
+        );
+        if (eff <= 0) {
+          zeroIds.push(c.instanceId);
+        }
+      }
+    }
+    if (zeroIds.length === 0) break;
+    cur = destroyCreaturesBatch(cur, zeroIds, { skipZeroPowerCheck: true });
+  }
+  return cur;
 }
 
 /**
@@ -1335,8 +1423,14 @@ export function destroyCreature(
  * - Excludes doomed creatures from acting as Savers for other doomed creatures.
  * - Sorts aura sources (Balloonshroom/Gigamantis) last so allies still receive their replacement aura.
  */
-export function destroyCreaturesBatch(state: GameState, creatureInstanceIds: string[]): GameState {
-  if (creatureInstanceIds.length === 0) return state;
+export function destroyCreaturesBatch(
+  state: GameState,
+  creatureInstanceIds: string[],
+  options?: { skipZeroPowerCheck?: boolean }
+): GameState {
+  if (creatureInstanceIds.length === 0) {
+    return options?.skipZeroPowerCheck ? state : enforceZeroPowerDestruction(state);
+  }
 
   const uniqueIds = Array.from(new Set(creatureInstanceIds));
   const batchSet = new Set(uniqueIds);
@@ -1355,13 +1449,14 @@ export function destroyCreaturesBatch(state: GameState, creatureInstanceIds: str
     const tid = orderedIds[i];
     const prevPending = nextState.pendingInteraction;
     nextState = destroyCreature(nextState, tid, batchSet, {
-      remainingDestroyIds: orderedIds.slice(i + 1)
+      remainingDestroyIds: orderedIds.slice(i + 1),
+      skipZeroPowerCheck: options?.skipZeroPowerCheck
     });
     if (!prevPending && nextState.pendingInteraction) {
       return nextState;
     }
   }
-  return nextState;
+  return options?.skipZeroPowerCheck ? nextState : enforceZeroPowerDestruction(nextState);
 }
 
 /**

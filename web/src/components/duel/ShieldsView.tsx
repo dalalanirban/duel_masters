@@ -1,7 +1,8 @@
 import React from 'react';
-import { Crosshair, Skull } from 'lucide-react';
+import { Crosshair, Eye, Skull } from 'lucide-react';
 import { m } from 'motion/react';
 import type { ShieldInstance, AttackTarget, PlayerId } from '../../engine/types';
+import type { CardDefinition } from '../../types/card';
 
 export interface ShieldsViewProps {
   shields: ShieldInstance[];
@@ -13,6 +14,8 @@ export interface ShieldsViewProps {
   selectedShieldIndices?: number[];
   requiredSelectionCount?: number;
   onSelectShield?: (index: number) => void;
+  onHoverCard?: (card: CardDefinition | null) => void;
+  onInspectCard?: (card: CardDefinition) => void;
   compact?: boolean;
   className?: string;
 }
@@ -27,6 +30,8 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
   selectedShieldIndices = [],
   requiredSelectionCount = 1,
   onSelectShield,
+  onHoverCard,
+  onInspectCard,
   className = ''
 }) => {
   const isOpponent = owner === 'opponent';
@@ -68,6 +73,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
     >
       {shields.map((shield, index) => {
         const isBroken = shield.isBroken;
+        const isFaceUp = Boolean(shield.isFaceUp);
         const isTargeted =
           selectedTarget?.type === 'shield' &&
           (selectedTarget.indices?.includes(index) || selectedTarget.index === index);
@@ -75,6 +81,9 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
         const isSelectedInMulti = selectionOrder >= 0;
         const isClickable = canTargetShields && isOpponent && !isBroken;
         const vfxId = `shield-${owner}-${shield.id || index}`;
+        const faceUpImg = shield.card.imageAssetPath
+          ? `/${shield.card.imageAssetPath}`
+          : shield.card.imageUrl;
 
         if (isBroken) {
           return (
@@ -94,7 +103,37 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
           );
         }
 
-        const shieldVisual = (
+        const shieldVisual = isFaceUp ? (
+          <>
+            <img
+              src={faceUpImg}
+              alt={shield.card.name}
+              className="absolute inset-0 w-full h-full object-cover rounded-[5px]"
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                if (shield.card.imageUrl && target.src !== shield.card.imageUrl) {
+                  target.src = shield.card.imageUrl;
+                }
+              }}
+            />
+            <span
+              className="absolute top-0.5 right-0.5 z-10 inline-flex items-center justify-center p-0.5 rounded bg-slate-950/90 border border-amber-400/75 text-amber-300 shadow-sm pointer-events-none"
+              title="Face-up Shield"
+            >
+              <Eye className="w-2.5 h-2.5 shrink-0" />
+            </span>
+            {isSelectedInMulti && (
+              <span className="relative z-10 self-start flex items-center justify-center w-3.5 h-3.5 rounded-full bg-red-600 text-white font-mono font-black text-[8px] shadow-sm shadow-red-500 ring-1 ring-red-300 animate-pulse">
+                #{selectionOrder + 1}
+              </span>
+            )}
+            {isClickable && !isSelectedInMulti && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-red-950/35 pointer-events-none">
+                <Crosshair className="w-4 h-4 text-red-400 drop-shadow-[0_0_6px_rgba(239,68,68,0.9)] animate-spin-slow" />
+              </div>
+            )}
+          </>
+        ) : (
           <>
             <div className="w-full flex items-center justify-between px-0.5">
               <div
@@ -192,17 +231,26 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
               layoutId={shield.id ? `card-${shield.id}` : undefined}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
               data-vfx-id={vfxId}
+              data-shield-face-up={isFaceUp ? 'true' : undefined}
               type="button"
               onClick={() => onSelectShield?.(index)}
-              aria-label={`Target Shield #${index + 1}`}
+              onMouseEnter={() => {
+                if (isFaceUp) onHoverCard?.(shield.card);
+              }}
+              onMouseLeave={() => {
+                if (isFaceUp) onHoverCard?.(null);
+              }}
+              aria-label={isFaceUp ? `Target Face-up Shield ${shield.card.name}` : `Target Shield #${index + 1}`}
               title={
                 isSelectedInMulti
                   ? `Selected Target #${selectionOrder + 1}`
                   : requiredSelectionCount > 1
                   ? `Select Shield (${selectedShieldIndices.length}/${requiredSelectionCount})`
+                  : isFaceUp
+                  ? `Strike Face-up Shield: ${shield.card.name}`
                   : 'Strike Shield'
               }
-              className={`relative ${cardDimensions} rounded-md p-0.5 sm:p-1 transition-colors duration-150 flex flex-col items-center justify-between border cursor-pointer ${
+              className={`relative overflow-hidden ${cardDimensions} rounded-md p-0.5 sm:p-1 transition-colors duration-150 flex flex-col items-center justify-between border cursor-pointer ${
                 isSelectedInMulti
                   ? 'border-red-400 ring-2 ring-red-400/90 bg-gradient-to-b from-red-950/90 via-slate-950 to-red-950/90 shadow-xl shadow-red-500/50 scale-108'
                   : 'border-red-500/90 bg-gradient-to-b from-red-950/70 via-slate-950 to-red-950/70 shadow-lg shadow-red-500/30 ring-1 ring-red-400 hover:scale-108 active:scale-95 animate-pulse'
@@ -220,10 +268,24 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
             layoutId={shield.id ? `card-${shield.id}` : undefined}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             data-vfx-id={vfxId}
-            title="Intact Shield"
-            className={`relative ${cardDimensions} rounded-md p-0.5 sm:p-1 transition-colors duration-150 flex flex-col items-center justify-between border ${
+            data-shield-face-up={isFaceUp ? 'true' : undefined}
+            onClick={() => {
+              if (isFaceUp) onInspectCard?.(shield.card);
+            }}
+            onMouseEnter={() => {
+              if (isFaceUp) onHoverCard?.(shield.card);
+            }}
+            onMouseLeave={() => {
+              if (isFaceUp) onHoverCard?.(null);
+            }}
+            title={isFaceUp ? `${shield.card.name} (Face-up Shield)` : 'Intact Shield'}
+            className={`relative overflow-hidden ${cardDimensions} rounded-md p-0.5 sm:p-1 transition-colors duration-150 flex flex-col items-center justify-between border ${
+              isFaceUp ? 'cursor-pointer hover:scale-105' : ''
+            } ${
               isTargeted
                 ? 'ring-2 ring-red-400 border-red-500 scale-108 bg-slate-900 shadow-md shadow-red-500/40'
+                : isFaceUp
+                ? 'border-amber-400/85 ring-1 ring-amber-400/60 bg-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
                 : isOpponent
                 ? 'border-cyan-400/50 bg-gradient-to-b from-cyan-950/40 via-slate-950/90 to-cyan-950/40 shadow-[0_0_10px_rgba(6,182,212,0.22)] backdrop-blur-xs'
                 : 'border-amber-400/45 bg-gradient-to-b from-amber-950/30 via-slate-950/90 to-cyan-950/35 shadow-[0_0_10px_rgba(245,158,11,0.18)] backdrop-blur-xs'

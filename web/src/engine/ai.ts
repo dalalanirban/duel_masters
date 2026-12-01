@@ -118,14 +118,14 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       const candidateBlockers = mandatoryBlockers.length > 0 ? mandatoryBlockers : validBlockers;
 
       const attacker = oppState.battleZone.find((c) => c.instanceId === interaction.attackerId);
-      const attPower = attacker
-        ? getCreatureEffectivePower(attacker, true, oppState, aiState, false, state)
-        : 0;
 
       // 1. Blocker that wins the battle cleanly
-      const winningBlocker = candidateBlockers.find(
-        (b) => getCreatureEffectivePower(b, false, aiState, oppState, true, state) > attPower
-      );
+      const winningBlocker = candidateBlockers.find((b) => {
+        const attPwr = attacker
+          ? getCreatureEffectivePower(attacker, true, oppState, aiState, false, state, b)
+          : 0;
+        return getCreatureEffectivePower(b, false, aiState, oppState, true, state, attacker) > attPwr;
+      });
       if (winningBlocker) {
         return {
           type: 'DECLARE_BLOCK',
@@ -133,6 +133,10 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           blockerId: winningBlocker.instanceId
         };
       }
+
+      const attPower = attacker
+        ? getCreatureEffectivePower(attacker, true, oppState, aiState, false, state)
+        : 0;
 
       // 2. Slayer trade against high-threat or lethal attackers
       const isDirectAttack = state.combatState?.target.type === 'player';
@@ -143,8 +147,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         if (slayerBlockers.length > 0) {
           const sortedSlayers = [...slayerBlockers].sort(
             (a, b) =>
-              getCreatureEffectivePower(a, false, aiState, oppState, true, state) -
-              getCreatureEffectivePower(b, false, aiState, oppState, true, state)
+              getCreatureEffectivePower(a, false, aiState, oppState, true, state, attacker) -
+              getCreatureEffectivePower(b, false, aiState, oppState, true, state, attacker)
           );
           return {
             type: 'DECLARE_BLOCK',
@@ -159,8 +163,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       if ((unbrokenCount === 0 && isDirectAttack) || mandatoryBlockers.length > 0) {
         const sorted = [...candidateBlockers].sort(
           (a, b) =>
-            getCreatureEffectivePower(a, false, aiState, oppState, true, state) -
-            getCreatureEffectivePower(b, false, aiState, oppState, true, state)
+            getCreatureEffectivePower(a, false, aiState, oppState, true, state, attacker) -
+            getCreatureEffectivePower(b, false, aiState, oppState, true, state, attacker)
         );
         return {
           type: 'DECLARE_BLOCK',
@@ -183,6 +187,18 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         const currentTrigger = triggers[0];
 
         if (currentTrigger.card.type === 'Spell') {
+          const castCheck = canCastSpell(state, aiPlayer, currentTrigger.card, {
+            ignoreManaCost: true
+          });
+          if (!castCheck.allowed) {
+            return {
+              type: 'RESOLVE_SHIELD_TRIGGER',
+              player: aiPlayer,
+              shieldId: currentTrigger.shieldId,
+              activate: false
+            };
+          }
+
           const req = getSpellTargetRequirement(currentTrigger.card, aiState, oppState);
 
           // Decline if required targets are missing or pure removal spell has no legal target
@@ -571,7 +587,14 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           if (n.includes('neon cluster') && aiState.deck.length > 3) return true;
           if (n.includes('tank mutant') && oppState.battleZone.length > 0) return true;
           if (n.includes('aeropica') && oppState.battleZone.length > 0) return true;
-          if (n.includes("kipo's contraption") && oppState.battleZone.some((o) => (o.card.power ?? 0) <= 2000)) return true;
+          if (
+            n.includes("kipo's contraption") &&
+            oppState.battleZone.some(
+              (o) => getCreatureEffectivePower(o, false, oppState, aiState, false, state) <= 2000
+            )
+          ) {
+            return true;
+          }
           if (n.includes("rikabu's screwdriver") && oppState.battleZone.some((o) => (o.card.rulesText || '').toLowerCase().includes('blocker'))) return true;
           if (n.includes('mighty bandit') && aiState.battleZone.length >= 2) return true;
           return false;
@@ -609,8 +632,6 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         .filter((x) => !x.s.isBroken);
 
       for (const attacker of orderedAttackers) {
-        const attPower = getCreatureEffectivePower(attacker, true, aiState, oppState, false, state);
-
         // Strategy 1: Direct attack if opponent has 0 unbroken shields and legal
         if (
           unbrokenShields.length === 0 &&
@@ -632,13 +653,14 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
         );
         const beatableTargets = legalCreatureTargets.filter(
           (c) =>
-            attPower > getCreatureEffectivePower(c, false, oppState, aiState, false, state)
+            getCreatureEffectivePower(attacker, true, aiState, oppState, false, state, c) >
+            getCreatureEffectivePower(c, false, oppState, aiState, false, state, attacker)
         );
         if (beatableTargets.length > 0) {
           beatableTargets.sort(
             (a, b) =>
-              getCreatureEffectivePower(b, false, oppState, aiState, false, state) -
-              getCreatureEffectivePower(a, false, oppState, aiState, false, state)
+              getCreatureEffectivePower(b, false, oppState, aiState, false, state, attacker) -
+              getCreatureEffectivePower(a, false, oppState, aiState, false, state, attacker)
           );
           return {
             type: 'DECLARE_ATTACK',
@@ -655,7 +677,8 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
             aiState.battleZone,
             oppState.battleZone,
             state,
-            aiPlayer
+            aiPlayer,
+            true
           );
           const targetIndices = unbrokenShields.slice(0, breakerCount).map((x) => x.index);
           const shieldTarget: AttackTarget = {

@@ -310,7 +310,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               {deckName}
             </span>
             <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-slate-800 text-slate-200 tabular-nums">
-              {totalCards}/40
+              {totalCards >= 40 ? `${totalCards} Cards` : `${totalCards}/40+ Draft`}
             </span>
           </div>
         ) : (

@@ -9,6 +9,8 @@ import { PRESET_DECK_RECIPES } from './presetRecipes.ts';
 export {
   getCanonicalCardName,
   validateDeckLegality,
+  canSaveDeck,
+  isDeckLegal,
   LEGAL_DECK_SIZE,
   MAX_COPIES_PER_CANONICAL_NAME,
   type DeckCopyViolation,

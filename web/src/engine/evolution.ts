@@ -15,6 +15,7 @@ import {
 import { shuffleCards } from './state.ts';
 import { isCreatureSummoningSick } from './continuous.ts';
 import { triggerCIP } from './triggers.ts';
+import { enforceZeroPowerDestruction } from './zones.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
 
 export { normalizeRace };
@@ -520,5 +521,5 @@ export function summonCreature(
     }
   }
 
-  return postCip;
+  return enforceZeroPowerDestruction(postCip);
 }

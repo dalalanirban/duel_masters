@@ -53,8 +53,9 @@ export const SaveDeckModal: React.FC<Props> = ({
 
   const trimmedName = name.trim();
   const isNameValid = trimmedName.length > 0;
-  const isLegalSize = totalCards === 40 && !hasCopyViolations;
-  const canSave = isNameValid && isLegalSize;
+  const isLegalSize = totalCards >= 40 && !hasCopyViolations;
+  const isDraft = totalCards < 40 && !hasCopyViolations;
+  const canSave = isNameValid && !hasCopyViolations;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,18 +103,23 @@ export const SaveDeckModal: React.FC<Props> = ({
         </div>
 
         {/* Status Badge */}
-        {isLegalSize ? (
+        {hasCopyViolations ? (
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-red-950/45 border border-red-500/45 text-red-200 text-xs font-semibold">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>
+              Exceeds 4 copies per canonical card name &mdash; trim duplicates before saving.
+            </span>
+          </div>
+        ) : isLegalSize ? (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>40 / 40 Cards - Ready to save</span>
+            <span>{totalCards} Cards (40+ Legal) - Ready to save</span>
           </div>
         ) : (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-950/40 border border-amber-600/40 text-amber-300 text-xs font-semibold">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             <span>
-              {totalCards} / 40 Cards - {totalCards < 40
-                ? `${40 - totalCards} more card${40 - totalCards === 1 ? '' : 's'} needed (40 cards required to save)`
-                : `Exceeds 40 cards by ${totalCards - 40} (40 cards required to save)`}
+              {totalCards} Cards (Draft Deck) - Saving draft allowed ({40 - totalCards} more card{40 - totalCards === 1 ? '' : 's'} needed for 40+ duel legality)
             </span>
           </div>
         )}
@@ -167,7 +173,7 @@ export const SaveDeckModal: React.FC<Props> = ({
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-bold hover:brightness-110 shadow-lg shadow-amber-500/20 text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              Save Deck
+              {isDraft ? 'Save Draft' : 'Save Deck'}
             </button>
           </div>
         </form>

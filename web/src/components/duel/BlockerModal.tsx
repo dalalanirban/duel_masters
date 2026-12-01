@@ -94,7 +94,16 @@ export const BlockerModal: React.FC<BlockerModalProps> = ({
   const attacker = state.players[attackingPlayer].battleZone.find(
     (c) => c.instanceId === interaction.attackerId
   );
-  const attackerPower = attacker ? getCreatureEffectivePower(attacker, true) : 0;
+  const attackerPower = attacker
+    ? getCreatureEffectivePower(
+        attacker,
+        true,
+        state.players[attackingPlayer],
+        state.players[defendingPlayer],
+        false,
+        state
+      )
+    : 0;
   const attackerImage = attacker
     ? attacker.card.imageAssetPath
       ? `/${attacker.card.imageAssetPath}`

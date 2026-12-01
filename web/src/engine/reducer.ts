@@ -18,6 +18,7 @@ import { triggerCIP } from './triggers.ts';
 import { canActivateTapAbility, resolveTapAbility } from './tapAbilities.ts';
 import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneSelection.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
+import { enforceZeroPowerDestruction } from './zones.ts';
 
 function findCardDefInState(state: GameState, cardId: string) {
   for (const pid of ['player', 'opponent'] as const) {
@@ -158,7 +159,19 @@ export function step(state: GameState, action: GameAction): GameState {
   }
 
   try {
-    switch (action.type) {
+    const result = stepAction(state, action);
+    return enforceZeroPowerDestruction(result);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      ...state,
+      actionLog: [...state.actionLog, `Action error (${action.type}): ${message}`]
+    };
+  }
+}
+
+function stepAction(state: GameState, action: GameAction): GameState {
+  switch (action.type) {
       case 'CHARGE_MANA': {
         const player: PlayerId = action.player || state.activePlayer;
         return chargeMana(state, player, action.cardInstanceId);
@@ -538,13 +551,6 @@ export function step(state: GameState, action: GameAction): GameState {
         };
       }
     }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return {
-      ...state,
-      actionLog: [...state.actionLog, `Action error (${action.type}): ${message}`]
-    };
-  }
 }
 
 export { step as gameReducer };

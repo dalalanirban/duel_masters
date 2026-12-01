@@ -107,17 +107,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     [presetDecks]
   );
 
-  // Available opponent decks (legal presets + custom saved decks respecting 4-copy canonical limit)
+  // Available opponent decks (legal presets + saved 40+ card decks respecting 4-copy canonical limit)
   const availableOpponentDecks = useMemo(() => {
     const list: Deck[] = resolvedPresetDecks.filter(
-      (deck) => validateDeckLegality(deck, { requiredTotalCards: null }).overLimitCards.length === 0
+      (deck) => validateDeckLegality(deck).isLegal
     );
     if (savedDecks) {
       for (const deck of savedDecks) {
         if (!list.some((d) => d.id === deck.id)) {
-          const totalCards = deck.items.reduce((sum, item) => sum + item.count, 0);
-          const legality = validateDeckLegality(deck, { requiredTotalCards: null });
-          if (totalCards >= 10 && legality.overLimitCards.length === 0) {
+          if (validateDeckLegality(deck).isLegal) {
             list.push(deck);
           }
         }
@@ -136,28 +134,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     [activeDeck]
   );
 
-  const isActiveDeckCopyIllegal =
-    activeDeckItemCount >= 10 && activeDeckCopyLegality.overLimitCards.length > 0;
+  const isActiveDeckCopyIllegal = activeDeckCopyLegality.overLimitCards.length > 0;
+  const isActiveDeckUnderMinimum = activeDeckItemCount < 40;
+  const isActiveDeckIllegal = isActiveDeckCopyIllegal || isActiveDeckUnderMinimum;
 
   const [usingPresetFallback, setUsingPresetFallback] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!isActiveDeckCopyIllegal && usingPresetFallback) {
+    if (!isActiveDeckIllegal && usingPresetFallback) {
       setUsingPresetFallback(false);
     }
-  }, [isActiveDeckCopyIllegal, usingPresetFallback]);
+  }, [isActiveDeckIllegal, usingPresetFallback]);
 
   const fallbackPresetDeck = availableOpponentDecks[0] ?? resolvedPresetDecks[0];
-  const isDeckBlocked = isActiveDeckCopyIllegal && !usingPresetFallback;
+  const isDeckBlocked = isActiveDeckIllegal && !usingPresetFallback;
 
-  // Select which deck player and opponent use (never initialize a duel with an illegal >4-copy deck)
+  // Select which deck player and opponent use (never initialize a duel with an undersized <40 or >4-copy deck)
   const defaultPlayerDeck = useMemo(
-    () => (activeDeckItemCount >= 10 ? activeDeck : fallbackPresetDeck),
+    () => (activeDeckItemCount >= 40 ? activeDeck : fallbackPresetDeck),
     [activeDeck, activeDeckItemCount, fallbackPresetDeck]
   );
 
   const [selectedPlayerDeck, setSelectedPlayerDeck] = useState<Deck>(() =>
-    isActiveDeckCopyIllegal ? fallbackPresetDeck : defaultPlayerDeck
+    isActiveDeckIllegal ? fallbackPresetDeck : defaultPlayerDeck
   );
   const [selectedOpponentDeck, setSelectedOpponentDeck] = useState<Deck>(
     () => availableOpponentDecks[1] ?? availableOpponentDecks[0] ?? resolvedPresetDecks[1]
@@ -1139,7 +1138,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           state.players.player.battleZone,
           state.players.opponent.battleZone,
           state,
-          'player'
+          'player',
+          true
         )
       : 1;
     const unbrokenCount = state.players.opponent.shields.filter((s) => !s.isBroken).length;
@@ -1256,7 +1256,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         state.players.player.battleZone,
         state.players.opponent.battleZone,
         state,
-        'player'
+        'player',
+        true
       )
     : 1;
   const requiredBreakerCount = Math.min(attackerBreakerCount, oppUnbrokenShieldsCount);
@@ -1968,12 +1969,6 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
         onRestart={handleRestart}
         onExit={onNavigateToBuilder}
-        isPlayerTurn={isPlayerTurn}
-        canDirectAttack={canDirectAttack}
-        onDirectAttack={handleDirectAttack}
-        onPassPhase={handlePassPhase}
-        onEndTurn={handleEndTurn}
-        onPlayOpponentMove={triggerAiStep}
         onInspectCard={handleInspectCard}
         onHoverCard={handleHoverCard}
       />
@@ -2016,21 +2011,6 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   setActiveDrawer('none');
                 }}
                 onExit={onNavigateToBuilder}
-                isPlayerTurn={isPlayerTurn}
-                canDirectAttack={canDirectAttack}
-                onDirectAttack={() => {
-                  setActiveDrawer('none');
-                  handleDirectAttack();
-                }}
-                onPassPhase={() => {
-                  setActiveDrawer('none');
-                  handlePassPhase();
-                }}
-                onEndTurn={() => {
-                  setActiveDrawer('none');
-                  handleEndTurn();
-                }}
-                onPlayOpponentMove={triggerAiStep}
                 onInspectCard={(c) => {
                   handleInspectCard(c);
                   setActiveDrawer('inspector');
@@ -2207,27 +2187,41 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               </div>
               <div>
                 <h2 className="font-cinzel text-lg font-bold text-rose-100">
-                  Illegal Deck Detected
+                  {isActiveDeckCopyIllegal ? 'Illegal Deck Detected' : 'Draft / Undersized Deck'}
                 </h2>
                 <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  <span className="font-semibold text-white">{activeDeck.name}</span> exceeds Duel Masters&apos; 4-copy limit per canonical card name across set printings:
+                  {isActiveDeckCopyIllegal ? (
+                    <>
+                      <span className="font-semibold text-white">{activeDeck.name}</span> exceeds Duel Masters&apos; 4-copy limit per canonical card name across set printings:
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-white">{activeDeck.name}</span> currently has{' '}
+                      <span className="font-bold text-amber-300">{activeDeckItemCount}</span> card{activeDeckItemCount === 1 ? '' : 's'}. English Duel Masters rules require at least{' '}
+                      <span className="font-bold text-white">40 cards</span> to start a duel.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
 
-            <ul className="rounded-xl bg-slate-950/70 border border-rose-500/25 p-3 space-y-1.5 text-xs text-rose-200 max-h-40 overflow-y-auto">
-              {activeDeckCopyLegality.overLimitCards.map((v) => (
-                <li key={v.canonicalName} className="flex items-center justify-between gap-2">
-                  <span className="font-medium truncate">{v.name}</span>
-                  <span className="font-bold text-rose-300 shrink-0">
-                    {v.count} / {v.limit} copies
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {isActiveDeckCopyIllegal && (
+              <ul className="rounded-xl bg-slate-950/70 border border-rose-500/25 p-3 space-y-1.5 text-xs text-rose-200 max-h-40 overflow-y-auto">
+                {activeDeckCopyLegality.overLimitCards.map((v) => (
+                  <li key={v.canonicalName} className="flex items-center justify-between gap-2">
+                    <span className="font-medium truncate">{v.name}</span>
+                    <span className="font-bold text-rose-300 shrink-0">
+                      {v.count} / {v.limit} copies
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <p className="text-[11px] text-slate-400">
-              Trim duplicate printings in the Deck Builder or play this match with a legal preset deck instead.
+              {isActiveDeckCopyIllegal
+                ? 'Trim duplicate printings in the Deck Builder or play this match with a legal preset deck instead.'
+                : 'Add more cards in the Deck Builder to reach 40+ cards, or play this match with a legal preset deck instead.'}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
