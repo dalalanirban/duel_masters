@@ -44,7 +44,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
           onClick={onDirectAttack}
           aria-label="Direct Attack Opponent"
           title="Direct Attack! Click here to land the final blow and win the duel!"
-          className="relative w-full max-w-md h-12 sm:h-14 md:h-[62px] rounded-lg border-2 border-red-500/90 bg-gradient-to-r from-red-950/90 via-slate-950/95 to-red-950/90 shadow-[0_0_20px_rgba(239,68,68,0.5)] ring-2 ring-red-400/80 flex items-center justify-center gap-2.5 px-4 cursor-pointer hover:scale-103 active:scale-97 transition-all animate-pulse"
+          className="relative w-full max-w-md h-11 sm:h-14 md:h-[62px] rounded-lg border-2 border-red-500/90 bg-gradient-to-r from-red-950/90 via-slate-950/95 to-red-950/90 shadow-[0_0_20px_rgba(239,68,68,0.5)] ring-2 ring-red-400/80 flex items-center justify-center gap-2.5 px-4 cursor-pointer hover:scale-103 active:scale-97 transition-all animate-pulse"
         >
           <Crosshair className="w-5 h-5 text-red-400 animate-spin-slow" />
           <div className="flex flex-col items-center">
@@ -64,7 +64,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
   return (
     <div
       data-vfx-id={`shields-zone-${owner}`}
-      className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2 max-w-full select-none ${className}`}
+      className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2 max-w-full select-none min-h-11 sm:min-h-14 md:min-h-[62px] ${className}`}
     >
       {shields.map((shield, index) => {
         const isBroken = shield.isBroken;

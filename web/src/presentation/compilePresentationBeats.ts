@@ -271,7 +271,20 @@ function appendRemovalAndWinBeats(
 
   if (nextState.winner && !prevState.winner) {
     const winActor = nextState.winner;
-    const winCard = nextState.players[winActor].battleZone[0]?.card;
+    // Prefer the creature that actually delivered the final blow (the attacker),
+    // rather than always showing the left-most summoned creature.
+    let winCard: CardDefinition | undefined;
+    if (attackerRef) {
+      const attackerInstance =
+        nextState.players[winActor].battleZone.find((c) => c.instanceId === attackerRef.instanceId) ??
+        prevState.players[winActor].battleZone.find((c) => c.instanceId === attackerRef.instanceId) ??
+        nextState.players[getOpponentId(winActor)].battleZone.find((c) => c.instanceId === attackerRef.instanceId) ??
+        prevState.players[getOpponentId(winActor)].battleZone.find((c) => c.instanceId === attackerRef.instanceId);
+      winCard = attackerInstance?.card;
+    }
+    if (!winCard) {
+      winCard = nextState.players[winActor].battleZone[0]?.card;
+    }
     beats.push(
       buildBeat(
         {

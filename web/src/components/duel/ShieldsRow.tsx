@@ -76,7 +76,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
     : null;
 
   return (
-    <div className={`relative flex items-stretch justify-between gap-1 sm:gap-2 w-full select-none shrink-0 ${className}`}>
+    <div className={`relative flex items-center justify-between gap-1 sm:gap-2 w-full select-none shrink-0 ${className}`}>
       {/* Strike alert overlay */}
       {canTargetShields && isOpponent && (
         <div className="absolute -top-2 right-14 z-20 px-2 py-0.5 rounded-full bg-red-950/90 border border-red-500/60 text-[9px] font-mono font-semibold text-red-300 animate-pulse pointer-events-none flex items-center gap-1 shadow-md shadow-red-950/50">
@@ -96,7 +96,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
           }}
           onMouseLeave={() => onHoverCard?.(null)}
           title={`Graveyard (${graveyard.length} cards) - Click to view`}
-          className="relative w-11 sm:w-15 md:w-[68px] aspect-[491/682] h-full min-h-[3.5rem] sm:min-h-[6.5rem] rounded-md border border-slate-800 hover:border-purple-500/60 bg-slate-950/90 overflow-hidden cursor-pointer shadow-sm transition-all duration-150 hover:scale-105 shrink-0 flex flex-col items-center justify-between p-1 group"
+          className="relative w-11 sm:w-15 md:w-[68px] aspect-[491/682] min-h-[3.5rem] sm:min-h-[6.5rem] rounded-md border border-slate-800 hover:border-purple-500/60 bg-slate-950/90 overflow-hidden cursor-pointer shadow-sm transition-all duration-150 hover:scale-105 shrink-0 flex flex-col items-center justify-between p-1 group"
         >
           {topGraveyardImg ? (
             <>
@@ -195,7 +195,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
           <DeckPile
             deck={deck}
             owner={owner}
-            className="!h-full min-h-[3.5rem] sm:min-h-[6.5rem]"
+            className="min-h-[3.5rem] sm:min-h-[6.5rem]"
           />
         </div>
       ) : (
