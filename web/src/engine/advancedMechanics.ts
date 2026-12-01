@@ -184,7 +184,7 @@ export function resolveWaveStrikerCIP(
   // 5. Eviscerating Warrior Lumez: destroy all creatures that have power 2000 or less
   if (nameLower.includes('eviscerating warrior lumez')) {
     const ids = [...friendlyBZ, ...oppBZ]
-      .filter((c) => getCreatureEffectivePower(c, false, state.players[c.owner], state.players[getOpponentId(c.owner)], false, state) <= 2000)
+      .filter((c) => getCreatureEffectivePower(c, false, state.players[c.owner], state.players[getOpponentId(c.owner)], state.activePlayer !== c.owner, state) <= 2000)
       .map((c) => c.instanceId);
     const nextState = destroyCreaturesBatch(state, ids);
     return {
@@ -248,7 +248,7 @@ export function resolveWaveStrikerCIP(
   // 9. Flame Trooper Goliac: destroy 1 opponent creature with power <= 5000
   if (nameLower.includes('flame trooper goliac')) {
     const validTargets = oppBZ.filter(
-      (c) => getCreatureEffectivePower(c, false, state.players[opponent], state.players[player], false, state) <= 5000
+      (c) => getCreatureEffectivePower(c, false, state.players[opponent], state.players[player], state.activePlayer !== c.owner, state) <= 5000
     );
     if (validTargets.length === 0) return state;
     const targetId = targets?.[0] || validTargets[0].instanceId;

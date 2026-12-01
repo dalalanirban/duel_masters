@@ -19,6 +19,11 @@ import { canActivateTapAbility, resolveTapAbility } from './tapAbilities.ts';
 import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneSelection.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
 import { enforceZeroPowerDestruction } from './zones.ts';
+import {
+  applySpellWatcherBuffs,
+  collectSpellCastWatcherBuffs,
+  commitOrDeferSpellWatcherBuffs
+} from './spellWatchers.ts';
 
 function findCardDefInState(state: GameState, cardId: string) {
   for (const pid of ['player', 'opponent'] as const) {
@@ -119,10 +124,18 @@ function advancePendingState(state: GameState): GameState {
     };
   }
 
-  if (state.pendingTriggerQueue && state.pendingTriggerQueue.length > 0) {
-    const [head, ...rest] = state.pendingTriggerQueue;
+  let curState = state;
+  if (curState.pendingSpellWatcherBuffs && curState.pendingSpellWatcherBuffs.length > 0) {
+    curState = applySpellWatcherBuffs(curState, curState.pendingSpellWatcherBuffs);
+    if (curState.pendingInteraction) {
+      return curState;
+    }
+  }
+
+  if (curState.pendingTriggerQueue && curState.pendingTriggerQueue.length > 0) {
+    const [head, ...rest] = curState.pendingTriggerQueue;
     return {
-      ...state,
+      ...curState,
       pendingTriggerQueue: rest.length > 0 ? rest : undefined,
       pendingInteraction: {
         type: 'SHIELD_TRIGGER_RESOLUTION',
@@ -133,20 +146,20 @@ function advancePendingState(state: GameState): GameState {
     };
   }
 
-  if (state.phase === 'START_OF_TURN') {
-    return completeHumanSilentSkills(state, state.pendingKeptSilentIds || []);
+  if (curState.phase === 'START_OF_TURN') {
+    return completeHumanSilentSkills(curState, curState.pendingKeptSilentIds || []);
   }
 
   if (
-    state.combatState &&
-    (state.combatState.stage === 'ATTACK' ||
-      state.combatState.stage === 'BATTLE' ||
-      state.combatState.stage === 'SHIELD_BREAK')
+    curState.combatState &&
+    (curState.combatState.stage === 'ATTACK' ||
+      curState.combatState.stage === 'BATTLE' ||
+      curState.combatState.stage === 'SHIELD_BREAK')
   ) {
-    return resumeCombatAfterInteraction(state);
+    return resumeCombatAfterInteraction(curState);
   }
 
-  return state;
+  return curState;
 }
 
 /**
@@ -311,7 +324,17 @@ function stepAction(state: GameState, action: GameAction): GameState {
             getRegisteredCardById(interaction.sourceCardId) ??
             findCardDefInState(stateWithoutPending, interaction.sourceCardId);
           if (cardDef) {
+            const hasPendingWatchers = Boolean(
+              stateWithoutPending.pendingSpellWatcherBuffs &&
+                stateWithoutPending.pendingSpellWatcherBuffs.length > 0
+            );
+            const fallbackWatchers = hasPendingWatchers
+              ? []
+              : collectSpellCastWatcherBuffs(stateWithoutPending);
             result = resolveSpellEffect(stateWithoutPending, player, cardDef, selectedIds);
+            if (!hasPendingWatchers && fallbackWatchers.length > 0) {
+              result = commitOrDeferSpellWatcherBuffs(result, fallbackWatchers);
+            }
           }
         } else if (interaction.actionType === 'EFFECT_TARGET') {
           if (selectedIds.length === 0) {

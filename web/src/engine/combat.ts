@@ -34,12 +34,19 @@ import {
   canCreatureAttack
 } from './continuous.ts';
 import {
+  addShieldFromDeck,
   breakOpponentShields,
   destroyCreature,
   destroyCreaturesBatch,
   drawCards,
   enforceZeroPowerDestruction
 } from './zones.ts';
+import { enqueueInteraction } from './interactionHelpers.ts';
+import {
+  collectSpellCastWatcherBuffs,
+  commitOrDeferSpellWatcherBuffs,
+  incrementSpellsCastCount
+} from './spellWatchers.ts';
 import { triggerAttack, triggerBlocked, triggerUnblocked } from './triggers.ts';
 import { resolveSpellEffect, isChargerSpell, resolveCreatureCIPEffect } from './spells.ts';
 
@@ -571,7 +578,7 @@ export function resolveCombat(state: GameState): GameState {
       true,
       state.players[activeId],
       state.players[defendingId],
-      false,
+      state.activePlayer !== attacker.owner,
       state,
       defender
     );
@@ -580,7 +587,7 @@ export function resolveCombat(state: GameState): GameState {
       false,
       state.players[defendingId],
       state.players[activeId],
-      true,
+      state.activePlayer !== defender.owner,
       state,
       attacker
     );
@@ -821,6 +828,44 @@ export function resolveCombat(state: GameState): GameState {
   return { ...state, combatState: null };
 }
 
+function applyOpponentShieldTriggerWatchers(
+  state: GameState,
+  triggerUser: PlayerId
+): GameState {
+  if (Boolean(state.winner)) return state;
+  const watcherOwner = getOpponentId(triggerUser);
+  const glenas = state.players[watcherOwner].battleZone.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('glena vuele') ||
+      /whenever your opponent uses the "?shield trigger"? ability.*add the top card of your deck to your shields/i.test(
+        c.card.rulesText || ''
+      )
+    );
+  });
+
+  if (glenas.length === 0) return state;
+
+  let nextState = state;
+  for (const g of glenas) {
+    if (nextState.players[watcherOwner].deck.length === 0) break;
+    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'OPTIONAL_CHOICE',
+        player: 'player',
+        sourceCardId: g.card.id,
+        sourceInstanceId: g.instanceId,
+        abilityName: g.card.name,
+        effectType: 'MANA_ADD_SHIELD_DECK',
+        prompt: `${g.card.name}: Opponent used a Shield Trigger! Add the top card of your deck to your shields face down?`
+      });
+    } else {
+      nextState = addShieldFromDeck(nextState, watcherOwner, 1);
+    }
+  }
+  return nextState;
+}
+
 /**
  * Resolves a queued shield trigger card without clobbering follow-up Shield Triggers
  * when the first Shield Trigger opens a TARGET_SELECTION, DECK_SEARCH, or OPTIONAL_CHOICE interaction.
@@ -933,13 +978,18 @@ export function resolveShieldTrigger(
       };
     }
 
-    const stateBeforeSpellEffect: GameState = {
-      ...stateWithCardRemovedFromHand,
-      actionLog: [
-        ...stateWithCardRemovedFromHand.actionLog,
-        `${player} activated Shield Trigger spell: ${trigger.card.name}!`
-      ]
-    };
+    const stateBeforeSpellEffect: GameState = incrementSpellsCastCount(
+      {
+        ...stateWithCardRemovedFromHand,
+        actionLog: [
+          ...stateWithCardRemovedFromHand.actionLog,
+          `${player} activated Shield Trigger spell: ${trigger.card.name}!`
+        ]
+      },
+      player
+    );
+
+    const spellWatchers = collectSpellCastWatcherBuffs(stateBeforeSpellEffect);
 
     const stateAfterEffect = resolveSpellEffect(
       stateBeforeSpellEffect,
@@ -975,23 +1025,31 @@ export function resolveShieldTrigger(
           ]
         };
 
-    // If spell didn't open a new sub-interaction, pop next Shield Trigger batch right back into pendingInteraction
-    let finalPending = stateAfterEffect.pendingInteraction;
-    let finalQueue = stateAfterEffect.pendingTriggerQueue;
-    if (!finalPending && finalQueue && finalQueue.length > 0) {
+    let afterSpellWatchers = commitOrDeferSpellWatcherBuffs(
+      {
+        ...stateAfterEffect,
+        players: {
+          ...stateAfterEffect.players,
+          [player]: nextPlayerState
+        }
+      },
+      spellWatchers
+    );
+    afterSpellWatchers = applyOpponentShieldTriggerWatchers(afterSpellWatchers, player);
+
+    // If spell/watchers didn't open a new sub-interaction, pop next Shield Trigger batch right back into pendingInteraction
+    let finalPending = afterSpellWatchers.pendingInteraction;
+    let finalQueue = afterSpellWatchers.pendingTriggerQueue;
+    if (!finalPending && (!afterSpellWatchers.pendingInteractionQueue || afterSpellWatchers.pendingInteractionQueue.length === 0) && finalQueue && finalQueue.length > 0) {
       const [head, ...rest] = finalQueue;
       finalPending = head;
       finalQueue = rest.length > 0 ? rest : undefined;
     }
 
     return {
-      ...stateAfterEffect,
+      ...afterSpellWatchers,
       pendingInteraction: finalPending,
-      pendingTriggerQueue: finalQueue,
-      players: {
-        ...stateAfterEffect.players,
-        [player]: nextPlayerState
-      }
+      pendingTriggerQueue: finalQueue
     };
   }
 
@@ -1024,10 +1082,16 @@ export function resolveShieldTrigger(
     ]
   };
 
-  const stateAfterCIP = resolveCreatureCIPEffect(stateWithCreature, player, newCreature, targets);
+  let stateAfterCIP = resolveCreatureCIPEffect(stateWithCreature, player, newCreature, targets);
+  stateAfterCIP = applyOpponentShieldTriggerWatchers(stateAfterCIP, player);
 
-  // If CIP opened no sub-interaction, immediately surface the queued follow-up Shield Trigger
-  if (!stateAfterCIP.pendingInteraction && stateAfterCIP.pendingTriggerQueue && stateAfterCIP.pendingTriggerQueue.length > 0) {
+  // If CIP/watchers opened no sub-interaction, immediately surface the queued follow-up Shield Trigger
+  if (
+    !stateAfterCIP.pendingInteraction &&
+    (!stateAfterCIP.pendingInteractionQueue || stateAfterCIP.pendingInteractionQueue.length === 0) &&
+    stateAfterCIP.pendingTriggerQueue &&
+    stateAfterCIP.pendingTriggerQueue.length > 0
+  ) {
     const [head, ...rest] = stateAfterCIP.pendingTriggerQueue;
     return {
       ...stateAfterCIP,

@@ -453,7 +453,7 @@ export function triggerCIP(
   // 0h. Magmarex: Destroy all creatures that have power 1000
   if (cardName.includes('magmarex')) {
     const exact1000 = [...nextState.players.player.battleZone, ...nextState.players.opponent.battleZone]
-      .filter((c) => getCreatureEffectivePower(c, false, nextState.players[c.owner], nextState.players[getOpponentId(c.owner)], false, nextState) === 1000)
+      .filter((c) => getCreatureEffectivePower(c, false, nextState.players[c.owner], nextState.players[getOpponentId(c.owner)], nextState.activePlayer !== c.owner, nextState) === 1000)
       .map((c) => c.instanceId);
     return destroyCreaturesBatch(nextState, exact1000);
   }
@@ -1948,10 +1948,10 @@ export function triggerAttack(
     const validOpp = oppS.battleZone.filter(
       (c) =>
         !isUntargetableByOpponent(c) &&
-        getCreatureEffectivePower(c, false, oppS, pS, false, nextState) <= 2000
+        getCreatureEffectivePower(c, false, oppS, pS, nextState.activePlayer !== c.owner, nextState) <= 2000
     );
     const validFriendly = pS.battleZone.filter(
-      (c) => getCreatureEffectivePower(c, false, pS, oppS, false, nextState) <= 2000
+      (c) => getCreatureEffectivePower(c, false, pS, oppS, nextState.activePlayer !== c.owner, nextState) <= 2000
     );
     const allValidIds = new Set([...validOpp, ...validFriendly].map((c) => c.instanceId));
     if (allValidIds.size > 0) {

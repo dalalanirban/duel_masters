@@ -8,6 +8,7 @@ export * from './targeting.ts';
 
 // State & Initialization
 export * from './state.ts';
+export * from './coinToss.ts';
 
 // Turn Lifecycle & Mana Rules
 export * from './turn.ts';

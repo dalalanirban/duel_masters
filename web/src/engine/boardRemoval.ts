@@ -1179,12 +1179,13 @@ export function destroyCreature(
   }
 
   // 1. Check Hand / Mana / Shield replacement
-  const replacementDest = checkDestroyZoneReplacement(state, owner, creature);
+  const rawReplacementDest = checkDestroyZoneReplacement(state, owner, creature);
+  const isOptionalReplacement = isOptionalDestroyReplacement(state, owner, creature, rawReplacementDest);
   if (
     !options?.skipInteractiveReplacement &&
     owner === 'player' &&
     state.interactiveHuman &&
-    isOptionalDestroyReplacement(state, owner, creature, replacementDest)
+    isOptionalReplacement
   ) {
     return enqueueInteraction(state, {
       type: 'OPTIONAL_CHOICE',
@@ -1198,6 +1199,8 @@ export function destroyCreature(
       prompt: `${creature.card.name} would be destroyed. Return it to your hand instead?`
     });
   }
+  const replacementDest =
+    options?.skipInteractiveReplacement && isOptionalReplacement ? null : rawReplacementDest;
   if (replacementDest === 'hand') {
     const cardsToHand: CardInstance[] = [
       { instanceId: creature.instanceId, card: creature.card, owner },

@@ -34,17 +34,60 @@ import {
 } from './zones.ts';
 import {
   applySoulswapStep2,
+  castFreeShieldSpellViaRegistry,
   executeMechadragonsBreath,
   executeRouletteOfRuin,
   executeStaticWarpKeep,
+  putRapidReincarnationCreatureIntoBZ,
   resolveTransmogrifyReveal,
-  runRegisteredCipHook,
-  runRegisteredSpellHook
+  runRegisteredCipHook
 } from './cardEffectRegistry.ts';
+import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 
 export { buildZoneOptions, enqueueInteraction };
+
+function triggerRapidReincarnationHandPromptIfDestroyed(
+  state: GameState,
+  player: PlayerId,
+  sacrificedId: string,
+  sourceCardId: string,
+  sourceCardName: string
+): GameState {
+  if (findCreature(state, sacrificedId)) return state;
+  const wasDestroyed = state.players[player].graveyard.some((g) => g.instanceId === sacrificedId);
+  if (!wasDestroyed) return state;
+
+  const pState = state.players[player];
+  const maxCost = pState.manaZone.length;
+  const handOpts = buildZoneOptions(
+    state,
+    player,
+    ['hand'],
+    (o) => canPutHandCreatureIntoBZ(o.card, pState.battleZone, maxCost)
+  );
+  if (handOpts.length > 0) {
+    return enqueueInteraction(state, {
+      type: 'ZONE_SELECTION',
+      player,
+      sourceCardId,
+      sourceCardName,
+      actionKind: 'RAPID_REINCARNATION_HAND_TO_BZ',
+      prompt: `${sourceCardName}: Choose 1 creature in hand costing ${maxCost} or less to put into the battle zone.`,
+      options: handOpts,
+      minSelections: 1,
+      maxSelections: 1
+    });
+  }
+  return {
+    ...state,
+    actionLog: [
+      ...state.actionLog,
+      `${sourceCardName}: no creature in ${player}'s hand costing ${maxCost} or less can be put into the battle zone.`
+    ]
+  };
+}
 
 /**
  * Resolves a completed ZONE_SELECTION interaction using canonical zone movement primitives.
@@ -1463,27 +1506,29 @@ export function resolveZoneSelectionAction(
       if (selectedIds.length > 0) {
         const sacId = selectedIds[0];
         nextState = destroyCreature(nextState, sacId);
-        if (!findCreature(nextState, sacId)) {
-          const maxCost = nextState.players[player].manaZone.length;
-          const handOpts = buildZoneOptions(
+        if (findCreature(nextState, sacId) && nextState.pendingInteraction?.type === 'OPTIONAL_CHOICE') {
+          nextState = {
+            ...nextState,
+            pendingInteraction: {
+              ...nextState.pendingInteraction,
+              followUpAction: {
+                kind: 'RAPID_REINCARNATION_AFTER_DESTROY',
+                payload: {
+                  sacrificedId: sacId,
+                  sourceCardId: interaction.sourceCardId,
+                  sourceCardName: interaction.sourceCardName
+                }
+              }
+            }
+          };
+        } else {
+          nextState = triggerRapidReincarnationHandPromptIfDestroyed(
             nextState,
             player,
-            ['hand'],
-            (o) => o.card.type === 'Creature' && !o.card.isEvolution && o.card.manaCost <= maxCost
+            sacId,
+            interaction.sourceCardId,
+            interaction.sourceCardName
           );
-          if (handOpts.length > 0) {
-            nextState = enqueueInteraction(nextState, {
-              type: 'ZONE_SELECTION',
-              player,
-              sourceCardId: interaction.sourceCardId,
-              sourceCardName: interaction.sourceCardName,
-              actionKind: 'RAPID_REINCARNATION_HAND_TO_BZ',
-              prompt: `${interaction.sourceCardName}: Choose 1 creature in hand costing ${maxCost} or less to put into the battle zone.`,
-              options: handOpts,
-              minSelections: 1,
-              maxSelections: 1
-            });
-          }
         }
       }
       break;
@@ -1493,32 +1538,32 @@ export function resolveZoneSelectionAction(
       if (selectedIds.length > 0) {
         const chosen = nextState.players[player].hand.find((h) => h.instanceId === selectedIds[0]);
         if (chosen) {
-          const pS = nextState.players[player];
-          const newC = {
-            instanceId: chosen.instanceId,
-            card: chosen.card,
-            owner: player,
-            isTapped: false,
-            summonedTurn: nextState.turn,
-            powerModifier: 0
-          };
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [player]: {
-                ...pS,
-                hand: pS.hand.filter((h) => h.instanceId !== chosen.instanceId),
-                battleZone: [...pS.battleZone, newC]
-              }
-            },
-            actionLog: [
-              ...nextState.actionLog,
-              `${interaction.sourceCardName}: ${player} put ${chosen.card.name} from hand into the battle zone.`
-            ]
-          };
-          nextState = runRegisteredCipHook(nextState, player, newC);
+          nextState = putRapidReincarnationCreatureIntoBZ(
+            nextState,
+            player,
+            chosen,
+            interaction.sourceCardId,
+            interaction.sourceCardName
+          );
         }
+      }
+      break;
+    }
+
+    case 'RAPID_REINCARNATION_EVO_BAIT': {
+      const handCardId = interaction.contextData?.handCardId as string | undefined;
+      const chosen = handCardId
+        ? nextState.players[player].hand.find((h) => h.instanceId === handCardId)
+        : undefined;
+      if (chosen && selectedIds.length > 0) {
+        nextState = putRapidReincarnationCreatureIntoBZ(
+          nextState,
+          player,
+          chosen,
+          interaction.sourceCardId,
+          interaction.sourceCardName,
+          selectedIds
+        );
       }
       break;
     }
@@ -1681,28 +1726,7 @@ export function resolveZoneSelectionAction(
               ]
             };
           } else {
-            nextState = {
-              ...nextState,
-              players: {
-                ...nextState.players,
-                [caster]: {
-                  ...casterState,
-                  shields: casterState.shields.filter((s) => s.id !== sh.id)
-                }
-              }
-            };
-            nextState = runRegisteredSpellHook(nextState, caster, sh.card);
-            const afterC = nextState.players[caster];
-            nextState = {
-              ...nextState,
-              players: {
-                ...nextState.players,
-                [caster]: {
-                  ...afterC,
-                  graveyard: [...afterC.graveyard, { instanceId: sh.id, card: sh.card, owner: caster }]
-                }
-              }
-            };
+            nextState = castFreeShieldSpellViaRegistry(nextState, caster, sh.id, sh.card);
           }
         }
       }
@@ -1819,6 +1843,41 @@ export function resolveZoneSelectionAction(
  * covers Draw, Deck Search, Untap, Mana Ramp, Saver replacement, Destroy zone replacements, and Shield replacements.
  */
 export function resolveOptionalChoiceAction(
+  state: GameState,
+  interaction: OptionalChoiceInteraction,
+  player: PlayerId,
+  accept: boolean,
+  selectedTargetId?: string
+): GameState {
+  let resolved = resolveOptionalChoiceBody(state, interaction, player, accept, selectedTargetId);
+  if (interaction.followUpAction?.kind === 'RAPID_REINCARNATION_AFTER_DESTROY') {
+    const payload = interaction.followUpAction.payload as
+      | { sacrificedId: string; sourceCardId: string; sourceCardName: string }
+      | undefined;
+    if (payload) {
+      if (resolved.pendingInteraction?.type === 'OPTIONAL_CHOICE') {
+        resolved = {
+          ...resolved,
+          pendingInteraction: {
+            ...resolved.pendingInteraction,
+            followUpAction: interaction.followUpAction
+          }
+        };
+      } else if (!resolved.pendingInteraction) {
+        resolved = triggerRapidReincarnationHandPromptIfDestroyed(
+          resolved,
+          player,
+          payload.sacrificedId,
+          payload.sourceCardId,
+          payload.sourceCardName
+        );
+      }
+    }
+  }
+  return resolved;
+}
+
+function resolveOptionalChoiceBody(
   state: GameState,
   interaction: OptionalChoiceInteraction,
   player: PlayerId,
@@ -2083,34 +2142,8 @@ export function resolveOptionalChoiceAction(
           };
           return result;
         }
-        const pS = result.players[player];
-        const removed = pS.shields.find((s) => s.id === shieldId);
-        if (removed) {
-          result = {
-            ...result,
-            players: {
-              ...result.players,
-              [player]: {
-                ...pS,
-                shields: pS.shields.filter((s) => s.id !== shieldId)
-              }
-            }
-          };
-          result = runRegisteredSpellHook(result, player, spellCard);
-          const afterP = result.players[player];
-          result = {
-            ...result,
-            players: {
-              ...result.players,
-              [player]: {
-                ...afterP,
-                graveyard: [
-                  ...afterP.graveyard,
-                  { instanceId: removed.id, card: removed.card, owner: player }
-                ]
-              }
-            }
-          };
+        if (result.players[player].shields.some((s) => s.id === shieldId)) {
+          result = castFreeShieldSpellViaRegistry(result, player, shieldId, spellCard);
         }
       }
       return result;
