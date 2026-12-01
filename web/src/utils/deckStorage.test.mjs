@@ -2,6 +2,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isDeckLegal,
+  canSaveDeck,
   LEGAL_DECK_SIZE,
   MAX_COPIES_PER_CANONICAL_NAME,
   getCanonicalCardName,
@@ -17,19 +18,14 @@ import { CARD_LIST } from '../data/cardLoader.ts';
 
 describe('Deck Storage & Validation Utilities', () => {
   describe('isDeckLegal', () => {
-    it('returns true when deck has exactly 40 cards', () => {
+    it('returns true when deck has 40 or more cards per English TCG rule', () => {
       assert.equal(isDeckLegal(40), true);
+      assert.equal(isDeckLegal(41), true);
+      assert.equal(isDeckLegal(55), true);
     });
 
-    it('returns false when deck has 39 cards', () => {
+    it('returns false when deck has fewer than 40 cards', () => {
       assert.equal(isDeckLegal(39), false);
-    });
-
-    it('returns false when deck has 41 cards', () => {
-      assert.equal(isDeckLegal(41), false);
-    });
-
-    it('returns false for non-40 counts like 0 or negative', () => {
       assert.equal(isDeckLegal(0), false);
       assert.equal(isDeckLegal(-1), false);
       assert.equal(isDeckLegal(20), false);
@@ -341,6 +337,42 @@ describe('Deck Storage & Validation Utilities', () => {
       assert.equal(illegalRes.isLegal, false);
       assert.equal(illegalRes.overLimitCards.length, 1);
       assert.equal(illegalRes.overLimitCards[0].count, 5);
+    });
+
+    it('accepts decks with more than 40 cards when canonical copy count stays <= 4', () => {
+      const uniqueCards = [];
+      const seen = new Set();
+      for (const c of CARD_LIST) {
+        const canon = getCanonicalCardName(c.name);
+        if (!seen.has(canon)) {
+          seen.add(canon);
+          uniqueCards.push(c);
+        }
+        if (uniqueCards.length >= 12) break;
+      }
+
+      // 11 * 4 + 1 = 45 cards total, max 4 per canonical card name
+      const items = [
+        ...uniqueCards.slice(0, 11).map((c) => ({ card: c, count: 4 })),
+        { card: uniqueCards[11], count: 1 }
+      ];
+      const largeDeck = { id: 'large-legal', name: '45-Card Control', items, updatedAt: 1 };
+      const res = validateDeckLegality(largeDeck);
+
+      assert.equal(res.totalCards, 45);
+      assert.equal(res.isLegal, true);
+      assert.deepEqual(res.overLimitCards, []);
+    });
+
+    it('allows saving draft decks with any card count while rejecting >4 canonical copies', () => {
+      const cardA = CARD_LIST[0];
+      const emptyDraft = { id: 'draft-0', name: 'Empty Draft', items: [], updatedAt: 1 };
+      const smallDraft = { id: 'draft-4', name: '4-Card Draft', items: [{ card: cardA, count: 4 }], updatedAt: 1 };
+      const overCopyDraft = { id: 'draft-5', name: '5-Card Bad Draft', items: [{ card: cardA, count: 5 }], updatedAt: 1 };
+
+      assert.equal(canSaveDeck(emptyDraft), true);
+      assert.equal(canSaveDeck(smallDraft), true);
+      assert.equal(canSaveDeck(overCopyDraft), false);
     });
   });
 });

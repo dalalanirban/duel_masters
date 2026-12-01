@@ -26,6 +26,7 @@ import {
   getCreatureBreakerCount,
   calculateContinuousAuraPower,
   getCreatureEffectivePower,
+  getSpellCastRestrictionReason,
   canCreatureAttackUntapped,
   canBeBlockedBy,
   canCreatureBeAttackedBy,
@@ -36,7 +37,8 @@ import {
   breakOpponentShields,
   destroyCreature,
   destroyCreaturesBatch,
-  drawCards
+  drawCards,
+  enforceZeroPowerDestruction
 } from './zones.ts';
 import { triggerAttack, triggerBlocked, triggerUnblocked } from './triggers.ts';
 import { resolveSpellEffect, isChargerSpell, resolveCreatureCIPEffect } from './spells.ts';
@@ -52,6 +54,7 @@ export {
   getCreatureBreakerCount,
   calculateContinuousAuraPower,
   getCreatureEffectivePower,
+  getSpellCastRestrictionReason,
   canCreatureAttackUntapped,
   canBeBlockedBy,
   canCreatureBeAttackedBy,
@@ -569,7 +572,8 @@ export function resolveCombat(state: GameState): GameState {
       state.players[activeId],
       state.players[defendingId],
       false,
-      state
+      state,
+      defender
     );
     const defPower = getCreatureEffectivePower(
       defender,
@@ -577,7 +581,8 @@ export function resolveCombat(state: GameState): GameState {
       state.players[defendingId],
       state.players[activeId],
       true,
-      state
+      state,
+      attacker
     );
 
     const attackerWon = attPower > defPower;
@@ -754,7 +759,7 @@ export function resolveCombat(state: GameState): GameState {
       }
     }
 
-    return nextState;
+    return enforceZeroPowerDestruction(nextState);
   }
 
   // Case 3: Shield Break
@@ -771,7 +776,8 @@ export function resolveCombat(state: GameState): GameState {
       state.players[activeId].battleZone,
       defendingPlayer.battleZone,
       state,
-      activeId
+      activeId,
+      true
     );
     const targetIndices: number[] =
       target.indices && target.indices.length > 0
@@ -902,6 +908,31 @@ export function resolveShieldTrigger(
 
   // Spell Shield Trigger
   if (trigger.card.type === 'Spell') {
+    const opp = getOpponentId(player);
+    const spellLockReason = getSpellCastRestrictionReason(
+      trigger.card,
+      stateWithCardRemovedFromHand.players[player].battleZone,
+      stateWithCardRemovedFromHand.players[opp].battleZone
+    );
+    if (spellLockReason) {
+      let finalPending = nextPending;
+      let finalQueue = state.pendingTriggerQueue;
+      if (!finalPending && finalQueue && finalQueue.length > 0) {
+        const [head, ...rest] = finalQueue;
+        finalPending = head;
+        finalQueue = rest.length > 0 ? rest : undefined;
+      }
+      return {
+        ...state,
+        pendingInteraction: finalPending,
+        pendingTriggerQueue: finalQueue,
+        actionLog: [
+          ...state.actionLog,
+          `${spellLockReason} (${trigger.card.name} could not be cast as a Shield Trigger.)`
+        ]
+      };
+    }
+
     const stateBeforeSpellEffect: GameState = {
       ...stateWithCardRemovedFromHand,
       actionLog: [

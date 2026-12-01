@@ -38,6 +38,7 @@ export function getSpellTargetRequirement(
   stateOrCasterState: GameState | PlayerState,
   casterOrOpponentState: PlayerId | PlayerState
 ): TargetRequirement {
+  let gameState: GameState | undefined;
   let casterState: PlayerState;
   let opponentState: PlayerState;
 
@@ -45,6 +46,7 @@ export function getSpellTargetRequirement(
     const state = stateOrCasterState as GameState;
     const caster = casterOrOpponentState as PlayerId;
     const opponent: PlayerId = caster === 'player' ? 'opponent' : 'player';
+    gameState = state;
     casterState = state.players[caster];
     opponentState = state.players[opponent];
   } else {
@@ -60,7 +62,14 @@ export function getSpellTargetRequirement(
   const choosableAll = [...casterBZ, ...choosableOpp];
 
   const effPower = (c: CreatureInstance, ownerZone: PlayerState, oppZone: PlayerState) =>
-    getCreatureEffectivePower(c, false, ownerZone, oppZone);
+    getCreatureEffectivePower(
+      c,
+      false,
+      ownerZone,
+      oppZone,
+      gameState ? gameState.activePlayer !== c.owner : false,
+      gameState
+    );
 
   // 1a. Comet Missile: Destroy 1 opponent creature with Blocker and power <= 6000
   if (

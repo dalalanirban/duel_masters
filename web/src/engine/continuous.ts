@@ -1,4 +1,4 @@
-import type { CardDefinition } from '../types/card.ts';
+import type { CardDefinition, Civilization } from '../types/card.ts';
 import type {
   AttackTarget,
   CreatureInstance,
@@ -399,6 +399,15 @@ export function hasCreatureBlocker(
     return true;
   }
 
+  // Gregoria, Princess of War: Each Demon Command in the battle zone gets "blocker"
+  if (
+    creatureHasAnyNormalizedRace(creature, ['demoncommand']) &&
+    (friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('gregoria, princess of war')) ||
+      opponentBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('gregoria, princess of war')))
+  ) {
+    return true;
+  }
+
   // Full Defensor / Unified Resistance
   if (playerState?.tempAllBlockersUntilNextTurn) {
     return true;
@@ -500,6 +509,36 @@ export function hasCreatureSpeedAttacker(
   return false;
 }
 
+function hasNoUnbrokenShields(playerState?: PlayerState): boolean {
+  return Array.isArray(playerState?.shields) && playerState.shields.filter((s) => !s.isBroken).length === 0;
+}
+
+function countDistinctManaCivilizations(manaZone: ManaCardInstance[] = []): number {
+  const seen = new Set<string>();
+  for (const m of manaZone) {
+    for (const civ of getCardCivilizations(m.card)) {
+      seen.add(civ);
+    }
+  }
+  return seen.size;
+}
+
+function usesConditionalBreakerThreshold(nameLower: string): boolean {
+  return (
+    nameLower.includes('raging dash-horn') ||
+    nameLower.includes('gazarias dragon') ||
+    nameLower.includes('izorist vhal') ||
+    nameLower.includes('anrist vhal') ||
+    nameLower.includes('ogrist vhal') ||
+    nameLower.includes('king oquanos') ||
+    nameLower.includes('tagtapp') ||
+    nameLower.includes('elixia') ||
+    nameLower.includes('dakma balgarow') ||
+    nameLower.includes('pincer scarab') ||
+    nameLower.includes('cloned spike-horn')
+  );
+}
+
 /**
  * Checks whether a creature has solo-battle-zone condition satisfied:
  * - Galsaur / Astronaut Skyterror: "While you have no other creatures in the battle zone"
@@ -522,13 +561,14 @@ function isSoloConditionMet(creature: CreatureInstance, friendlyBZ: CreatureInst
 
 /**
  * Calculates total effective Breaker count:
- * - Base breakerCount (Double=2, Triple=3)
+ * - Base breakerCount (Double=2, Triple=3), gating scraped DB conditional breakers cleanly
  * - Temporary grants (tempDoubleBreaker, tempTripleBreaker, Magma Gazer, Snake Attack, Furious Onslaught, etc.)
  * - Phantomach (Chimeras & Armorloids get Double Breaker)
  * - Survivor (Bladerush Skyterror Q grants >= 2)
  * - Wave Striker (Kilstine grants >= 2)
  * - Turbo Rush (Senia gets >= 2)
  * - Solo Double Breaker (Galsaur, Gestuchar, Astronaut Skyterror when solo condition met)
+ * - Shield/Mana/Power thresholds (Gazarias, Raging Dash-Horn, Izorist/Anrist/Ogrist Vhal, Oquanos, Tagtapp, Elixia, Dakma Balgarow, Pincer Scarab, Cloned Spike-Horn)
  * - Chaotic Skyterror (Demon Commands get Double Breaker)
  * - Crew Breaker: Q-tronic Gargantua (+1 per other Survivor) & Ultimate Dragon (+1 per other Dragon)
  */
@@ -537,18 +577,58 @@ export function getCreatureBreakerCount(
   friendlyBattleZone: CreatureInstance[] = [],
   opponentBattleZone: CreatureInstance[] = [],
   state?: GameState,
-  playerId?: PlayerId
+  playerId?: PlayerId,
+  isAttacking: boolean = false
 ): number {
   const caps = getCardCapabilities(creature.card);
+  const nameLower = caps.nameLower;
   const owner = playerId ?? creature.owner;
-  // Raging Dash-Horn stores breakerCount=2 in JSON, but only gains Double Breaker while all mana cards are Nature
-  let count = caps.nameLower.includes('raging dash-horn')
+  const ownerState = state?.players?.[owner];
+  const oppState = state?.players?.[getOpponentId(owner)];
+
+  // Guard scraped DB breakerCount quirks where rulesText grants double/triple breaker only conditionally
+  let count = usesConditionalBreakerThreshold(nameLower)
     ? 1
     : Math.max(1, creature.card.breakerCount || 1);
 
-  if (caps.nameLower.includes('raging dash-horn')) {
-    const pMana = state?.players?.[owner]?.manaZone || [];
+  if (nameLower.includes('raging dash-horn')) {
+    const pMana = ownerState?.manaZone || [];
     if (pMana.length > 0 && pMana.every((m) => getCardCivilizations(m.card).includes('Nature'))) {
+      count = Math.max(count, 2);
+    }
+  }
+
+  if (nameLower.includes('gazarias dragon') && hasNoUnbrokenShields(ownerState)) {
+    count = Math.max(count, 2);
+  }
+
+  const hasDoubleAt6000 =
+    nameLower.includes('izorist vhal') ||
+    nameLower.includes('anrist vhal') ||
+    nameLower.includes('king oquanos') ||
+    nameLower.includes('tagtapp') ||
+    nameLower.includes('pincer scarab') ||
+    nameLower.includes('cloned spike-horn') ||
+    nameLower.includes('ogrist vhal') ||
+    nameLower.includes('elixia') ||
+    nameLower.includes('dakma balgarow');
+  const hasTripleAt15000 =
+    nameLower.includes('ogrist vhal') ||
+    nameLower.includes('elixia') ||
+    nameLower.includes('dakma balgarow');
+
+  if (hasDoubleAt6000) {
+    const curPower = getCreatureEffectivePower(
+      creature,
+      isAttacking,
+      ownerState ?? ({ battleZone: friendlyBattleZone } as PlayerState),
+      oppState ?? ({ battleZone: opponentBattleZone } as PlayerState),
+      state ? state.activePlayer !== owner : false,
+      state
+    );
+    if (hasTripleAt15000 && curPower >= 15000) {
+      count = Math.max(count, 3);
+    } else if (curPower >= 6000) {
       count = Math.max(count, 2);
     }
   }
@@ -624,7 +704,8 @@ export function calculateContinuousAuraPower(
   playerState?: PlayerState,
   opponentState?: PlayerState,
   isOpponentsTurn?: boolean,
-  state?: GameState
+  state?: GameState,
+  battlingCreature?: CreatureInstance
 ): { powerBonus: number; powerAttackerBonus: number } {
   let powerBonus = 0;
   let powerAttackerBonus = 0;
@@ -637,6 +718,7 @@ export function calculateContinuousAuraPower(
 
   const fZone = friendlyBattleZone.length > 0 ? friendlyBattleZone : playerState?.battleZone || [];
   const oZone = opponentBattleZone.length > 0 ? opponentBattleZone : opponentState?.battleZone || [];
+  const rulesText = creature.card.rulesText || '';
 
   // 1. Survivor power & power-attacker bonuses (Smash Horn Q & Blazosaur Q)
   if (caps.isSurvivor && fZone.length > 0) {
@@ -687,7 +769,10 @@ export function calculateContinuousAuraPower(
     }
   }
 
-  // 5. Global Both-Sides Auras: Re Bil (Light +2000), Shadow Moon (Darkness +2000), Pippie Kuppie (Armored Dragon +1000), Chaotic Skyterror (Demon Command +4000 PA)
+  // 5. Global Both-Sides Auras:
+  // Re Bil (Light +2000), Shadow Moon (Darkness +2000), Pippie Kuppie (Armored Dragon +1000),
+  // Chaotic Skyterror (Demon Command +4000 PA), Supporting Tulip (Angel Command +4000 PA),
+  // Gregoria (Demon Command +2000), Aquakamui (+2000 Angels/Demons), Keeper (+1000 Light/Darkness), Petrova (+4000 chosen race)
   const isLight = civs.includes('Light');
   const isDarkness = civs.includes('Darkness');
   const isAngelCommand = normRaces.includes('angelcommand');
@@ -708,6 +793,12 @@ export function calculateContinuousAuraPower(
       }
       if (isAttacking && isDemonCommand && cName.includes('chaotic skyterror')) {
         powerAttackerBonus += 4000;
+      }
+      if (isAttacking && isAngelCommand && cName.includes('supporting tulip')) {
+        powerAttackerBonus += 4000;
+      }
+      if (isDemonCommand && cName.includes('gregoria, princess of war')) {
+        powerBonus += 2000;
       }
       if ((isAngelCommand || isDemonCommand) && cName.includes('aquakamui')) {
         powerBonus += 2000;
@@ -734,11 +825,28 @@ export function calculateContinuousAuraPower(
       darkManaCount * 1000 * playerState.tempSwordMalevolentDeathCount;
   }
 
-  // 6. Self conditional auras (Blasto, Exploding Cactus, Angler Cluster, Cannon Shell, Masked Pomegranate)
+  if (
+    nameLower.includes('iocant') ||
+    /while you have at least 1 angel command in the battle zone, this creature gets \+2000 power/i.test(
+      rulesText
+    )
+  ) {
+    if (
+      fZone.some(
+        (c) =>
+          c.instanceId !== creature.instanceId &&
+          getCreatureRaces(c).some((r) => normalizeRace(r) === 'angelcommand')
+      )
+    ) {
+      powerBonus += 2000;
+    }
+  }
+
+  // 6. Self conditional auras (Blasto, Exploding Cactus, Gazarias, mono-civ mana, shields, board, GY, hand)
   if (
     nameLower.includes('blasto') ||
     /while you have a darkness creature in the battle zone, this creature gets \+2000 power/i.test(
-      creature.card.rulesText || ''
+      rulesText
     )
   ) {
     if (
@@ -755,7 +863,7 @@ export function calculateContinuousAuraPower(
   if (
     nameLower.includes('exploding cactus') ||
     /while you have a light creature in the battle zone, this creature gets \+2000 power/i.test(
-      creature.card.rulesText || ''
+      rulesText
     )
   ) {
     if (
@@ -769,42 +877,44 @@ export function calculateContinuousAuraPower(
     }
   }
 
-  if (nameLower.includes('angler cluster') && playerState && playerState.manaZone.length > 0) {
-    if (playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Water'))) {
-      powerBonus += 3000;
+  if (nameLower.includes('gazarias dragon') && hasNoUnbrokenShields(playerState)) {
+    powerBonus += 4000;
+  }
+
+  const monoManaChecks: Array<[string, Civilization, number]> = [
+    ['ur pale', 'Light', 2000],
+    ['angler cluster', 'Water', 3000],
+    ['mudman', 'Darkness', 2000],
+    ['baby zoppe', 'Fire', 2000],
+    ['raging dash-horn', 'Nature', 3000]
+  ];
+  if (playerState?.manaZone && playerState.manaZone.length > 0) {
+    for (const [token, civ, bonus] of monoManaChecks) {
+      if (
+        nameLower.includes(token) &&
+        playerState.manaZone.every((m) => getCardCivilizations(m.card).includes(civ))
+      ) {
+        powerBonus += bonus;
+      }
     }
   }
 
-  if (nameLower.includes('cannon shell') && playerState) {
+  if (nameLower.includes('cannon shell') && Array.isArray(playerState?.shields)) {
     powerBonus += playerState.shields.filter((s) => !s.isBroken).length * 1000;
   }
 
-  if (nameLower.includes('razorpine tree') && playerState) {
+  if (nameLower.includes('razorpine tree') && Array.isArray(playerState?.shields)) {
     powerBonus += playerState.shields.filter((s) => !s.isBroken).length * 2000;
   }
 
-  if (nameLower.includes('ur pale') && playerState && playerState.manaZone.length > 0) {
-    if (playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Light'))) {
-      powerBonus += 2000;
-    }
+  if (nameLower.includes('dakma balgarow')) {
+    const ownShields = (playerState?.shields || []).filter((s) => !s.isBroken).length;
+    const oppShields = (opponentState?.shields || []).filter((s) => !s.isBroken).length;
+    powerBonus += (ownShields + oppShields) * 2000;
   }
 
-  if (nameLower.includes('mudman') && playerState && playerState.manaZone.length > 0) {
-    if (playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Darkness'))) {
-      powerBonus += 2000;
-    }
-  }
-
-  if (nameLower.includes('baby zoppe') && playerState && playerState.manaZone.length > 0) {
-    if (playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Fire'))) {
-      powerBonus += 2000;
-    }
-  }
-
-  if (nameLower.includes('raging dash-horn') && playerState && playerState.manaZone.length > 0) {
-    if (playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Nature'))) {
-      powerBonus += 3000;
-    }
+  if (nameLower.includes('elixia') && playerState) {
+    powerBonus += countDistinctManaCivilizations(playerState.manaZone) * 3000;
   }
 
   if (nameLower.includes('spinning terror')) {
@@ -815,47 +925,157 @@ export function calculateContinuousAuraPower(
     powerBonus += fZone.filter((c) => c.instanceId !== creature.instanceId && !c.isTapped).length * 2000;
   }
 
-  if (
-    isAttacking &&
-    nameLower.includes('urherion') &&
-    fZone.some(
-      (c) =>
-        c.instanceId !== creature.instanceId &&
-        getCreatureRaces(c).some((r) => normalizeRace(r) === 'human')
-    )
-  ) {
-    powerAttackerBonus += 2000;
+  if (nameLower.includes('clearlo')) {
+    powerBonus += fZone.filter((c) => c.instanceId !== creature.instanceId && !c.isTapped).length * 1000;
   }
 
-  if (
-    isAttacking &&
-    nameLower.includes('horvath') &&
-    fZone.some(
-      (c) =>
-        c.instanceId !== creature.instanceId &&
-        getCreatureRaces(c).some((r) => normalizeRace(r) === 'armorloid')
-    )
-  ) {
-    powerAttackerBonus += 2000;
+  if (nameLower.includes('crow winger') || nameLower.includes('moon horn')) {
+    const oppWDCount = oZone.filter((c) => {
+      const cCivs = getCardCivilizations(c.card);
+      return cCivs.includes('Water') || cCivs.includes('Darkness');
+    }).length;
+    powerBonus += oppWDCount * 1000;
   }
 
-  if (nameLower.includes('masked pomegranate')) {
-    const otherNature = fZone.filter(
-      (c) => c.instanceId !== creature.instanceId && getCardCivilizations(c.card).includes('Nature')
+  if (nameLower.includes('king oquanos')) {
+    powerBonus += (opponentState?.manaZone || []).filter((m) => m.isTapped).length * 2000;
+  }
+
+  if (nameLower.includes('buoyant blowfish')) {
+    powerBonus += (opponentState?.manaZone || []).filter((m) => m.isTapped).length * 1000;
+  }
+
+  if (nameLower.includes('tagtapp')) {
+    const waterOppMana = (opponentState?.manaZone || []).filter((m) =>
+      getCardCivilizations(m.card).includes('Water')
     ).length;
-    powerBonus += otherNature * 1000;
+    powerBonus += waterOppMana * 1000;
+  }
+
+  if (nameLower.includes('pincer scarab')) {
+    powerBonus += (opponentState?.hand || []).length * 2000;
+  }
+
+  if (nameLower.includes('ogrist vhal')) {
+    powerBonus += (playerState?.hand || []).length * 3000;
+  }
+
+  if (nameLower.includes('abzo dolba')) {
+    const gyCreatures = (playerState?.graveyard || []).filter((c) =>
+      c.card.type.includes('Creature')
+    ).length;
+    powerBonus += gyCreatures * 2000;
+  }
+
+  if (nameLower.includes('izorist vhal')) {
+    const darkGyCreatures = (playerState?.graveyard || []).filter(
+      (c) => c.card.type.includes('Creature') && getCardCivilizations(c.card).includes('Darkness')
+    ).length;
+    powerBonus += darkGyCreatures * 2000;
+  }
+
+  if (nameLower.includes('cloned spike-horn')) {
+    const matchingGyCopies = [...(playerState?.graveyard || []), ...(opponentState?.graveyard || [])].filter(
+      (c) => getCardCapabilities(c.card).nameLower.includes('cloned spike-horn')
+    ).length;
+    powerBonus += matchingGyCopies * 3000;
+  }
+
+  // Same-civilization "each other [civ] creature you have in the battle zone" cycle + Anrist Vhal
+  const otherCivScalers: Array<[string, Civilization, number]> = [
+    ['alek', 'Light', 1000],
+    ['chaos fish', 'Water', 1000],
+    ['scratchclaw', 'Darkness', 1000],
+    ['garkago dragon', 'Fire', 1000],
+    ['masked pomegranate', 'Nature', 1000],
+    ['anrist vhal', 'Nature', 2000]
+  ];
+  for (const [token, civ, perMatch] of otherCivScalers) {
+    if (nameLower.includes(token)) {
+      const otherCount = fZone.filter(
+        (c) => c.instanceId !== creature.instanceId && getCardCivilizations(c.card).includes(civ)
+      ).length;
+      powerBonus += otherCount * perMatch;
+    }
   }
 
   if (
     nameLower.includes('ultimate dragon') ||
     /this creature gets \+5000 power for each of your other creatures in the battle zone that has dragon in its race/i.test(
-      creature.card.rulesText || ''
+      rulesText
     )
   ) {
     const otherDragons = fZone.filter(
       (c) => c.instanceId !== creature.instanceId && hasDragonRace(getCreatureRaces(c))
     ).length;
     powerBonus += otherDragons * 5000;
+  }
+
+  // While-attacking self scalers
+  if (isAttacking) {
+    if (
+      nameLower.includes('urherion') &&
+      fZone.some(
+        (c) =>
+          c.instanceId !== creature.instanceId &&
+          getCreatureRaces(c).some((r) => normalizeRace(r) === 'human')
+      )
+    ) {
+      powerAttackerBonus += 2000;
+    }
+
+    if (
+      nameLower.includes('horvath') &&
+      fZone.some(
+        (c) =>
+          c.instanceId !== creature.instanceId &&
+          getCreatureRaces(c).some((r) => normalizeRace(r) === 'armorloid')
+      )
+    ) {
+      powerAttackerBonus += 2000;
+    }
+
+    if (nameLower.includes('balbaro')) {
+      const otherHumans = [...fZone, ...oZone].filter(
+        (c) =>
+          c.instanceId !== creature.instanceId &&
+          getCreatureRaces(c).some((r) => normalizeRace(r) === 'human')
+      ).length;
+      powerAttackerBonus += otherHumans * 2000;
+    }
+
+    if (nameLower.includes('dogarn') || nameLower.includes('torpedo skyterror') || nameLower.includes('gandaval')) {
+      const otherTapped = fZone.filter((c) => c.instanceId !== creature.instanceId && c.isTapped).length;
+      powerAttackerBonus += otherTapped * 2000;
+    }
+
+    if (nameLower.includes('bagash')) {
+      const otherTapped = fZone.filter((c) => c.instanceId !== creature.instanceId && c.isTapped).length;
+      powerAttackerBonus += otherTapped * 1000;
+    }
+
+    if (nameLower.includes('leaping tornado horn') || nameLower.includes('launch locust')) {
+      const otherFriendly = fZone.filter((c) => c.instanceId !== creature.instanceId).length;
+      powerAttackerBonus += otherFriendly * 1000;
+    }
+
+    if (nameLower.includes('jiggly totem')) {
+      powerAttackerBonus += (playerState?.manaZone || []).filter((m) => m.isTapped).length * 1000;
+    }
+
+    if (nameLower.includes('twitch horn')) {
+      powerAttackerBonus += (playerState?.manaZone || []).filter((m) => m.isTapped).length * 2000;
+    }
+  }
+
+  // While-battling conditional power bonuses (Sasha vs Dragon, Tajimal vs Fire)
+  if (battlingCreature) {
+    if (nameLower.includes('sasha') && hasDragonRace(getCreatureRaces(battlingCreature))) {
+      powerBonus += 6000;
+    }
+    if (nameLower.includes('tajimal') && getCardCivilizations(battlingCreature.card).includes('Fire')) {
+      powerBonus += 4000;
+    }
   }
 
   // 7. Pala Olesis, Morning Guardian: During opponent's turn, each other friendly creature gets +2000
@@ -930,7 +1150,8 @@ export function getCreatureEffectivePower(
   playerState?: PlayerState,
   opponentState?: PlayerState,
   isOpponentsTurn?: boolean,
-  state?: GameState
+  state?: GameState,
+  battlingCreature?: CreatureInstance
 ): number {
   const caps = getCardCapabilities(creature.card);
   const nameLower = caps.nameLower;
@@ -941,14 +1162,33 @@ export function getCreatureEffectivePower(
 
   let printedPA = isAttacking ? creature.card.powerAttackerBonus || 0 : 0;
 
-  // Guard scraped DB PA quirks where rulesText grants PA conditionally or to OTHER creatures only:
+  // Guard scraped DB PA quirks where rulesText grants PA conditionally, to OTHER creatures only,
+  // or via Wave Striker / Turbo Rush / attack triggers handled elsewhere:
   if (isAttacking && printedPA > 0) {
-    if (nameLower.includes('techno totem') || nameLower.includes('chaotic skyterror') || nameLower.includes("gigio's hammer")) {
+    if (
+      nameLower.includes('techno totem') ||
+      nameLower.includes('chaotic skyterror') ||
+      nameLower.includes("gigio's hammer") ||
+      nameLower.includes('supporting tulip') ||
+      nameLower.includes('überdragon jabaha') ||
+      nameLower.includes('uberdragon jabaha') ||
+      nameLower.includes('legacy shell') ||
+      nameLower.includes('macho melon') ||
+      nameLower.includes('ultimo') ||
+      nameLower.includes('flametropus')
+    ) {
       printedPA = 0;
     } else if (
       (nameLower.includes('gestuchar') || nameLower.includes('galsaur') || nameLower.includes('astronaut skyterror')) &&
       !isSoloConditionMet(creature, fZone)
     ) {
+      printedPA = 0;
+    } else if (
+      nameLower.includes('torchclencher') &&
+      !fZone.some((c) => c.instanceId !== creature.instanceId && getCardCivilizations(c.card).includes('Fire'))
+    ) {
+      printedPA = 0;
+    } else if (nameLower.includes('cratersaur') && !hasNoUnbrokenShields(playerState)) {
       printedPA = 0;
     }
   }
@@ -975,7 +1215,8 @@ export function getCreatureEffectivePower(
     playerState,
     opponentState,
     isOpponentsTurn,
-    state
+    state,
+    battlingCreature
   );
 
   const totalPA = isAttacking ? printedPA + extraAttackerBonus + aura.powerAttackerBonus : 0;
@@ -1029,6 +1270,11 @@ export function canCreatureAttackUntapped(
     attacker.tempCanAttackUntapped ||
     attackerState?.tempAttackUntappedAllThisTurn
   ) {
+    return true;
+  }
+
+  // Cratersaur: While you have no shields, this creature can attack untapped creatures
+  if (caps.nameLower.includes('cratersaur') && hasNoUnbrokenShields(attackerState)) {
     return true;
   }
 
@@ -1159,6 +1405,14 @@ export function canCreatureIndividuallyBlock(
 
   if (blocker.isTapped) return false;
   if (!hasCreatureBlocker(blocker, defenderState.battleZone, attackerState.battleZone, defenderState)) {
+    return false;
+  }
+
+  // Sasha, Channeler of Suns: "Dragon blocker" can block only creatures with Dragon in their race
+  if (
+    getCardCapabilities(blocker.card).nameLower.includes('sasha') &&
+    !hasDragonRace(getCreatureRaces(attacker))
+  ) {
     return false;
   }
 
@@ -1583,4 +1837,41 @@ export function canCreatureAttack(
   }
 
   return { valid: true };
+}
+
+/**
+ * Checks whether either battle zone contains an active Alcadeias, Lord of Spirits
+ * spell lock ("Players can't cast spells other than light spells.").
+ */
+export function hasActiveAlcadeiasSpellLock(
+  playerBattleZone: CreatureInstance[] = [],
+  opponentBattleZone: CreatureInstance[] = []
+): boolean {
+  return [...playerBattleZone, ...opponentBattleZone].some((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('alcadeias') ||
+      /players can't cast spells other than light spells/i.test(c.card.rulesText || '')
+    );
+  });
+}
+
+/**
+ * Returns a human-readable block reason when a spell cannot be cast due to board
+ * continuous rules (e.g. Alcadeias, Lord of Spirits preventing non-Light spells),
+ * or `null` when allowed.
+ */
+export function getSpellCastRestrictionReason(
+  card: CardDefinition,
+  playerBattleZone: CreatureInstance[] = [],
+  opponentBattleZone: CreatureInstance[] = []
+): string | null {
+  if (card.type !== 'Spell') return null;
+  if (
+    hasActiveAlcadeiasSpellLock(playerBattleZone, opponentBattleZone) &&
+    !getCardCivilizations(card).includes('Light')
+  ) {
+    return 'Alcadeias, Lord of Spirits prevents casting non-Light spells.';
+  }
+  return null;
 }

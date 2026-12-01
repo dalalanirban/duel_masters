@@ -1,12 +1,9 @@
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
-  Swords,
   RotateCcw,
   Bot,
   ScrollText,
   LogOut,
-  Zap,
-  ArrowRight,
   History,
   X,
   PanelRightClose,
@@ -48,12 +45,6 @@ export interface DuelLogPaneProps {
   onToggleAutoPlay: () => void;
   onRestart: () => void;
   onExit?: () => void;
-  isPlayerTurn: boolean;
-  canDirectAttack: boolean;
-  onDirectAttack?: () => void;
-  onPassPhase?: () => void;
-  onEndTurn?: () => void;
-  onPlayOpponentMove?: () => void;
   onInspectCard?: (card: CardDefinition) => void;
   onHoverCard?: (card: CardDefinition | null) => void;
   onClose?: () => void;
@@ -65,17 +56,11 @@ export interface DuelLogPaneProps {
 export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
   actionLog,
   activePlayer: _activePlayer,
-  phase,
+  phase: _phase,
   isAutoPlayOpponent,
   onToggleAutoPlay,
   onRestart,
   onExit,
-  isPlayerTurn,
-  canDirectAttack,
-  onDirectAttack,
-  onPassPhase,
-  onEndTurn,
-  onPlayOpponentMove,
   onInspectCard,
   onHoverCard,
   onClose,
@@ -208,8 +193,8 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
             <ScrollText className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-[11px] font-cinzel font-bold text-slate-200 tracking-wide whitespace-nowrap">
-              Duel Controls
+            <h2 className="text-[11px] font-cinzel font-bold text-slate-200 tracking-wide truncate">
+              Duel Log
             </h2>
             <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400">
               <span>Log #{actionLog.length}</span>
@@ -359,107 +344,6 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
           ))
         )}
       </div>
-
-      {/* ================= 3. TURN & PHASE ACTION CONTROLS ================= */}
-      <footer className="shrink-0 border-t border-slate-800 p-2.5 bg-slate-950/80 space-y-2">
-        {/* Glowing Direct Attack to Win Button */}
-        {isPlayerTurn && canDirectAttack && (
-          <button
-            type="button"
-            onClick={onDirectAttack}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-cinzel font-black text-xs tracking-wider shadow-lg shadow-red-500/40 animate-pulse transition-all cursor-pointer"
-          >
-            <Zap className="w-4 h-4 fill-current animate-bounce" />
-            <span>DIRECT ATTACK TO WIN!</span>
-          </button>
-        )}
-
-        {isPlayerTurn ? (
-          <>
-            {phase === 'MANA_CHARGE' && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onPassPhase}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-cinzel font-bold text-xs tracking-wider shadow-md transition-colors cursor-pointer"
-                >
-                  <span>Pass to Main</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onEndTurn}
-                  className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-mono text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                >
-                  <span>End Turn</span>
-                </button>
-              </div>
-            )}
-
-            {phase === 'MAIN' && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onPassPhase}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-cinzel font-bold text-xs tracking-wider shadow-md transition-all cursor-pointer"
-                >
-                  <Swords className="w-3.5 h-3.5" />
-                  <span>Attack Phase</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onEndTurn}
-                  className="flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-mono text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <span>End Turn</span>
-                </button>
-              </div>
-            )}
-
-            {phase === 'ATTACK' && (
-              <button
-                type="button"
-                onClick={onEndTurn}
-                className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-cinzel font-bold text-xs tracking-wider transition-colors cursor-pointer"
-              >
-                <span>End Turn</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {/* Other phases (e.g. START_OF_TURN, DRAW, END_OF_TURN) when not direct attack */}
-            {phase !== 'MANA_CHARGE' && phase !== 'MAIN' && phase !== 'ATTACK' && !canDirectAttack && (
-              <div className="flex items-center justify-center gap-2 py-1.5 text-slate-400 text-xs font-mono bg-slate-900/60 rounded-xl border border-slate-800/80">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                <span>Resolving {phase.replace(/_/g, ' ')}...</span>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {!isAutoPlayOpponent ? (
-              <button
-                type="button"
-                onClick={onPlayOpponentMove}
-                className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-cinzel font-bold text-xs tracking-wider shadow-md transition-all cursor-pointer animate-pulse"
-              >
-                <Bot className="w-3.5 h-3.5" />
-                <span>Play Opponent Move</span>
-              </button>
-            ) : (
-              <div className="flex items-center justify-center gap-2 py-2 text-slate-400 text-xs font-mono bg-slate-900/60 rounded-xl border border-slate-800/80">
-                <Bot className="w-3.5 h-3.5 text-red-400 animate-pulse" />
-                <span className="text-slate-300">Opponent thinking...</span>
-                <span className="flex gap-1 ml-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce" />
-                </span>
-              </div>
-            )}
-          </>
-        )}
-      </footer>
     </aside>
   );
 };

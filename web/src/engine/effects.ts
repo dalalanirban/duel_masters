@@ -51,6 +51,7 @@ export {
   triggerDestroyed,
   destroyCreature,
   destroyCreaturesBatch,
+  enforceZeroPowerDestruction,
   bounceCreature,
   sendCreatureToManaZone,
   sendCreatureToTopOfDeck,

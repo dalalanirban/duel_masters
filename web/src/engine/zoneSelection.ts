@@ -12,6 +12,7 @@ import { getCreatureRaces, getOpponentId, normalizeRace } from './cardUtils.ts';
 import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
+import { getCreatureEffectivePower, getSpellCastRestrictionReason } from './continuous.ts';
 import { isMadnessDiscardReplacement } from './replacements.ts';
 import {
   addShieldFromDeck,
@@ -97,7 +98,7 @@ export function resolveZoneSelectionAction(
       if (maxTotalPower !== undefined && selectedIds.length > 0) {
         const sumPower = selectedIds.reduce((sum, id) => {
           const opt = optionById.get(id);
-          return sum + (opt?.card.power ?? 0);
+          return sum + (opt?.effectivePower ?? opt?.card.power ?? 0);
         }, 0);
         if (sumPower > maxTotalPower) {
           throw new Error(`Total power (${sumPower}) exceeds allowed maximum (${maxTotalPower}).`);
@@ -130,7 +131,25 @@ export function resolveZoneSelectionAction(
       if (interaction.contextData?.thenOppWeakestDestroy) {
         const oppBZ = nextState.players[opp].battleZone;
         if (oppBZ.length > 0) {
-          const weakest = [...oppBZ].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+          const weakest = [...oppBZ].sort(
+            (a, b) =>
+              getCreatureEffectivePower(
+                a,
+                false,
+                nextState.players[opp],
+                nextState.players[player],
+                nextState.activePlayer !== opp,
+                nextState
+              ) -
+              getCreatureEffectivePower(
+                b,
+                false,
+                nextState.players[opp],
+                nextState.players[player],
+                nextState.activePlayer !== opp,
+                nextState
+              )
+          )[0];
           nextState = destroyCreature(nextState, weakest.instanceId);
         }
       }
@@ -262,6 +281,16 @@ export function resolveZoneSelectionAction(
       const pState = nextState.players[targetOwner];
       const lostSet = new Set(selectedIds);
       const lostCards = pState.manaZone.filter((m) => lostSet.has(m.instanceId));
+      if (lostCards.length === 0) {
+        nextState = {
+          ...nextState,
+          actionLog: [
+            ...nextState.actionLog,
+            `${player} chose 0 mana card(s) (${interaction.sourceCardName}).`
+          ]
+        };
+        break;
+      }
       nextState = {
         ...nextState,
         players: {
@@ -1638,28 +1667,43 @@ export function resolveZoneSelectionAction(
           ]
         };
         if (sh.card.type === 'Spell') {
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [caster]: {
-                ...casterState,
-                shields: casterState.shields.filter((s) => s.id !== sh.id)
+          const lockReason = getSpellCastRestrictionReason(
+            sh.card,
+            nextState.players[caster].battleZone,
+            nextState.players[getOpponentId(caster)].battleZone
+          );
+          if (lockReason) {
+            nextState = {
+              ...nextState,
+              actionLog: [
+                ...nextState.actionLog,
+                `${lockReason} (${sh.card.name} could not be cast.)`
+              ]
+            };
+          } else {
+            nextState = {
+              ...nextState,
+              players: {
+                ...nextState.players,
+                [caster]: {
+                  ...casterState,
+                  shields: casterState.shields.filter((s) => s.id !== sh.id)
+                }
               }
-            }
-          };
-          nextState = runRegisteredSpellHook(nextState, caster, sh.card);
-          const afterC = nextState.players[caster];
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [caster]: {
-                ...afterC,
-                graveyard: [...afterC.graveyard, { instanceId: sh.id, card: sh.card, owner: caster }]
+            };
+            nextState = runRegisteredSpellHook(nextState, caster, sh.card);
+            const afterC = nextState.players[caster];
+            nextState = {
+              ...nextState,
+              players: {
+                ...nextState.players,
+                [caster]: {
+                  ...afterC,
+                  graveyard: [...afterC.graveyard, { instanceId: sh.id, card: sh.card, owner: caster }]
+                }
               }
-            }
-          };
+            };
+          }
         }
       }
       break;
@@ -1668,6 +1712,12 @@ export function resolveZoneSelectionAction(
     case 'TURN_SHIELD_FACE_UP': {
       const chosenSet = new Set(selectedIds);
       if (chosenSet.size > 0) {
+        const playerShieldIds = new Set(
+          selectedIds.filter((id) => optionById.get(id)?.owner !== 'opponent')
+        );
+        const oppShieldIds = new Set(
+          selectedIds.filter((id) => optionById.get(id)?.owner !== 'player')
+        );
         nextState = {
           ...nextState,
           players: {
@@ -1675,13 +1725,13 @@ export function resolveZoneSelectionAction(
             player: {
               ...nextState.players.player,
               shields: nextState.players.player.shields.map((s) =>
-                chosenSet.has(s.id) ? { ...s, isFaceUp: true } : s
+                playerShieldIds.has(s.id) ? { ...s, isFaceUp: true } : s
               )
             },
             opponent: {
               ...nextState.players.opponent,
               shields: nextState.players.opponent.shields.map((s) =>
-                chosenSet.has(s.id) ? { ...s, isFaceUp: true } : s
+                oppShieldIds.has(s.id) ? { ...s, isFaceUp: true } : s
               )
             }
           },
@@ -2018,6 +2068,21 @@ export function resolveOptionalChoiceAction(
       const spellCard = interaction.freeSpellCard;
       const shieldId = interaction.freeSpellShieldId;
       if (spellCard && shieldId) {
+        const lockReason = getSpellCastRestrictionReason(
+          spellCard,
+          result.players[player].battleZone,
+          result.players[getOpponentId(player)].battleZone
+        );
+        if (lockReason) {
+          result = {
+            ...result,
+            actionLog: [
+              ...result.actionLog,
+              `${lockReason} (${spellCard.name} could not be cast.)`
+            ]
+          };
+          return result;
+        }
         const pS = result.players[player];
         const removed = pS.shields.find((s) => s.id === shieldId);
         if (removed) {

@@ -151,6 +151,8 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
               selectedShieldIndices={selectedShieldIndices}
               requiredSelectionCount={requiredSelectionCount}
               onSelectShield={onSelectShield}
+              onHoverCard={onHoverCard}
+              onInspectCard={onInspectCard}
               compact={true}
             />
           </>
@@ -166,6 +168,8 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
               selectedShieldIndices={selectedShieldIndices}
               requiredSelectionCount={requiredSelectionCount}
               onSelectShield={onSelectShield}
+              onHoverCard={onHoverCard}
+              onInspectCard={onInspectCard}
               compact={true}
             />
             {manaZone && (

@@ -5,6 +5,8 @@ import type {
   ZoneCardOption,
   ZoneKind
 } from './types.ts';
+import { getOpponentId } from './cardUtils.ts';
+import { getCreatureEffectivePower } from './continuous.ts';
 
 /**
  * Sets `pendingInteraction` if free, or appends to `pendingInteractionQueue` so nested prompts never overwrite one another.
@@ -40,14 +42,25 @@ export function buildZoneOptions(
 
   for (const zone of zones) {
     if (zone === 'battleZone') {
+      const opp = getOpponentId(owner);
+      const isOpponentsTurn = state.activePlayer !== owner;
       for (const c of p.battleZone) {
+        const effPower = getCreatureEffectivePower(
+          c,
+          false,
+          p,
+          state.players[opp],
+          isOpponentsTurn,
+          state
+        );
         collected.push({
           instanceId: c.instanceId,
           zone: 'battleZone',
           owner,
           card: c.card,
           isTapped: c.isTapped,
-          label: `${c.card.name} (${c.card.power ?? 0})`
+          effectivePower: effPower,
+          label: `${c.card.name} (${effPower})`
         });
       }
     } else if (zone === 'hand') {

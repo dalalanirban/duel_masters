@@ -6,8 +6,10 @@ import {
   saveDeckToList,
   deleteDeckFromList,
   createEmptyDeck,
+  canSaveDeck,
   validateDeckLegality,
   getCanonicalCardName,
+  LEGAL_DECK_SIZE,
   MAX_COPIES_PER_CANONICAL_NAME,
   SAVED_DECKS_STORAGE_KEY,
   ACTIVE_DECK_STORAGE_KEY,
@@ -196,7 +198,7 @@ export function useDeckBuilder(catalog: CardCatalog) {
 
   const saveDeck = useCallback(
     (name: string): boolean => {
-      if (!deckLegality.isLegal) {
+      if (!canSaveDeck(activeDeck)) {
         return false;
       }
       const { updatedDeck, savedDecks: newSavedDecks } = saveDeckToList(
@@ -216,7 +218,7 @@ export function useDeckBuilder(catalog: CardCatalog) {
       }
       return true;
     },
-    [deckLegality.isLegal, activeDeck, savedDecks]
+    [activeDeck, savedDecks]
   );
 
   const loadDeck = useCallback(
@@ -310,11 +312,11 @@ export function useDeckBuilder(catalog: CardCatalog) {
     [canonicalNameCounts]
   );
 
-  // Deck status: building (<40), legal (=40), over-limit (>40 or >4 copies per canonical name)
+  // Deck status: building/draft (<40), legal (>=40 per English TCG rule), over (>4 copies per canonical name)
   const deckStatus: 'legal' | 'building' | 'over' =
-    deckLegality.overLimitCards.length > 0 || totalCards > 40
+    deckLegality.overLimitCards.length > 0
       ? 'over'
-      : totalCards === 40
+      : totalCards >= LEGAL_DECK_SIZE
       ? 'legal'
       : 'building';
 

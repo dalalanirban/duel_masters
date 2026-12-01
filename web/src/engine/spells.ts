@@ -24,6 +24,7 @@ import {
 } from './mana.ts';
 import {
   getCreatureEffectivePower,
+  getSpellCastRestrictionReason,
   hasCreatureBlocker
 } from './continuous.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
@@ -37,6 +38,7 @@ import {
   discardHandCardsByIndices,
   discardRandomHandCards,
   drawCards,
+  enforceZeroPowerDestruction,
   makeShieldId,
   rampTopDeckToManaZone,
   searchDeckForCard,
@@ -2365,18 +2367,30 @@ export function resolveSpellEffect(
 }
 
 /**
- * Validates whether a spell satisfies cast-only preconditions (e.g. Blaze Cannon, Miraculous Meltdown).
+ * Validates whether a spell satisfies board continuous locks (e.g. Alcadeias) and
+ * cast-only preconditions (e.g. Blaze Cannon, Miraculous Meltdown).
  */
 export function canCastSpell(
   state: GameState,
   player: PlayerId,
-  card: CardDefinition
+  card: CardDefinition,
+  options?: { ignoreManaCost?: boolean }
 ): { allowed: boolean; reason?: string } {
   const playerState = state.players[player];
   const oppState = state.players[getOpponentId(player)];
   const nameLower = getCardCapabilities(card).nameLower;
 
+  const boardLockReason = getSpellCastRestrictionReason(
+    card,
+    playerState.battleZone,
+    oppState.battleZone
+  );
+  if (boardLockReason) {
+    return { allowed: false, reason: boardLockReason };
+  }
+
   if (
+    !options?.ignoreManaCost &&
     !canPayManaCost(playerState.manaZone, card, playerState.battleZone, oppState.battleZone)
   ) {
     return { allowed: false, reason: `Cannot afford mana cost for ${card.name}.` };
@@ -2527,13 +2541,13 @@ export function castSpell(
     };
   }
 
-  return {
+  return enforceZeroPowerDestruction({
     ...stateAfterEffect,
     players: {
       ...stateAfterEffect.players,
       [player]: nextCasterState
     }
-  };
+  });
 }
 
 registerEngineDispatchHooks({ resolveSpellEffect });

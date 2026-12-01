@@ -4,6 +4,7 @@ import { m, AnimatePresence } from 'motion/react';
 import type { CardInstance, CreatureInstance, ManaCardInstance, Phase, PlayerId } from '../../engine/types';
 import type { CardDefinition } from '../../types/card';
 import { canPayManaCost, getEffectiveManaCost } from '../../engine/mana';
+import { getSpellCastRestrictionReason } from '../../engine/continuous';
 import { getCardCapabilities } from '../../engine/cardUtils';
 import { CardBack } from './CardBack.tsx';
 
@@ -111,6 +112,7 @@ export const HandView: React.FC<HandViewProps> = ({
       isPlayerTurn &&
       (phase === 'MAIN' || phase === 'MANA_CHARGE') &&
       hasSpellGateMet(selectedItem.card) &&
+      getSpellCastRestrictionReason(selectedItem.card, battleZone, opponentBattleZone) === null &&
       canPayManaCost(manaZone, selectedItem.card, battleZone, opponentBattleZone)
   );
   const selectedCanCharge = Boolean(
@@ -152,6 +154,7 @@ export const HandView: React.FC<HandViewProps> = ({
                   isPlayerTurn &&
                   (phase === 'MAIN' || phase === 'MANA_CHARGE') &&
                   hasSpellGateMet(card) &&
+                  getSpellCastRestrictionReason(card, battleZone, opponentBattleZone) === null &&
                   affordable;
 
                 const isPendingPay = pendingManaCardInstanceId === item.instanceId;

@@ -18,6 +18,7 @@ import {
 } from './cardUtils.ts';
 import {
   getCreatureEffectivePower,
+  getSpellCastRestrictionReason,
   hasCreatureBlocker
 } from './continuous.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
@@ -1948,6 +1949,20 @@ registerCard('cosmic darts', {
     };
 
     if (chosenShield.card.type === 'Spell') {
+      const lockReason = getSpellCastRestrictionReason(
+        chosenShield.card,
+        nextState.players[player].battleZone,
+        nextState.players[opp].battleZone
+      );
+      if (lockReason) {
+        return {
+          ...nextState,
+          actionLog: [
+            ...nextState.actionLog,
+            `${lockReason} (${chosenShield.card.name} could not be cast.)`
+          ]
+        };
+      }
       if (player === 'player' && nextState.interactiveHuman) {
         return enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',

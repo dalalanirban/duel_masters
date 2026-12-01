@@ -58,7 +58,8 @@ export const DeckPanel: React.FC<Props> = ({
   const isSaved = savedDecks.some(d => d.id === deckId);
   const isPreset = availablePresets.some(p => p.id === deckId);
   const hasCopyViolations = overLimitCards.length > 0;
-  const isStrictlyLegal = totalCards === 40 && !hasCopyViolations;
+  const isLegalDeck = totalCards >= 40 && !hasCopyViolations;
+  const canSaveDraftOrLegal = !hasCopyViolations;
 
   const canonicalCounts = new Map<string, number>();
   for (const it of items) {
@@ -108,7 +109,7 @@ export const DeckPanel: React.FC<Props> = ({
                 const count = d.items.reduce((sum, item) => sum + item.count, 0);
                 return (
                   <option key={d.id} value={d.id}>
-                    {d.name} ({count} cards)
+                    {count < 40 ? `${d.name} (${count} cards · Draft)` : `${d.name} (${count} cards)`}
                   </option>
                 );
               })}
@@ -142,7 +143,7 @@ export const DeckPanel: React.FC<Props> = ({
               <span className="text-xl font-cinzel font-extrabold text-amber-400">
                 {totalCards}
               </span>
-              <span className="text-slate-400 font-mono text-[11px]">/ 40 Cards</span>
+              <span className="text-slate-400 font-mono text-[11px]">/ 40+ Cards</span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -150,17 +151,13 @@ export const DeckPanel: React.FC<Props> = ({
                 <span className="flex items-center gap-1 text-[11px] font-bold text-red-400 bg-red-950/60 border border-red-500/50 px-2.5 py-0.5 rounded-full">
                   <AlertTriangle className="w-3.5 h-3.5" /> Copy Limit Exceeded
                 </span>
-              ) : isStrictlyLegal && deckStatus === 'legal' ? (
+              ) : isLegalDeck && deckStatus === 'legal' ? (
                 <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/50 px-2.5 py-0.5 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.25)]">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Tournament Legal
                 </span>
-              ) : deckStatus === 'over' ? (
-                <span className="flex items-center gap-1 text-[11px] font-bold text-red-400 bg-red-950/60 border border-red-500/50 px-2.5 py-0.5 rounded-full">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Exceeds 40 (+{totalCards - 40})
-                </span>
               ) : (
                 <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-300/90 bg-amber-950/40 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
-                  Building ({40 - totalCards} needed)
+                  Draft ({40 - totalCards} to 40+)
                 </span>
               )}
             </div>
@@ -184,9 +181,9 @@ export const DeckPanel: React.FC<Props> = ({
           <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
-                hasCopyViolations || deckStatus === 'over'
+                hasCopyViolations
                   ? 'bg-red-500'
-                  : isStrictlyLegal && deckStatus === 'legal'
+                  : isLegalDeck && deckStatus === 'legal'
                     ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
                     : 'bg-gradient-to-r from-amber-500 to-yellow-400'
               }`}
@@ -200,21 +197,21 @@ export const DeckPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={onSaveClick}
-            disabled={!isStrictlyLegal}
+            disabled={!canSaveDraftOrLegal}
             title={
               hasCopyViolations
                 ? 'Reduce duplicate card names to at most 4 total copies across printings'
-                : totalCards === 40
+                : totalCards >= 40
                 ? 'Save custom deck'
-                : `Requires exactly 40 cards to save (current: ${totalCards}/40)`
+                : `Save draft deck (${totalCards} cards; 40+ cards required to duel)`
             }
             className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-bold text-xs transition-all ${
-              isStrictlyLegal
+              canSaveDraftOrLegal
                 ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-md shadow-amber-500/20 ring-1 ring-amber-400/60 cursor-pointer'
                 : 'bg-slate-950/60 border border-slate-800 text-slate-500 opacity-60 cursor-not-allowed'
             }`}
           >
-            <Save className="w-3.5 h-3.5" /> Save Deck
+            <Save className="w-3.5 h-3.5" /> {totalCards < 40 && !hasCopyViolations ? 'Save Draft' : 'Save Deck'}
           </button>
 
           <div className="grid grid-cols-2 gap-2">

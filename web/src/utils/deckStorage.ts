@@ -58,12 +58,25 @@ export function validateDeckLegality(
     }
   }
 
-  const sizeValid = requiredTotal === null ? true : totalCards === requiredTotal;
+  const sizeValid =
+    requiredTotal === null
+      ? true
+      : typeof options.requiredTotalCards === 'number'
+      ? totalCards === options.requiredTotalCards
+      : totalCards >= LEGAL_DECK_SIZE;
   return {
     isLegal: sizeValid && overLimitCards.length === 0,
     totalCards,
     overLimitCards
   };
+}
+
+/**
+ * Checks whether a deck can be saved cleanly (drafts of any card count are allowed,
+ * provided no canonical card name exceeds the 4-copy limit across set printings).
+ */
+export function canSaveDeck(deck: Pick<Deck, 'items'>): boolean {
+  return validateDeckLegality(deck, { requiredTotalCards: null }).overLimitCards.length === 0;
 }
 
 function generateDeckId(): string {
@@ -74,10 +87,10 @@ function generateDeckId(): string {
 }
 
 /**
- * Checks whether a deck meets the official tournament legality size (strictly 40 cards).
+ * Checks whether a deck meets the official English TCG tournament legality size (40 or more cards).
  */
 export function isDeckLegal(totalCards: number): boolean {
-  return totalCards === 40;
+  return totalCards >= LEGAL_DECK_SIZE;
 }
 
 /**

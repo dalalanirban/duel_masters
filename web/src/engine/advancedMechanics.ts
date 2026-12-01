@@ -50,6 +50,18 @@ import {
   moveOwnShieldsToHand
 } from './zones.ts';
 
+function effBzPower(state: GameState, c: CreatureInstance): number {
+  const opp = getOpponentId(c.owner);
+  return getCreatureEffectivePower(
+    c,
+    false,
+    state.players[c.owner],
+    state.players[opp],
+    state.activePlayer !== c.owner,
+    state
+  );
+}
+
 // Re-export query primitives from continuous.ts so existing callers continue working with zero duplication
 export {
   isWaveStriker,
@@ -323,7 +335,7 @@ export function resolveTurboRushOnAttack(
 
   if (nameLower.includes('slaphappy soldier galback')) {
     const oppBZ = state.players[opponent].battleZone;
-    const validTargets = oppBZ.filter((c) => (c.card.power ?? 0) + c.powerModifier <= 4000);
+    const validTargets = oppBZ.filter((c) => effBzPower(state, c) <= 4000);
     if (validTargets.length > 0) {
       const targetId = targets?.[0] || validTargets[0].instanceId;
       const nextState = destroyCreature(state, targetId);
@@ -410,9 +422,7 @@ export function resolveTurboRushOnUnblocked(
   if (nameLower.includes('gachack')) {
     const oppBZ = state.players[opponent].battleZone;
     if (oppBZ.length > 0) {
-      const sorted = [...oppBZ].sort(
-        (a, b) => (b.card.power ?? 0) + b.powerModifier - ((a.card.power ?? 0) + a.powerModifier)
-      );
+      const sorted = [...oppBZ].sort((a, b) => effBzPower(state, b) - effBzPower(state, a));
       const targetId = targets?.[0] || sorted[0].instanceId;
       return destroyCreature(state, targetId);
     }
@@ -531,14 +541,14 @@ export function resolveSilentSkill(
 
   if (nameLower.includes('minelord skyterror')) {
     const ids = [...nextState.players.player.battleZone, ...nextState.players.opponent.battleZone]
-      .filter((c) => (c.card.power ?? 0) + c.powerModifier <= 3000)
+      .filter((c) => effBzPower(nextState, c) <= 3000)
       .map((c) => c.instanceId);
     return destroyCreaturesBatch(nextState, ids);
   }
 
   if (nameLower.includes("vorg's engine")) {
     const ids = [...nextState.players.player.battleZone, ...nextState.players.opponent.battleZone]
-      .filter((c) => (c.card.power ?? 0) + c.powerModifier <= 2000)
+      .filter((c) => effBzPower(nextState, c) <= 2000)
       .map((c) => c.instanceId);
     return destroyCreaturesBatch(nextState, ids);
   }
@@ -861,13 +871,13 @@ export function shouldAiActivateSilentSkill(
     return opp.battleZone.length > 0;
   }
   if (n.includes('minelord skyterror')) {
-    const oppKill = opp.battleZone.filter((c) => (c.card.power ?? 0) + c.powerModifier <= 3000).length;
-    const ownKill = p.battleZone.filter((c) => (c.card.power ?? 0) + c.powerModifier <= 3000).length;
+    const oppKill = opp.battleZone.filter((c) => effBzPower(state, c) <= 3000).length;
+    const ownKill = p.battleZone.filter((c) => effBzPower(state, c) <= 3000).length;
     return oppKill > ownKill;
   }
   if (n.includes("vorg's engine")) {
-    const oppKill = opp.battleZone.filter((c) => (c.card.power ?? 0) + c.powerModifier <= 2000).length;
-    const ownKill = p.battleZone.filter((c) => (c.card.power ?? 0) + c.powerModifier <= 2000).length;
+    const oppKill = opp.battleZone.filter((c) => effBzPower(state, c) <= 2000).length;
+    const ownKill = p.battleZone.filter((c) => effBzPower(state, c) <= 2000).length;
     return oppKill > ownKill;
   }
   if (n.includes('sporeblast erengi')) {
