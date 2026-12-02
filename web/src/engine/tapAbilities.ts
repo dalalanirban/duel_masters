@@ -54,12 +54,29 @@ const FALLBACK_RACES = [
   'Survivor'
 ];
 
+function isPhantasmalHorrorGigazald(card: CardDefinition): boolean {
+  const nameLower = getCardCapabilities(card).nameLower;
+  return (
+    nameLower.includes('phantasmal horror gigazald') ||
+    /each of your darkness creatures may tap instead of attacking to use this creature's ability/i.test(
+      card.rulesText || ''
+    )
+  );
+}
+
+function hasGigazaldGrantedTapAbility(battleZone: CreatureInstance[], creature: CreatureInstance): boolean {
+  return (
+    getCardCivilizations(creature.card).includes('Darkness') &&
+    battleZone.some((c) => isPhantasmalHorrorGigazald(c.card))
+  );
+}
+
 /**
  * Returns true when `card` possesses a `$tap` ability ("Instead of having this creature attack...").
  */
 export function hasTapAbility(card: CardDefinition): boolean {
   const rules = card.rulesText || '';
-  return /\$tap\b|tap ability/i.test(rules);
+  return /\$tap\b|tap ability|each of your darkness creatures may tap instead of attacking/i.test(rules);
 }
 
 /**
@@ -84,14 +101,14 @@ export function canActivateTapAbility(
   if (state.pendingInteraction) {
     return { valid: false, reason: 'Resolve pending interaction before using a tap ability.' };
   }
-  if (!hasTapAbility(creature.card)) {
+  const ownerState = state.players[owner];
+  if (!hasTapAbility(creature.card) && !hasGigazaldGrantedTapAbility(ownerState.battleZone, creature)) {
     return { valid: false, reason: `${creature.card.name} does not have a tap ability.` };
   }
   if (creature.isTapped) {
     return { valid: false, reason: `${creature.card.name} is already tapped.` };
   }
 
-  const ownerState = state.players[owner];
   const caps = getCardCapabilities(creature.card);
 
   if (caps.cantAttack || creature.tempCantAttack) {
@@ -350,6 +367,12 @@ export function resolveTapAbility(
   }
   if (nameLower.includes('crath lade')) {
     return discardRandomHandCards(nextState, opponent, 2);
+  }
+  if (
+    isPhantasmalHorrorGigazald(creature.card) ||
+    (!hasTapAbility(creature.card) && hasGigazaldGrantedTapAbility(pState.battleZone, creature))
+  ) {
+    return discardRandomHandCards(nextState, opponent, 1);
   }
   if (nameLower.includes('mummy wrap')) {
     nextState = discardRandomHandCards(nextState, owner, 1);

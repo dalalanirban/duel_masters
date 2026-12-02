@@ -45,6 +45,7 @@ import {
   enforceZeroPowerDestruction,
   makeShieldId,
   rampTopDeckToManaZone,
+  registerShieldBreakSpellCastHook,
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToShields,
@@ -1095,7 +1096,12 @@ export function resolveSpellEffect(
           ? 'Hide and Seek can only target a non-evolution creature.'
           : null
     });
-    const nextState = resolved.target ? bounceCreature(state, resolved.target.instanceId) : resolved.state;
+    if (!resolved.target) {
+      return resolved.state.pendingInteraction
+        ? resolved.state
+        : discardRandomHandCards(resolved.state, opponent, 1);
+    }
+    const nextState = bounceCreature(state, resolved.target.instanceId);
     return discardRandomHandCards(nextState, opponent, 1);
   }
 
@@ -1259,7 +1265,10 @@ export function resolveSpellEffect(
           maxSelections: playerShields
         });
       }
-      return breakOpponentShields(state, player, diff, targets);
+      return breakOpponentShields(state, player, diff, {
+        ...(targets && targets.length > 0 ? { targetShieldIds: targets } : {}),
+        bypassShieldSacrificePrompt: true
+      });
     }
     return {
       ...state,
@@ -1268,6 +1277,43 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'invincible cataclysm') {
+    const oppShieldOpts = buildZoneOptions(state, opponent, ['shields'], undefined, { hideCards: true });
+    if (oppShieldOpts.length === 0) return state;
+    const oppHasMeloppe = opponentState.battleZone.some((c) =>
+      getCardCapabilities(c.card).nameLower.includes('meloppe')
+    );
+    const casterHasMeloppe = casterState.battleZone.some((c) =>
+      getCardCapabilities(c.card).nameLower.includes('meloppe')
+    );
+    if (oppHasMeloppe || casterHasMeloppe) {
+      if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+        return enqueueInteraction(state, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: card.id,
+          sourceCardName: card.name,
+          actionKind: 'PLAYER_SHIELD_TO_GY',
+          prompt: `${card.name} (Meloppe): Choose up to ${Math.min(3, oppShieldOpts.length)} of your shields to put into your graveyard.`,
+          options: oppShieldOpts,
+          minSelections: 0,
+          maxSelections: Math.min(3, oppShieldOpts.length)
+        });
+      }
+      return destroyOpponentShields(state, player, 3, targets);
+    }
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'PLAYER_BURN_OPP_SHIELD',
+        prompt: `${card.name}: Choose up to ${Math.min(3, oppShieldOpts.length)} of your opponent's shields to put into graveyard (no Shield Trigger).`,
+        options: oppShieldOpts,
+        minSelections: 0,
+        maxSelections: Math.min(3, oppShieldOpts.length)
+      });
+    }
     return destroyOpponentShields(state, player, 3, targets);
   }
   if (cardName === 'invincible aura') {
@@ -1310,6 +1356,19 @@ export function resolveSpellEffect(
   ) {
     const curHand = casterState.hand;
     if (curHand.length === 0) return state;
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'PLAYER_HAND_TO_SHIELD',
+        prompt: `${card.name}: Choose 1 card from your hand to add to your shields face down.`,
+        options: buildZoneOptions(state, 'player', ['hand']),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
     const chosenIndex =
       targets && targets.length > 0
         ? Math.max(0, curHand.findIndex((c) => c.instanceId === targets[0]))
@@ -1365,7 +1424,22 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'mana nexus' && casterState.manaZone.length > 0) {
-    const m0 = casterState.manaZone[0];
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'PLAYER_MANA_TO_SHIELD',
+        prompt: `${card.name}: Choose 1 card from your mana zone to add to your shields face down.`,
+        options: buildZoneOptions(state, 'player', ['manaZone']),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    const m0 =
+      (targets?.[0] && casterState.manaZone.find((m) => m.instanceId === targets[0])) ||
+      casterState.manaZone[0];
     const sid = makeShieldId(player, casterState.shields.length);
     return {
       ...state,
@@ -1373,7 +1447,7 @@ export function resolveSpellEffect(
         ...state.players,
         [player]: {
           ...casterState,
-          manaZone: casterState.manaZone.slice(1),
+          manaZone: casterState.manaZone.filter((m) => m.instanceId !== m0.instanceId),
           shields: [...casterState.shields, { id: sid, shieldId: sid, card: m0.card, isBroken: false }]
         }
       },
@@ -1753,19 +1827,34 @@ export function resolveSpellEffect(
     return drawn.players[player].hand.length > 0 ? discardRandomHandCards(drawn, player, 1) : drawn;
   }
   if (cardName === 'enigmatic cascade') {
-    if (player === 'player' && state.interactiveHuman && !targets?.length && casterState.hand.length > 0) {
+    if (player === 'player' && state.interactiveHuman && targets === undefined && casterState.hand.length > 0) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
         player: 'player',
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_DISCARD_FROM_HAND',
-        prompt: 'Enigmatic Cascade: Choose up to 2 cards from your hand to discard (draw 1 per discarded card).',
+        prompt: 'Enigmatic Cascade: Choose any number of cards from your hand to discard (draw 1 per discarded card).',
         options: buildZoneOptions(state, 'player', ['hand']),
         minSelections: 0,
-        maxSelections: Math.min(2, casterState.hand.length),
+        maxSelections: casterState.hand.length,
         contextData: { drawPerDiscard: true }
       });
+    }
+    if (targets !== undefined) {
+      const pickSet = new Set(targets);
+      const pickedIdx: number[] = [];
+      casterState.hand.forEach((h, idx) => {
+        if (pickSet.has(h.instanceId)) pickedIdx.push(idx);
+      });
+      if (pickedIdx.length === 0) return state;
+      const afterDiscard = discardHandCardsByIndices(
+        state,
+        player,
+        pickedIdx,
+        'discarded (Enigmatic Cascade)'
+      );
+      return drawCards(afterDiscard, player, pickedIdx.length);
     }
     const count = Math.min(2, casterState.hand.length);
     const afterDiscard = discardRandomHandCards(state, player, count);
@@ -2572,7 +2661,7 @@ export function castSpell(
     actionLog: [...state.actionLog, spellActionLog]
   };
 
-  const spellWatchers = collectSpellCastWatcherBuffs(stateAfterPayment);
+  const spellWatchers = collectSpellCastWatcherBuffs(stateAfterPayment, player);
 
   const stateAfterEffect = resolveSpellEffect(
     stateAfterPayment,
@@ -2616,3 +2705,4 @@ export function castSpell(
 }
 
 registerEngineDispatchHooks({ resolveSpellEffect });
+registerShieldBreakSpellCastHook((st, caster, sp) => resolveSpellEffect(st, caster, sp));

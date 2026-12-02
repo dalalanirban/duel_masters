@@ -34,6 +34,7 @@ import {
   drawCards,
   findCreature,
   makeShieldId,
+  moveOwnShieldsToHand,
   salvageFromGraveyard,
   sendOwnShieldToGraveyard
 } from './zoneOps.ts';
@@ -562,36 +563,20 @@ export function triggerDestroyed(
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SHIELD_TO_HAND',
-          prompt: `${creature.card.name}: Choose 1 of your shields to put into your hand.`,
+          prompt: `${creature.card.name}: Choose 1 of your shields to put into your hand (no Shield Trigger, Optional).`,
           options: sOpts,
-          minSelections: 1,
-          maxSelections: 1
+          minSelections: 0,
+          maxSelections: 1,
+          contextData: { allowShieldTrigger: false }
         });
       } else {
-        const shieldToTake = unbrokenShields[0];
-        const remainingShields = nextState.players[owner].shields.filter(
-          (s) => s.id !== shieldToTake.id
+        nextState = moveOwnShieldsToHand(
+          nextState,
+          owner,
+          [unbrokenShields[0].id],
+          false,
+          creature.card.name
         );
-        const cardToHand: CardInstance = {
-          instanceId: shieldToTake.id,
-          card: shieldToTake.card,
-          owner
-        };
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [owner]: {
-              ...nextState.players[owner],
-              shields: remainingShields,
-              hand: [...nextState.players[owner].hand, cardToHand]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `${creature.card.name}'s destruction effect added a shield to hand.`
-          ]
-        };
       }
     }
   }
@@ -1208,7 +1193,7 @@ export function destroyCreature(
       { instanceId: creature.instanceId, card: creature.card, owner },
       ...flattenEvolutionStack(creature.evolvedOn)
     ];
-    return {
+    let bouncedState: GameState = {
       ...state,
       players: {
         ...state.players,
@@ -1223,6 +1208,22 @@ export function destroyCreature(
         `${creature.card.name} returned to hand instead of being destroyed.`
       ]
     };
+    const nameLower = getCardCapabilities(creature.card).nameLower;
+    if (
+      nameLower.includes('gigastand') ||
+      nameLower.includes('dream pirate') ||
+      /if you do,\s*(?:discard a card from your hand|put a card from your hand into your graveyard)/i.test(
+        creature.card.rulesText || ''
+      )
+    ) {
+      bouncedState = discardHandCardsByIndices(
+        bouncedState,
+        owner,
+        [0],
+        `discarded (${creature.card.name})`
+      );
+    }
+    return bouncedState;
   }
 
   if (replacementDest === 'manaZone') {

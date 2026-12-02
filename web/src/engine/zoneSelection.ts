@@ -23,6 +23,7 @@ import {
   destroyOpponentCreaturesByMaxPower,
   destroyOpponentShields,
   discardHandCardsByIndices,
+  discardHandCardsWithResult,
   discardRandomHandCards,
   drawCards,
   findCreature,
@@ -265,15 +266,19 @@ export function resolveZoneSelectionAction(
           indicesToDiscard.push(idx);
         }
       });
-      const discardedCount = indicesToDiscard.length;
+      const pickedCount = indicesToDiscard.length;
+      let actualDiscarded = 0;
 
-      if (discardedCount > 0) {
-        nextState = discardHandCardsByIndices(
+      if (pickedCount > 0) {
+        const discardRes = discardHandCardsWithResult(
           nextState,
           targetOwner,
           indicesToDiscard,
-          `discarded (${interaction.sourceCardName})`
+          `discarded (${interaction.sourceCardName})`,
+          { suppressMadness: Boolean(interaction.contextData?.suppressMadness) }
         );
+        nextState = discardRes.state;
+        actualDiscarded = discardRes.discardedCount;
       } else {
         nextState = {
           ...nextState,
@@ -283,12 +288,43 @@ export function resolveZoneSelectionAction(
           ]
         };
       }
-      if (interaction.contextData?.drawPerDiscard && discardedCount > 0) {
-        nextState = drawCards(nextState, targetOwner, discardedCount);
+      if (interaction.contextData?.drawPerDiscard && pickedCount > 0) {
+        nextState = drawCards(nextState, targetOwner, pickedCount);
       }
-      if (interaction.contextData?.thenGrantDoubleBreaker && discardedCount > 0) {
+      const scarabDefenderId = interaction.contextData?.bubbleScarabDefenderId as string | undefined;
+      if (scarabDefenderId && actualDiscarded > 0) {
+        const defState = nextState.players[targetOwner];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [targetOwner]: {
+              ...defState,
+              battleZone: defState.battleZone.map((c) =>
+                c.instanceId === scarabDefenderId
+                  ? { ...c, powerModifier: (c.powerModifier || 0) + 3000 }
+                  : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${interaction.sourceCardName}: Attacked creature gained +3000 power until end of turn!`
+          ]
+        };
+      }
+      const glaisRem = Number(interaction.contextData?.remainingShieldBreakAfterGlais || 0);
+      if (glaisRem > 0) {
+        const attackerId = interaction.contextData?.attackerId as string | undefined;
+        const attacker = attackerId ? findCreature(nextState, attackerId)?.creature : undefined;
+        nextState = breakOpponentShields(nextState, getOpponentId(targetOwner), glaisRem, {
+          attacker,
+          bypassShieldSacrificePrompt: true
+        });
+      }
+      if (interaction.contextData?.thenGrantDoubleBreaker && pickedCount > 0) {
         const bzOpts = buildZoneOptions(nextState, targetOwner, ['battleZone']);
-        const pickCount = Math.min(discardedCount, bzOpts.length);
+        const pickCount = Math.min(pickedCount, bzOpts.length);
         if (pickCount > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
@@ -303,7 +339,7 @@ export function resolveZoneSelectionAction(
           });
         }
       }
-      if (interaction.contextData?.thenBounceSameCount && discardedCount > 0) {
+      if (interaction.contextData?.thenBounceSameCount && pickedCount > 0) {
         const oppId = getOpponentId(targetOwner);
         const choosableOpp = nextState.players[oppId].battleZone.filter(
           (c) => !isUntargetableByOpponent(c)
@@ -313,7 +349,7 @@ export function resolveZoneSelectionAction(
           ...buildZoneOptions(nextState, oppId, ['battleZone'], (o) => oppIds.has(o.instanceId)),
           ...buildZoneOptions(nextState, targetOwner, ['battleZone'])
         ];
-        const count = Math.min(discardedCount, bzOpts.length);
+        const count = Math.min(pickedCount, bzOpts.length);
         if (count > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
@@ -553,6 +589,58 @@ export function resolveZoneSelectionAction(
       break;
     }
 
+    case 'PLAYER_HAND_TO_SHIELD': {
+      if (selectedIds.length > 0) {
+        const pS = nextState.players[player];
+        const picked = pS.hand.find((h) => h.instanceId === selectedIds[0]);
+        if (picked) {
+          const sid = makeShieldId(player, pS.shields.length);
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [player]: {
+                ...pS,
+                hand: pS.hand.filter((h) => h.instanceId !== picked.instanceId),
+                shields: [...pS.shields, { id: sid, shieldId: sid, card: picked.card, isBroken: false }]
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${player} added ${picked.card.name} from hand to shields (${interaction.sourceCardName}).`
+            ]
+          };
+        }
+      }
+      break;
+    }
+
+    case 'PLAYER_MANA_TO_SHIELD': {
+      if (selectedIds.length > 0) {
+        const pS = nextState.players[player];
+        const picked = pS.manaZone.find((m) => m.instanceId === selectedIds[0]);
+        if (picked) {
+          const sid = makeShieldId(player, pS.shields.length);
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [player]: {
+                ...pS,
+                manaZone: pS.manaZone.filter((m) => m.instanceId !== picked.instanceId),
+                shields: [...pS.shields, { id: sid, shieldId: sid, card: picked.card, isBroken: false }]
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${player} added ${picked.card.name} from mana zone to shields (${interaction.sourceCardName}).`
+            ]
+          };
+        }
+      }
+      break;
+    }
+
     case 'PLAYER_SHIELD_TO_DECK': {
       const targetOwner = interaction.options[0]?.owner ?? opp;
       for (const sid of selectedIds) {
@@ -729,7 +817,8 @@ export function resolveZoneSelectionAction(
       if (breakIds.length > 0) {
         nextState = breakOpponentShields(nextState, getOpponentId(targetOwner), breakIds.length, {
           targetShieldIds: breakIds,
-          bypassKyuroroPrompt: true
+          bypassKyuroroPrompt: true,
+          bypassShieldSacrificePrompt: true
         });
       }
       break;
@@ -1733,6 +1822,17 @@ export function resolveZoneSelectionAction(
                 `${lockReason} (${sh.card.name} could not be cast.)`
               ]
             };
+          } else if (caster === 'player' && nextState.interactiveHuman) {
+            nextState = enqueueInteraction(nextState, {
+              type: 'OPTIONAL_CHOICE',
+              player: 'player',
+              sourceCardId: sh.card.id,
+              abilityName: interaction.sourceCardName,
+              effectType: 'CAST_FREE_SPELL',
+              freeSpellCard: sh.card,
+              freeSpellShieldId: sh.id,
+              prompt: `Cosmic Darts revealed Spell "${sh.card.name}"! Cast it immediately for no cost?`
+            });
           } else {
             nextState = castFreeShieldSpellViaRegistry(nextState, caster, sh.id, sh.card);
           }
@@ -1928,6 +2028,7 @@ function resolveOptionalChoiceBody(
       const attacker = interaction.attackerId ? findCreature(result, interaction.attackerId)?.creature : undefined;
       result = breakOpponentShields(result, attackerPlayer, interaction.shieldIndicesToBreak?.length || 1, {
         attacker,
+        targetIndices: interaction.shieldIndicesToBreak,
         bypassShieldSacrificePrompt: true
       });
     } else if (interaction.effectType === 'GIGABEROS_SACRIFICE_TWO' && interaction.targetInstanceId) {
@@ -1950,7 +2051,7 @@ function resolveOptionalChoiceBody(
       if (nameLower.includes('forbos') || nameLower.includes('rayla') || nameLower.includes('cyclolink') || nameLower.includes('laguna')) {
         return searchDeckForCard(result, player, (c) => c.type === 'Spell', 'hand');
       }
-      if (nameLower.includes('charmilia') || nameLower.includes('terahorn') || nameLower.includes('brutal charge')) {
+      if (nameLower.includes('charmilia') || nameLower.includes('terahorn') || nameLower.includes('brutal charge') || nameLower.includes('turtle horn')) {
         return searchDeckForCard(result, player, (c) => c.type.includes('Creature'), 'hand');
       }
       return searchDeckForCard(result, player, () => true, 'hand');
@@ -2032,6 +2133,13 @@ function resolveOptionalChoiceBody(
               minSelections: 1,
               maxSelections: 1
             });
+          } else if (pNow.hand.length > 0) {
+            result = discardHandCardsByIndices(
+              result,
+              player,
+              [0],
+              `discarded (${interaction.abilityName})`
+            );
           }
         }
       }
@@ -2063,20 +2171,75 @@ function resolveOptionalChoiceBody(
 
     case 'SHIELD_SACRIFICE_REPLACEMENT': {
       if (interaction.saverInstanceId) {
-        result = destroyCreature(result, interaction.saverInstanceId, undefined, {
-          skipInteractiveSaver: true
-        });
-        result = {
-          ...result,
-          actionLog: [
-            ...result.actionLog,
-            `${interaction.abilityName} sacrificed itself to protect a shield!`
-          ]
-        };
+        const saver = findCreature(result, interaction.saverInstanceId)?.creature;
+        const isGlais = Boolean(
+          saver &&
+            (saver.card.name.toLowerCase().includes('glais mejicula') ||
+              /when(?:ever)? one of your shields would be broken, you may discard 2 cards/i.test(
+                saver.card.rulesText || ''
+              ))
+        );
         const remainingBreaks = Math.max(0, (interaction.shieldIndicesToBreak?.length || 1) - 1);
+        const attackerPlayer = getOpponentId(player);
+        const attacker = interaction.attackerId ? findCreature(result, interaction.attackerId)?.creature : undefined;
+
+        if (isGlais) {
+          const pHand = result.players[player].hand || [];
+          if (pHand.length < 2) {
+            // Cannot pay 2-card discard cost -> fall through to shield break
+            result = breakOpponentShields(result, attackerPlayer, interaction.shieldIndicesToBreak?.length || 1, {
+              attacker,
+              targetIndices: interaction.shieldIndicesToBreak,
+              bypassShieldSacrificePrompt: true
+            });
+            return result;
+          }
+          if (pHand.length > 2 && result.interactiveHuman) {
+            return enqueueInteraction(result, {
+              type: 'ZONE_SELECTION',
+              player,
+              sourceCardId: interaction.sourceCardId,
+              sourceCardName: interaction.abilityName,
+              actionKind: 'PLAYER_DISCARD_FROM_HAND',
+              prompt: `${interaction.abilityName}: Choose 2 cards from your hand to discard (replaces shield break).`,
+              options: buildZoneOptions(result, player, ['hand']),
+              minSelections: 2,
+              maxSelections: 2,
+              contextData: {
+                suppressMadness: true,
+                remainingShieldBreakAfterGlais: remainingBreaks,
+                attackerId: interaction.attackerId
+              }
+            });
+          }
+          result = discardHandCardsByIndices(
+            result,
+            player,
+            [0, 1],
+            `discarded (${interaction.abilityName} shield-save replacement)`,
+            { suppressMadness: true }
+          );
+          result = {
+            ...result,
+            actionLog: [
+              ...result.actionLog,
+              `${interaction.abilityName} discarded 2 cards from hand to protect a shield!`
+            ]
+          };
+        } else {
+          result = destroyCreature(result, interaction.saverInstanceId, undefined, {
+            skipInteractiveSaver: true
+          });
+          result = {
+            ...result,
+            actionLog: [
+              ...result.actionLog,
+              `${interaction.abilityName} sacrificed itself to protect a shield!`
+            ]
+          };
+        }
+
         if (remainingBreaks > 0) {
-          const attackerPlayer = getOpponentId(player);
-          const attacker = interaction.attackerId ? findCreature(result, interaction.attackerId)?.creature : undefined;
           result = breakOpponentShields(result, attackerPlayer, remainingBreaks, {
             attacker,
             bypassShieldSacrificePrompt: true

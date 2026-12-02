@@ -331,7 +331,7 @@ function stepAction(state: GameState, action: GameAction): GameState {
             );
             const fallbackWatchers = hasPendingWatchers
               ? []
-              : collectSpellCastWatcherBuffs(stateWithoutPending);
+              : collectSpellCastWatcherBuffs(stateWithoutPending, player);
             result = resolveSpellEffect(stateWithoutPending, player, cardDef, selectedIds);
             if (!hasPendingWatchers && fallbackWatchers.length > 0) {
               result = commitOrDeferSpellWatcherBuffs(result, fallbackWatchers);

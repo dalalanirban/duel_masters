@@ -1,0 +1,3670 @@
+[
+  {
+    "canonicalName": "ghost touch",
+    "id": "DM01-054",
+    "set": "DM-01",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nYour opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "masked horror, shadow of scorn",
+    "id": "DM01-058",
+    "set": "DM-01",
+    "rulesText": "When you put this creature into the battle zone, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "dark titan maginn",
+    "id": "DM02-026",
+    "set": "DM-02",
+    "rulesText": "Whenever this creature attacks, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "gigastand",
+    "id": "DM02-028",
+    "set": "DM-02",
+    "rulesText": "When this creature would be put into your graveyard from the battle zone, you may return it to your hand instead. If you do, discard a card from your hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "REPLACEMENT",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If you choose to return Gigastand to your hand instead of putting it into graveyard",
+    "secondaryEffectNote": "Self-replacement bounce followed by discarding 1 card from your hand."
+  },
+  {
+    "canonicalName": "horrid worm",
+    "id": "DM02-030",
+    "set": "DM-02",
+    "rulesText": "Whenever this creature attacks, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "lost soul",
+    "id": "DM02-031",
+    "set": "DM-02",
+    "rulesText": "Your opponent discards all cards from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "trox, general of destruction",
+    "id": "DM04-003",
+    "set": "DM-04",
+    "rulesText": "When you put this creature into the battle zone, your opponent discards a card at random from his hand for each other darkness creature you have in the battle zone.\nDouble breaker (This creature breaks 2 shields.)",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "VARIABLE"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "1 card per other Darkness creature you have in the battle zone",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "locomotiver",
+    "id": "DM04-032",
+    "set": "DM-04",
+    "rulesText": "Shield trigger (When this creature is put into your hand from your shield zone, you may summon it immediately for no cost.)\nWhen you put this creature into the battle zone, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "soul gulp",
+    "id": "DM04-038",
+    "set": "DM-04",
+    "rulesText": "Your opponent chooses and discards a card from his hand for each light creature he has in the battle zone.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "VARIABLE"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "1 card per Light creature your opponent has in the battle zone",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "mega detonator",
+    "id": "DM04-044",
+    "set": "DM-04",
+    "rulesText": "Discard any number of cards from your hand. Then choose the same number of your creatures in the battle zone. Each of those creatures gets \"double breaker\" until the end of the turn. (A creature that has \"double breaker\" breaks 2 shields.)",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Grants Double Breaker until end of turn to the same number of friendly creatures."
+  },
+  {
+    "canonicalName": "scheming hands",
+    "id": "DM05-031",
+    "set": "DM-05",
+    "rulesText": "Look at your opponent's hand and choose a card from it. Your opponent discards that card.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "skullsweeper q",
+    "id": "DM05-032",
+    "set": "DM-05",
+    "rulesText": "Survivor (Each of your Survivors has this creature's Survivor ability.) : Whenever this creature attacks, your opponent chooses and discards a card from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Survivor shared ability: each Survivor grants this on-attack opponent-chooses discard."
+  },
+  {
+    "canonicalName": "rain of arrows",
+    "id": "DM06-025",
+    "set": "DM-06",
+    "rulesText": "Look at your opponent's hand. He discards all darkness spells from it.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": [
+        "Spell"
+      ],
+      "civilizations": [
+        "Darkness"
+      ],
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "schuka, duke of amnesia",
+    "id": "DM06-066",
+    "set": "DM-06",
+    "rulesText": "When this creature is destroyed, each player discards his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_DESTROY",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "BOTH",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Each player discards entire hand; the non-active player triggers Madness replacements."
+  },
+  {
+    "canonicalName": "phantasmal horror gigazald",
+    "id": "DM06-S06",
+    "set": "DM-06",
+    "rulesText": "Evolution—Put on one of your Chimeras.\nEach of your darkness creatures may tap instead of attacking to use this creature's ability. : Your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TAP_ABILITY",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Each of your Darkness creatures may tap instead of attacking to use this ability."
+  },
+  {
+    "canonicalName": "dream pirate, shadow of theft",
+    "id": "DM07-026",
+    "set": "DM-07",
+    "rulesText": "When this creature would be destroyed, you may return it to your hand instead. If you do, put a card from your hand into your graveyard.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "REPLACEMENT",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If you choose to return Dream Pirate to your hand instead of being destroyed",
+    "secondaryEffectNote": "Self-replacement bounce followed by putting 1 card from your hand into your graveyard."
+  },
+  {
+    "canonicalName": "propeller mutant",
+    "id": "DM07-031",
+    "set": "DM-07",
+    "rulesText": "When this creature is destroyed, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_DESTROY",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "crath lade, merciless king",
+    "id": "DM07-S03",
+    "set": "DM-07",
+    "rulesText": "Instead of having this creature attack, you may tap it to use its $tap ability.\n$tap Your opponent discards 2 cards at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TAP_ABILITY",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 2,
+      "max": 2,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "headlong giant",
+    "id": "DM07-S05",
+    "set": "DM-07",
+    "rulesText": "This creature can't attack if you have no cards in your hand.\nWhenever this creature attacks, discard a card from your hand.\nThis creature can't be blocked by any creature that has power 4000 or less.\nTriple breaker (This creature breaks 3 shields.)",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Cannot attack if you have 0 cards in hand; discards 1 card when attacking",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "cranium clamp",
+    "id": "DM08-027",
+    "set": "DM-08",
+    "rulesText": "Your opponent chooses and discards 2 cards from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 2,
+      "max": 2,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "gigaclaws",
+    "id": "DM08-030",
+    "set": "DM-08",
+    "rulesText": "Turbo rush (If any of your other creatures broke any shields this turn, this creature gets its  ability until the end of the turn.) : Whenever this creature attacks, your opponent discards his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TURBO_RUSH",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Turbo rush (another friendly creature broke a shield this turn) AND whenever this creature attacks",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "ice vapor, shadow of anguish",
+    "id": "DM09-030",
+    "set": "DM-09",
+    "rulesText": "Whenever your opponent casts a spell, he chooses and discards a card from his hand, then chooses a card in his mana zone and puts it into his graveyard.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_OPPONENT_SPELL_CAST",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Whenever your opponent casts a spell",
+    "secondaryEffectNote": "Opponent also chooses 1 card in their mana zone and puts it into their graveyard."
+  },
+  {
+    "canonicalName": "zaltan",
+    "id": "DM10-044",
+    "set": "DM-10",
+    "rulesText": "Whenever you put a Cyber Virus into the battle zone, you may discard up to 2 cards from your hand. For each card you discard, choose a creature in the battle zone and return it to its owner's hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_OTHER_SUMMON",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 2,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Whenever you put a Cyber Virus into the battle zone",
+    "secondaryEffectNote": "For each card discarded, bounce 1 creature in the battle zone (in removalAndBounceSpec.json)."
+  },
+  {
+    "canonicalName": "dedreen, the hidden corrupter",
+    "id": "DM10-047",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, if your opponent has 3 or fewer shields, he discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "if your opponent has 3 or fewer shields",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "mummy wrap, shadow of fatigue",
+    "id": "DM10-053",
+    "set": "DM-10",
+    "rulesText": "Instead of having this creature attack, you may tap it to use its $tap ability.\n$tap Each player discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TAP_ABILITY",
+    "chooser": "RANDOM",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Active player discards 1 card at random (own turn -> no Madness)."
+  },
+  {
+    "canonicalName": "mummy wrap, shadow of fatigue",
+    "id": "DM10-053",
+    "set": "DM-10",
+    "rulesText": "Instead of having this creature attack, you may tap it to use its $tap ability.\n$tap Each player discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TAP_ABILITY",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: Opponent discards 1 card at random (triggers Madness)."
+  },
+  {
+    "canonicalName": "zero nemesis, shadow of panic",
+    "id": "DM10-061",
+    "set": "DM-10",
+    "rulesText": "Evolution—Put on one of your Ghosts.\nWhenever one of your creatures attacks, your opponent discards a card at random from his hand.\nDouble breaker (This creature breaks 2 shields.)",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Whenever any of your creatures attacks",
+    "secondaryEffectNote": "Triggers on every friendly creature attack, not only Zero Nemesis itself."
+  },
+  {
+    "canonicalName": "bubble scarab",
+    "id": "DM10-081",
+    "set": "DM-10",
+    "rulesText": "Whenever one of your creatures is attacked, you may discard a card from your hand. If you do, that creature gets +3000 power until the end of the turn.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_BEING_ATTACKED",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Whenever one of your creatures is attacked",
+    "secondaryEffectNote": "If you discard a card, the attacked friendly creature gets +3000 power until end of turn."
+  },
+  {
+    "canonicalName": "pointa, the aqua shadow",
+    "id": "DM10-100",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, look at one of your opponent's shields. Then your opponent discards a card at random from his hand.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Look at 1 of your opponent shields."
+  },
+  {
+    "canonicalName": "pointa, the aqua shadow",
+    "id": "DM10-100",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, look at one of your opponent's shields. Then your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: Opponent discards 1 card at random from hand."
+  },
+  {
+    "canonicalName": "galek, the shadow warrior",
+    "id": "DM10-103",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, destroy one of your opponent's creatures that has \"blocker.\" Then your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with opponent Blocker destruction in removalAndBounceSpec.json."
+  },
+  {
+    "canonicalName": "deklowaz, the terminator",
+    "id": "DM10-S10",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nInstead of having this creature attack, you may tap it to use its $tap ability.\n$tap Destroy all creatures that have power 3000 or less. Then look at your opponent's hand. He discards all creatures from it that have power 3000 or less.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "TAP_ABILITY",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": [
+        "Creature"
+      ],
+      "civilizations": null,
+      "races": null,
+      "maxPower": 3000,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with BZ <=3000 wipe in removalAndBounceSpec.json; looks at opponent hand and discards all <=3000 creatures."
+  },
+  {
+    "canonicalName": "emergency typhoon",
+    "id": "DM11-016",
+    "set": "DM-11",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it for no cost.)\nDraw up to 2 cards. Then discard a card from your hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Draw up to 2 cards first, then discard 1 card."
+  },
+  {
+    "canonicalName": "gazer eyes, shadow of secrets",
+    "id": "DM11-026",
+    "set": "DM-11",
+    "rulesText": "Silent skill (At the start of each of your turns, if this creature is tapped, you may keep it tapped and use its Silent skill ability.) : Look at your opponent's hand and choose a card from it. Your opponent discards that card.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SILENT_SKILL",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "jagila, the hidden pillager",
+    "id": "DM11-028",
+    "set": "DM-11",
+    "rulesText": "Wave striker (While 2 or more other creatures in the battle zone have \"wave striker,\" this creature has its Wave striker ability.) : When you put this creature into the battle zone, your opponent discards 3 cards at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "WAVE_STRIKER",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 3,
+      "max": 3,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Wave striker (while 2 or more other creatures in the battle zone have wave striker)",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "roulette of ruin",
+    "id": "DM11-030",
+    "set": "DM-11",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it for no cost.)\nChoose a number. Show your hand to your opponent and discard from it each card that has that cost. Then your opponent shows you his hand and discards from it each card that has that cost.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": true,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Caster chooses a number, shows hand, and discards all cards of that cost."
+  },
+  {
+    "canonicalName": "roulette of ruin",
+    "id": "DM11-030",
+    "set": "DM-11",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it for no cost.)\nChoose a number. Show your hand to your opponent and discard from it each card that has that cost. Then your opponent shows you his hand and discards from it each card that has that cost.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": true,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: Opponent shows hand and discards all cards matching caster chosen cost (triggers Madness)."
+  },
+  {
+    "canonicalName": "hide and seek",
+    "id": "DM11-053",
+    "set": "DM-11",
+    "rulesText": "(This spell is put into your mana zone tapped.)\nChoose one of your opponent's non-evolution creatures in the battle zone and return it to his hand. Then he discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with opponent non-evolution bounce in removalAndBounceSpec.json."
+  },
+  {
+    "canonicalName": "gigavrand",
+    "id": "DM12-010",
+    "set": "DM-12",
+    "rulesText": "At the end of each turn, if your opponent drew 2 or more cards that turn, he discards his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "END_OF_TURN",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "At the end of each turn, if your opponent drew 2 or more cards that turn",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "enigmatic cascade",
+    "id": "DM12-024",
+    "set": "DM-12",
+    "rulesText": "Discard any number of cards from your hand. Then draw that many cards.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Discard any number of cards from hand, then draw that many cards."
+  },
+  {
+    "canonicalName": "gigabalza",
+    "id": "DM12-025",
+    "set": "DM-12",
+    "rulesText": "Shield Trigger (When this creature is put into your hand from your shield zone, you may summon it immediately for no cost.)\nWhen you put this creature into the battle zone, your opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "cloned nightmare",
+    "id": "DM12-026",
+    "set": "DM-12",
+    "rulesText": "Choose a card at random from opponent's hand. Then, for each Cloned Nightmare in each graveyard, you may choose another card at random from opponent's hand. Your opponent discards all those cards.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": null,
+      "mode": "VARIABLE"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Discards 1 card at random plus 1 per Cloned Nightmare in each graveyard."
+  },
+  {
+    "canonicalName": "wily carpenter",
+    "id": "DM12-042",
+    "set": "DM-12",
+    "rulesText": "When you put this creature into the battle zone, draw up to 2 cards. Then discard 2 cards from your hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 2,
+      "max": 2,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Draw up to 2 cards first, then discard 2 cards from hand."
+  },
+  {
+    "canonicalName": "windmill mutant",
+    "id": "DM12-046",
+    "set": "DM-12",
+    "rulesText": "Whenever this creature attacks, you opponent discards a card at random from his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "RANDOM",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "cyclone panic",
+    "id": "DM05-041",
+    "set": "DM-05",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nEach player counts the cards in his hand, shuffles these cards into his deck, then draws that many cards.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_DECK_SHUFFLE",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "BOTH",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Each player counts hand, shuffles into deck (not discarded -> no Madness), then draws that many."
+  },
+  {
+    "canonicalName": "raptor fish",
+    "id": "DM06-043",
+    "set": "DM-06",
+    "rulesText": "When you put this creature into the battle zone, count the cards in your hand, shuffle those cards into your deck, then draw that many cards.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_DECK_SHUFFLE",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "poisonous mushroom",
+    "id": "DM01-102",
+    "set": "DM-01",
+    "rulesText": "When you put this creature into the battle zone, you may put 1 card from your hand into your mana zone.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "tangle fist, the weaver",
+    "id": "DM07-054",
+    "set": "DM-07",
+    "rulesText": "Instead of having this creature attack, you may tap it to use its $tap ability.\n$tap Put up to 3 cards from your hand into your mana zone.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "TAP_ABILITY",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 3,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "dance of the sproutlings",
+    "id": "DM09-047",
+    "set": "DM-09",
+    "rulesText": "Choose a race. You may put any number of creatures of that race from your hand into your mana zone.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": [
+        "Creature"
+      ],
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Creatures of the race chosen on cast",
+    "secondaryEffectNote": "Choose a race; put any number of creatures of that race from hand into mana zone."
+  },
+  {
+    "canonicalName": "carnival totem",
+    "id": "DM10-007",
+    "set": "DM-10",
+    "rulesText": "Double breaker (This creature breaks 2 shields.)\nWhen you put this creature into the battle zone, put all the cards from your mana zone into your hand and, at the same time, put all the cards from your hand into your mana zone tapped.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Simultaneously swaps all cards in your hand (entered tapped) with all cards in your mana zone."
+  },
+  {
+    "canonicalName": "siren concerto",
+    "id": "DM10-039",
+    "set": "DM-10",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it for no cost.)\nPut a card from your mana zone into your hand. Then put a card from your hand into your mana zone.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Put 1 card from mana zone into hand, then put 1 card from hand into mana zone."
+  },
+  {
+    "canonicalName": "gigandura",
+    "id": "DM10-049",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, look at your opponent's hand. You may choose a card in it and put it into his mana zone. If you do, choose a card in his mana zone and put it into his hand.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Look at opponent hand; optionally put 1 card into opponent mana, then put 1 card from opponent mana into hand."
+  },
+  {
+    "canonicalName": "upheaval",
+    "id": "DM10-059",
+    "set": "DM-10",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it for no cost.)\nEach player puts all the cards from his mana zone into his hand and, at the same time, puts all the cards from his hand into his mana zone tapped.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "BOTH",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Each player simultaneously swaps all mana cards to hand and all hand cards into mana zone tapped."
+  },
+  {
+    "canonicalName": "karate potato",
+    "id": "DM10-086",
+    "set": "DM-10",
+    "rulesText": "Shield trigger (When this creature is put into your hand from your shield zone, you may summon it for no cost.)\nWhen you put this creature into the battle zone, you may put up to 2 cards from your hand into your mana zone.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 2,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "hurricane crawler",
+    "id": "DM10-S03",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, put all the cards from your hand into your mana zone. Then put that many cards from your mana zone into your hand.",
+    "domain": "DISCARD",
+    "action": "HAND_TO_MANA",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Puts all hand cards into mana zone, then returns that many cards from mana zone to hand."
+  },
+  {
+    "canonicalName": "general dark fiend",
+    "id": "DM02-027",
+    "set": "DM-02",
+    "rulesText": "Whenever this creature attacks, choose one of your shields without looking and put it into your graveyard. You can't use the \"shield trigger\" ability of that shield.\nDouble breaker (This creature breaks 2 shields.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "snake attack",
+    "id": "DM03-032",
+    "set": "DM-03",
+    "rulesText": "Each of your creatures in the battle zone gets \"double breaker\" until the end of the turn. (A creature that has \"double breaker\" breaks 2 shields.)\nChoose one of your shields and put it into your graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Also gives all your creatures Double Breaker until end of turn."
+  },
+  {
+    "canonicalName": "searing wave",
+    "id": "DM03-041",
+    "set": "DM-03",
+    "rulesText": "Destroy all your opponent's creatures that have power 3000 or less.\nChoose one of your shields and put it into your graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with opponent <=3000 creature wipe in removalAndBounceSpec.json."
+  },
+  {
+    "canonicalName": "volcanic arrows",
+    "id": "DM03-044",
+    "set": "DM-03",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nDestroy a creature that has power 6000 or less.\nChoose one of your shields and put it into your graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with <=6000 creature destruction in removalAndBounceSpec.json."
+  },
+  {
+    "canonicalName": "invincible cataclysm",
+    "id": "DM06-007",
+    "set": "DM-06",
+    "rulesText": "Choose up to 3 of your opponent's shields and put them into his graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 3,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "necrodragon galbazeek",
+    "id": "DM08-032",
+    "set": "DM-08",
+    "rulesText": "Whenever this creature attacks, choose one of your shields and put it into your graveyard.\nDouble breaker (This creature breaks 2 shields.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "bruiser dragon",
+    "id": "DM08-036",
+    "set": "DM-08",
+    "rulesText": "When this creature is destroyed, choose one of your shields and put it into your graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "ON_DESTROY",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "grinning hunger",
+    "id": "DM09-029",
+    "set": "DM-09",
+    "rulesText": "Your opponent chooses one of his creatures in the battle zone or one of his shields and puts it into his graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Paired with BZ sacrifice in removalAndBounceSpec.json: opponent chooses 1 creature OR 1 shield to graveyard."
+  },
+  {
+    "canonicalName": "steam rumbler kain",
+    "id": "DM09-045",
+    "set": "DM-09",
+    "rulesText": "Whenever this creature attacks, choose one of your shields and put it into your graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "gajirabute, vile centurion",
+    "id": "DM10-004",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, choose one of your opponent's shields and put it into his graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "core-crash lizard",
+    "id": "DM10-S05",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, choose one of your opponent's shields and put it into his graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "slash and burn",
+    "id": "DM11-054",
+    "set": "DM-11",
+    "rulesText": "(This spell is put into your mana zone tapped.)\nWhenever any of your opponent's creatures is destroyed this turn, your opponent chooses a card in his mana zone and puts it into his graveyard. Then he chooses one of his shields and puts it into his graveyard.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_GY",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Turn watcher: whenever any of your opponent creatures is destroyed this turn",
+    "secondaryEffectNote": "Opponent also chooses 1 mana card to graveyard before choosing 1 shield to graveyard."
+  },
+  {
+    "canonicalName": "emeral",
+    "id": "DM03-014",
+    "set": "DM-03",
+    "rulesText": "When you put this creature into the battle zone, you may add a card from your hand to your shields face down. If you do, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: You may add 1 card from hand to shields face down."
+  },
+  {
+    "canonicalName": "emeral",
+    "id": "DM03-014",
+    "set": "DM-03",
+    "rulesText": "When you put this creature into the battle zone, you may add a card from your hand to your shields face down. If you do, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If you added a card from hand to shields (Clause 1)",
+    "secondaryEffectNote": "Clause 2 of 2: Put 1 shield into hand (cannot use Shield Trigger)."
+  },
+  {
+    "canonicalName": "baraga, blade of gloom",
+    "id": "DM03-023",
+    "set": "DM-03",
+    "rulesText": "When you put this creature into the battle zone, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "ghastly drain",
+    "id": "DM03-027",
+    "set": "DM-03",
+    "rulesText": "Choose any number of your shields and put them into your hand. You can't use the \"shield trigger\" abilities of those shields.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "aurora of reversal",
+    "id": "DM03-045",
+    "set": "DM-03",
+    "rulesText": "Choose any number of your shields and put them into your mana zone.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_MANA",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "jewel spider",
+    "id": "DM05-030",
+    "set": "DM-05",
+    "rulesText": "When this creature is destroyed, you may choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "ON_DESTROY",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "trenchdive shark",
+    "id": "DM07-025",
+    "set": "DM-07",
+    "rulesText": "When you put this creature into the battle zone, you may add up to 2 cards from your hand to your shields face down. If you do, choose the same number of your shields and put them into your hand. You can't use the \"shield trigger\" ability of those shields.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 2,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: You may add up to 2 cards from hand to shields face down."
+  },
+  {
+    "canonicalName": "trenchdive shark",
+    "id": "DM07-025",
+    "set": "DM-07",
+    "rulesText": "When you put this creature into the battle zone, you may add up to 2 cards from your hand to your shields face down. If you do, choose the same number of your shields and put them into your hand. You can't use the \"shield trigger\" ability of those shields.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": 2,
+      "mode": "MATCH_DISCARDED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If you added cards from hand to shields (Clause 1)",
+    "secondaryEffectNote": "Clause 2 of 2: Choose the same number of your shields and put them into hand (no Shield Trigger)."
+  },
+  {
+    "canonicalName": "gigabuster",
+    "id": "DM07-028",
+    "set": "DM-07",
+    "rulesText": "Blocker (Whenever an opponent's creature attacks, you may tap this creature to stop the attack. Then the 2 creatures battle.)\nWhen you put this creature into the battle zone, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.\nThis creature can't attack.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "three-faced ashura fang",
+    "id": "DM07-033",
+    "set": "DM-07",
+    "rulesText": "When you put this creature into the battle zone, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "charge whipper",
+    "id": "DM10-032",
+    "set": "DM-10",
+    "rulesText": "Silent skill (At the start of each of your turns, if this creature is tapped, you may keep it tapped and use its  ability.) : You may add a card from your hand to your shields face down. If you do, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_HAND",
+    "timing": "SILENT_SKILL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: You may add 1 card from hand to shields face down."
+  },
+  {
+    "canonicalName": "charge whipper",
+    "id": "DM10-032",
+    "set": "DM-10",
+    "rulesText": "Silent skill (At the start of each of your turns, if this creature is tapped, you may keep it tapped and use its  ability.) : You may add a card from your hand to your shields face down. If you do, choose one of your shields and put it into your hand. You can't use the \"shield trigger\" ability of that shield.",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "SILENT_SKILL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If you added a card from hand to shields (Clause 1)",
+    "secondaryEffectNote": "Clause 2 of 2: Put 1 shield into hand (cannot use Shield Trigger)."
+  },
+  {
+    "canonicalName": "benzo, the hidden fury",
+    "id": "DM10-045",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, choose one of your shields and put it into your hand. (You can use the \"shield trigger\" ability of that shield.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": true,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "uliya, the entrancer",
+    "id": "DM10-058",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, choose one of your shields and put it into your hand. (You can use the \"shield trigger\" ability of that shield.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": true,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "necrodragon bryzenaga",
+    "id": "DM10-S04",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, put all your shields into your hand. (You can use the \"shield trigger\" abilities of those shields.)\nDouble breaker (This creature breaks 2 shields.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": true,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "miraculous meltdown",
+    "id": "DM11-S04",
+    "set": "DM-11",
+    "rulesText": "(This spell is put into your mana zone tapped.)\nYou can cast this spell only if your opponent has more shields than you do.\nYour opponent chooses one of his shields for each shield you have. He puts the rest of his shields into his hand. (He can use the \"shield trigger\" abilities of those shields.)",
+    "domain": "SHIELD",
+    "action": "SHIELD_TO_HAND",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": null,
+      "mode": "VARIABLE"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": true,
+    "revealsHandOrShields": false,
+    "conditionGate": "Can only be cast if opponent has more shields than you do",
+    "secondaryEffectNote": "Opponent keeps 1 shield per shield caster has and puts the rest into hand (Shield Triggers usable; NOT a shield-break)."
+  },
+  {
+    "canonicalName": "sundrop armor",
+    "id": "DM03-010",
+    "set": "DM-03",
+    "rulesText": "Add a card from your hand to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_HAND",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "nexus charger",
+    "id": "DM09-013",
+    "set": "DM-09",
+    "rulesText": "Add a card from your hand to your shields face down.\nCharger (After you cast this spell, put it into your mana zone instead of your graveyard.)",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_HAND",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "mana nexus",
+    "id": "DM03-048",
+    "set": "DM-03",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nAdd a card from your mana zone to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_MANA",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "mystic inscription",
+    "id": "DM04-052",
+    "set": "DM-04",
+    "rulesText": "Add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "invincible aura",
+    "id": "DM06-001",
+    "set": "DM-06",
+    "rulesText": "Add up to 3 cards from the top of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 3,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "sphere of wonder",
+    "id": "DM06-027",
+    "set": "DM-06",
+    "rulesText": "If your opponent has more shields than you do, add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If your opponent has more shields than you do",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "dracobarrier",
+    "id": "DM08-006",
+    "set": "DM-08",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nChoose one of your opponent's creatures in the battle zone and tap it. If it has Dragon in its race, add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If the tapped opponent creature has Dragon in its race",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "glena vuele, the hypnotic",
+    "id": "DM09-001",
+    "set": "DM-09",
+    "rulesText": "Evolution—Put on one of your Guardians.\nDouble breaker (This creature breaks 2 shields.)\nWhenever your opponent uses the \"shield trigger\" ability of one of his shields, you may add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "ON_OPPONENT_SHIELD_TRIGGER",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "Whenever your opponent uses the shield trigger ability of one of his shields",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "berochika, channeler of suns",
+    "id": "DM10-011",
+    "set": "DM-10",
+    "rulesText": "When you put this creature into the battle zone, if you have 5 or more shields, add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "if you have 5 or more shields",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "bulgluf, the spydroid",
+    "id": "DM10-012",
+    "set": "DM-10",
+    "rulesText": "Silent skill (At the start of each of your turns, if this creature is tapped, you may keep it tapped and use its ability.) : Add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SILENT_SKILL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "kaemira, the oracle",
+    "id": "DM10-018",
+    "set": "DM-10",
+    "rulesText": "Silent skill (At the start of each of your turns, if this creature is tapped, you may keep it tapped and use its ability.) : Add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "SILENT_SKILL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "estol, vizier of aqua",
+    "id": "DM10-097",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, add the top card of your deck to your shields face down. Then look at one of your opponent's shields.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Add top card of deck to shields face down."
+  },
+  {
+    "canonicalName": "estol, vizier of aqua",
+    "id": "DM10-097",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, add the top card of your deck to your shields face down. Then look at one of your opponent's shields.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: Look at 1 of your opponent shields."
+  },
+  {
+    "canonicalName": "skysword, the savage vizier",
+    "id": "DM10-110",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhen you put this creature into the battle zone, put the top card of your deck into your mana zone. Then add the top card of your deck to your shields face down.",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Also puts top card of deck into mana zone first."
+  },
+  {
+    "canonicalName": "wise starnoid, avatar of hope",
+    "id": "DM12-S02",
+    "set": "DM-12",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nVortex Evolution—Put on one of your Light Bringers and one of your Cyber Lords.\nWhenever this creature attacks or leaves the battle zone, add the card on top of your deck to your shields face-down.\nDouble breaker (This creature breaks 2 shields).",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "ON_ATTACK",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Whenever this creature attacks, add top card of deck to shields face down."
+  },
+  {
+    "canonicalName": "wise starnoid, avatar of hope",
+    "id": "DM12-S02",
+    "set": "DM-12",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nVortex Evolution—Put on one of your Light Bringers and one of your Cyber Lords.\nWhenever this creature attacks or leaves the battle zone, add the card on top of your deck to your shields face-down.\nDouble breaker (This creature breaks 2 shields).",
+    "domain": "SHIELD",
+    "action": "ADD_SHIELD_FROM_DECK",
+    "timing": "ON_LEAVE_BZ",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: Whenever this creature leaves the battle zone, add top card of deck to shields face down."
+  },
+  {
+    "canonicalName": "wyn, the oracle",
+    "id": "DM02-011",
+    "set": "DM-02",
+    "rulesText": "Whenever this creature attacks, you may look at one of your opponent's shields. Then put it back where it was.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "recon operation",
+    "id": "DM02-019",
+    "set": "DM-02",
+    "rulesText": "Look at up to 3 of your opponent's shields. Then put them back where they were.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "SPELL",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 3,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "liquid scope",
+    "id": "DM03-019",
+    "set": "DM-03",
+    "rulesText": "Shield trigger (When this spell is put into your hand from your shield zone, you may cast it immediately for no cost.)\nLook at your opponent's hand and shields. Then put the shields back where they were.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "SPELL",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Reveals opponent entire hand as well as all opponent shields."
+  },
+  {
+    "canonicalName": "stinger ball",
+    "id": "DM03-022",
+    "set": "DM-03",
+    "rulesText": "Whenever this creature attacks, you may look at one of your opponent's shields. Then put it back where it was.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "adomis, the oracle",
+    "id": "DM06-011",
+    "set": "DM-06",
+    "rulesText": "Instead of having this creature attack, you may tap it to use its $tap ability.\n$tap Choose a shield and look at it. Then put it back where it was.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "TAP_ABILITY",
+    "chooser": "CASTER",
+    "targetOwner": "BOTH",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "telitol, the explorer",
+    "id": "DM06-028",
+    "set": "DM-06",
+    "rulesText": "Blocker\nWhen you put this creature into the battle zone, you may look at your shields. Then put them back where they were.\nThis creature can't attack players.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "curious eye",
+    "id": "DM07-020",
+    "set": "DM-07",
+    "rulesText": "Whenever this creature attacks, you may look at one of your opponent's shields. Then put it back where it was.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "ON_ATTACK",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "migalo, vizier of spycraft",
+    "id": "DM08-009",
+    "set": "DM-08",
+    "rulesText": "Turbo rush (If any of your other creatures broke any shields this turn, this creature gets its   ability until the end of the turn.) : Whenever this creature attacks, you may look at 2 of your opponent's shields. Then put them back where they were.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "TURBO_RUSH",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 2,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": "Turbo rush (another friendly creature broke a shield this turn) AND whenever this creature attacks",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "tekorax",
+    "id": "DM09-023",
+    "set": "DM-09",
+    "rulesText": "When you put this creature into the battle zone, look at your opponent's shields. Then put them back where they were.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "CIP",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "cosmic darts",
+    "id": "DM12-007",
+    "set": "DM-12",
+    "rulesText": "Your opponent chooses one of your shields. Look at it. If it's a spell, you may cast immediately for no cost. If it's not a spell or if you don't cast it, put it back where it was.",
+    "domain": "SHIELD",
+    "action": "PEEK_SHIELDS",
+    "timing": "SPELL",
+    "chooser": "TARGET_PLAYER",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Opponent chooses 1 of caster shields, looks at it; if spell, caster may cast it immediately for no cost."
+  },
+  {
+    "canonicalName": "aqua master",
+    "id": "DM09-S02",
+    "set": "DM-09",
+    "rulesText": "Whenever this creature is attacking your opponent and isn't blocked, choose one of your opponent's shields and turn it face up. (It stays face up while it's in the shield zone.)",
+    "domain": "SHIELD",
+    "action": "FLIP_SHIELD_FACE_UP",
+    "timing": "ON_UNBLOCKED",
+    "chooser": "CASTER",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": true
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": "Whenever this creature is attacking your opponent and isn't blocked",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "ularus, punishment elemental",
+    "id": "DM12-006",
+    "set": "DM-12",
+    "rulesText": "When you put this creature into the battle zone, for each creature you have in the battle zone, you may choose a shield and turn it face up. (Those shields stay face up while they're in the shield zone.)",
+    "domain": "SHIELD",
+    "action": "FLIP_SHIELD_FACE_UP",
+    "timing": "CIP",
+    "chooser": "CASTER",
+    "targetOwner": "BOTH",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": true
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": "Up to 1 shield per creature you have in the battle zone",
+    "secondaryEffectNote": null
+  },
+  {
+    "canonicalName": "aless, the oracle",
+    "id": "DM03-002",
+    "set": "DM-03",
+    "rulesText": "When this creature would be put into your graveyard from the battle zone, add it to your shields face down instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Self-destruction replacement: puts this creature into your shields face down instead of graveyard."
+  },
+  {
+    "canonicalName": "raza vega, thunder guardian",
+    "id": "DM03-007",
+    "set": "DM-03",
+    "rulesText": "Blocker (Whenever an opponent's creature attacks, you may tap this creature to stop the attack. Then the 2 creatures battle.)\nWhen this creature would be put into your graveyard from the battle zone, add it to your shields face down instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Self-destruction replacement: puts this creature into your shields face down instead of graveyard."
+  },
+  {
+    "canonicalName": "ouks, vizier of restoration",
+    "id": "DM04-014",
+    "set": "DM-04",
+    "rulesText": "When this creature would be destroyed, add it to your shields face down instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "SELF",
+    "optional": false,
+    "count": {
+      "min": 1,
+      "max": 1,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Self-destruction replacement: puts this creature into your shields face down instead of graveyard."
+  },
+  {
+    "canonicalName": "bolmeteus steel dragon",
+    "id": "DM06-S07",
+    "set": "DM-06",
+    "rulesText": "Double breaker (This creature breaks 2 shields.)\nWhenever this creature would break a shield, your opponent puts that shield into his graveyard instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_BREAK_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Whenever this creature would break a shield, opponent puts it into graveyard instead (no Shield Trigger)."
+  },
+  {
+    "canonicalName": "bluum erkis, flare guardian",
+    "id": "DM10-S09",
+    "set": "DM-10",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nWhenever this creature would break one of your opponent's shields, your opponent shows that shield to you instead of putting it into his hand. If it's a spell that has \"shield trigger,\" you cast it for no cost, then put it into your opponent's graveyard. If it's not, your opponent puts it into his hand.\nDouble breaker",
+    "domain": "SHIELD",
+    "action": "SHIELD_BREAK_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": true,
+    "conditionGate": null,
+    "secondaryEffectNote": "Whenever this creature would break a shield, opponent shows it; if ST spell, attacker casts it for free and puts in opponent graveyard, else opponent puts it in hand."
+  },
+  {
+    "canonicalName": "pulsar tree",
+    "id": "DM07-012",
+    "set": "DM-07",
+    "rulesText": "When one of your shields would be broken, you may destroy this creature instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "When one of your shields would be broken, you may destroy Pulsar Tree instead."
+  },
+  {
+    "canonicalName": "nastasha, channeler of suns",
+    "id": "DM08-S01",
+    "set": "DM-08",
+    "rulesText": "Double breaker (This creature breaks 2 shields.)\nWhen one of your shields would be broken, you may destroy this creature instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "When one of your shields would be broken, you may destroy Nastasha instead."
+  },
+  {
+    "canonicalName": "glais mejicula, the extreme",
+    "id": "DM10-016",
+    "set": "DM-10",
+    "rulesText": "Evolution—Put on one of your Initiates.\nWhenever one of your shields would be broken, you may discard 2 cards from your hand instead.",
+    "domain": "SHIELD",
+    "action": "SHIELD_SAVE_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 0,
+      "max": 1,
+      "mode": "UP_TO"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: When one of your shields would be broken, you may replace breaking it by discarding 2 cards."
+  },
+  {
+    "canonicalName": "glais mejicula, the extreme",
+    "id": "DM10-016",
+    "set": "DM-10",
+    "rulesText": "Evolution—Put on one of your Initiates.\nWhenever one of your shields would be broken, you may discard 2 cards from your hand instead.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "REPLACEMENT",
+    "chooser": "CASTER",
+    "targetOwner": "SELF",
+    "optional": true,
+    "count": {
+      "min": 2,
+      "max": 2,
+      "mode": "FIXED"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": "If replacing a shield break with Glais Mejicula",
+    "secondaryEffectNote": "Clause 2 of 2: Discards 2 cards from your hand as the shield-save replacement."
+  },
+  {
+    "canonicalName": "death phoenix, avatar of doom",
+    "id": "DM12-S04",
+    "set": "DM-12",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nVortex Evolution—Put on one of your Zombie Dragons and one of your Fire Birds.\nDouble breaker (This creature breaks 2 shields).\nWhenever this creature would break a shield, your opponent puts that shield into his graveyard instead.\nWhen this creature leaves the Battle Zone, you opponent discards his hand.",
+    "domain": "SHIELD",
+    "action": "SHIELD_BREAK_REPLACEMENT",
+    "timing": "REPLACEMENT",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": false,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 1 of 2: Whenever Death Phoenix would break a shield, opponent puts it into graveyard instead (no Shield Trigger)."
+  },
+  {
+    "canonicalName": "death phoenix, avatar of doom",
+    "id": "DM12-S04",
+    "set": "DM-12",
+    "rulesText": "(This creature is put into your mana zone tapped.)\nVortex Evolution—Put on one of your Zombie Dragons and one of your Fire Birds.\nDouble breaker (This creature breaks 2 shields).\nWhenever this creature would break a shield, your opponent puts that shield into his graveyard instead.\nWhen this creature leaves the Battle Zone, you opponent discards his hand.",
+    "domain": "DISCARD",
+    "action": "DISCARD_TO_GY",
+    "timing": "ON_LEAVE_BZ",
+    "chooser": "NONE_ALL_OR_FIXED",
+    "targetOwner": "OPPONENT",
+    "optional": false,
+    "count": {
+      "min": 0,
+      "max": null,
+      "mode": "ALL"
+    },
+    "filters": {
+      "cardTypes": null,
+      "civilizations": null,
+      "races": null,
+      "maxPower": null,
+      "exactCostChosen": false,
+      "faceDownOnly": false
+    },
+    "triggersMadness": true,
+    "allowsShieldTrigger": false,
+    "revealsHandOrShields": false,
+    "conditionGate": null,
+    "secondaryEffectNote": "Clause 2 of 2: When Death Phoenix leaves the battle zone, opponent discards entire hand."
+  }
+]

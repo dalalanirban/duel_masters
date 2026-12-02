@@ -450,7 +450,8 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
     isWaveStriker,
     isTurboRush,
     hasSilentSkill,
-    hasTapAbility: /\$tap\b|tap ability/i.test(rules),
+    hasTapAbility:
+      /\$tap\b|tap ability|each of your darkness creatures may tap instead of attacking/i.test(rules),
     isCharger: Boolean(card.isCharger || /charger/i.test(nameLower) || /\bcharger\b/i.test(cleanRules)),
     isShieldTrigger: Boolean(card.isShieldTrigger),
     isBlocker: blockerFromSentence || (Boolean(card.isBlocker) && !hasConditionalBlocker),

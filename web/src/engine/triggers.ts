@@ -30,6 +30,8 @@ import {
   discardHandCardsByIndices,
   discardRandomHandCards,
   drawCards,
+  makeShieldId,
+  moveOwnShieldsToHand,
   rampTopDeckToManaZone,
   salvageFromGraveyard,
   searchDeckForCard,
@@ -385,7 +387,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    if (pState.hand.length > 0 && pState.shields.length > 0) {
+    if (pState.hand.length > 0) {
       // Pick non-multi-civ / high-cost shield filler from hand
       const sortedHand = [...pState.hand].sort(
         (a, b) => (b.card.isShieldTrigger ? 1 : 0) - (a.card.isShieldTrigger ? 1 : 0)
@@ -393,30 +395,26 @@ export function triggerCIP(
       const cardToAdd = targets?.[0]
         ? pState.hand.find((c) => c.instanceId === targets[0]) || sortedHand[0]
         : sortedHand[0];
-      const shieldToPick = pState.shields[0];
-      const nextHand = [
-        ...pState.hand.filter((c) => c.instanceId !== cardToAdd.instanceId),
-        { instanceId: shieldToPick.id, card: shieldToPick.card, owner: player }
-      ];
-      const nextShields = [
-        ...pState.shields.filter((s) => s.id !== shieldToPick.id),
-        { id: cardToAdd.instanceId, shieldId: cardToAdd.instanceId, card: cardToAdd.card, isBroken: false }
-      ];
-      return {
+      const sid = makeShieldId(player, pState.shields.length);
+      const afterAdd: GameState = {
         ...nextState,
         players: {
           ...nextState.players,
           [player]: {
             ...pState,
-            hand: nextHand,
-            shields: nextShields
+            hand: pState.hand.filter((c) => c.instanceId !== cardToAdd.instanceId),
+            shields: [...pState.shields, { id: sid, shieldId: sid, card: cardToAdd.card, isBroken: false }]
           }
         },
         actionLog: [
           ...nextState.actionLog,
-          `${player} swapped a card from hand with a shield using Emeral.`
+          `${player} added ${cardToAdd.card.name} from hand to shields using Emeral.`
         ]
       };
+      const firstUnbroken = afterAdd.players[player].shields.find((s) => !s.isBroken);
+      return firstUnbroken
+        ? moveOwnShieldsToHand(afterAdd, player, [firstUnbroken.id], false, 'Emeral')
+        : afterAdd;
     }
     return nextState;
   }
@@ -666,7 +664,27 @@ export function triggerCIP(
     const oppHasMeloppe = nextState.players[opponent].battleZone.some((c) =>
       getCardCapabilities(c.card).nameLower.includes('meloppe')
     );
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length && !oppHasMeloppe && oppShieldOpts.length > 0) {
+    const casterHasMeloppe = nextState.players[player].battleZone.some((c) =>
+      getCardCapabilities(c.card).nameLower.includes('meloppe')
+    );
+    const oppChooses = oppHasMeloppe || casterHasMeloppe;
+    if (oppChooses) {
+      if (opponent === 'player' && nextState.interactiveHuman && !targets?.length && oppShieldOpts.length > 0) {
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: card.id,
+          sourceCardName: card.name,
+          actionKind: 'PLAYER_SHIELD_TO_GY',
+          prompt: `${card.name} (Meloppe): Choose ${isSingleMandatory ? '1 of your shields' : `up to ${count} of your shields`} to put into your graveyard.`,
+          options: oppShieldOpts,
+          minSelections: isSingleMandatory ? 1 : 0,
+          maxSelections: Math.min(count, oppShieldOpts.length)
+        });
+      }
+      return destroyOpponentShields(nextState, player, count, targets);
+    }
+    if (player === 'player' && nextState.interactiveHuman && !targets?.length && oppShieldOpts.length > 0) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -729,11 +747,18 @@ export function triggerCIP(
     };
   }
 
+  if (cardName.includes('berochika')) {
+    const curShieldCount = nextState.players[player].shields.filter((s) => !s.isBroken).length;
+    return curShieldCount >= 5 ? addShieldFromDeck(nextState, player, 1) : nextState;
+  }
+
   if (
-    cardName.includes('sven') ||
-    /when you put this creature into the battle zone.*add the top card of your deck to your shields/i.test(
-      rules
-    )
+    !cardName.includes('berochika') &&
+    !/if you have \d+ or more shields/i.test(rules) &&
+    (cardName.includes('sven') ||
+      /when you put this creature into the battle zone.*add the top card of your deck to your shields/i.test(
+        rules
+      ))
   ) {
     return addShieldFromDeck(nextState, player, 1);
   }
@@ -766,10 +791,12 @@ export function triggerCIP(
     /when you put this creature into the battle zone.*draw (?:up to )?(?:a|1|(\d+)) cards?/i
   );
   if (
-    cardName.includes('aqua hulcus') ||
-    cardName.includes('magris') ||
-    cardName.includes('king ripped-hide') ||
-    Boolean(drawCIPMatch)
+    !cardName.includes('wily carpenter') &&
+    !/then discard \d+ cards? from your hand/i.test(rules) &&
+    (cardName.includes('aqua hulcus') ||
+      cardName.includes('magris') ||
+      cardName.includes('king ripped-hide') ||
+      Boolean(drawCIPMatch))
   ) {
     let count = 1;
     if (cardName.includes('king ripped-hide')) count = 2;
@@ -794,10 +821,11 @@ export function triggerCIP(
     return drawCards(nextState, player, count);
   }
 
-  // 6. Masked Horror or generic CIP Discard Effect
+  // 6. Masked Horror or generic CIP Discard Effect (exclude Wave Striker cards like Jagila)
   if (
     cardName.includes('masked horror') ||
-    (/when you put this creature into the battle zone/i.test(rules) &&
+    (!isWaveStriker(creature.card) &&
+      /when you put this creature into the battle zone/i.test(rules) &&
       /opponent discards (?:a|1|(\d+)) cards? at random/i.test(rules))
   ) {
     const discardMatch = rules.match(/opponent discards (?:a|1|(\d+)) cards? at random/i);
@@ -1254,7 +1282,21 @@ export function triggerAttack(
 
   // Headlong Giant: "Whenever this creature attacks, discard a card from your hand."
   if (nameLower.includes('headlong giant') && nextState.players[player].hand.length > 0) {
-    nextState = discardRandomHandCards(nextState, player, 1);
+    if (player === 'player' && nextState.interactiveHuman) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: attacker.card.id,
+        sourceCardName: attacker.card.name,
+        actionKind: 'PLAYER_DISCARD_FROM_HAND',
+        prompt: `${attacker.card.name}: Choose 1 card from your hand to discard.`,
+        options: buildZoneOptions(nextState, 'player', ['hand']),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    } else {
+      nextState = discardHandCardsByIndices(nextState, player, [0], 'discarded (Headlong Giant)');
+    }
   }
 
   // Überdragon Bajula: "Whenever this creature attacks, choose up to 2 cards in your opponent's mana zone. Your opponent puts those cards into his graveyard."
@@ -1380,11 +1422,12 @@ export function triggerAttack(
     }
   }
 
-  // 2. On-Attack Opponent Discard
+  // 2. On-Attack Opponent Discard (strip Turbo Rush prefix so unmet Turbo Rush never misfires)
+  const nonTrRules = stripTurboRushAbilityText(rules);
   const discardMatch =
-    rules.match(
+    nonTrRules.match(
       /whenever this creature attacks.*(?:your )?opponent discards (?:a|1|(\d+)) cards?(?: at random)?/i
-    ) || rules.match(/whenever this creature attacks.*opponent discards a card/i);
+    ) || nonTrRules.match(/whenever this creature attacks.*opponent discards a card/i);
   if (nameLower.includes('gigamantis') || Boolean(discardMatch)) {
     const discardCount = discardMatch?.[1] ? parseInt(discardMatch[1], 10) : 1;
     nextState = discardRandomHandCards(nextState, opponent, discardCount);
@@ -1502,7 +1545,6 @@ export function triggerAttack(
     }
   }
 
-  const nonTrRules = stripTurboRushAbilityText(rules);
   const destroyBlockerMatch = nonTrRules.match(
     /whenever this creature attacks.*destroy (?:one|1) of your opponent's creatures that has ["']?blocker["']?/i
   );
