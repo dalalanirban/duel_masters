@@ -11,7 +11,8 @@ import {
   getCreatureRaces,
   getOpponentId,
   isSurvivorCard,
-  normalizeRace
+  normalizeRace,
+  stripTurboRushAbilityText
 } from './cardUtils.ts';
 import {
   getCreatureEffectivePower,
@@ -34,7 +35,8 @@ import {
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToTopOfDeck,
-  sendOwnShieldToGraveyard
+  sendOwnShieldToGraveyard,
+  wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import {
   getChoosableOpponentCreatures,
@@ -1454,7 +1456,54 @@ export function triggerAttack(
   }
 
   // 4. On-Attack Destruction
-  const destroyBlockerMatch = rules.match(
+  if (nameLower.includes('three-eyed dragonfly')) {
+    const others = nextState.players[player].battleZone.filter(
+      (c) => c.instanceId !== attacker.instanceId
+    );
+    if (others.length > 0) {
+      if (player === 'player' && nextState.interactiveHuman) {
+        const idSet = new Set(others.map((c) => c.instanceId));
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'PLAYER_SACRIFICE_BZ',
+          prompt: `${attacker.card.name}: You may destroy 1 of your other creatures to give it +2000 power and Double Breaker.`,
+          options: buildZoneOptions(nextState, 'player', ['battleZone'], (o) => idSet.has(o.instanceId)),
+          minSelections: 0,
+          maxSelections: 1,
+          contextData: { buffThreeEyedDragonflyId: attacker.instanceId }
+        });
+      } else {
+        const weakest = [...others].sort((a, b) => effPowerOf(nextState, a) - effPowerOf(nextState, b))[0];
+        nextState = destroyCreature(nextState, weakest.instanceId);
+        if (wasCreatureDestroyedToGraveyard(nextState, player, weakest.instanceId)) {
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [player]: {
+                ...nextState.players[player],
+                battleZone: nextState.players[player].battleZone.map((c) =>
+                  c.instanceId === attacker.instanceId
+                    ? { ...c, powerModifier: (c.powerModifier || 0) + 2000, tempDoubleBreaker: true }
+                    : c
+                )
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${attacker.card.name} destroyed ${weakest.card.name} to gain +2000 power and Double Breaker until end of turn.`
+            ]
+          };
+        }
+      }
+    }
+  }
+
+  const nonTrRules = stripTurboRushAbilityText(rules);
+  const destroyBlockerMatch = nonTrRules.match(
     /whenever this creature attacks.*destroy (?:one|1) of your opponent's creatures that has ["']?blocker["']?/i
   );
   if (destroyBlockerMatch) {
@@ -1462,11 +1511,28 @@ export function triggerAttack(
     const oppBlockers = getChoosableOpponentCreatures(nextState, player, (c) =>
       hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
     );
-    const chosen = pickTargetByIdOrFallback(nextState, oppBlockers);
-    if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
+    if (oppBlockers.length > 0) {
+      if (player === 'player' && nextState.interactiveHuman) {
+        const idSet = new Set(oppBlockers.map((c) => c.instanceId));
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'OPPONENT_DESTROY_BZ',
+          prompt: `${attacker.card.name}: You may destroy 1 of your opponent's Blockers.`,
+          options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) => idSet.has(o.instanceId)),
+          minSelections: 0,
+          maxSelections: 1
+        });
+      } else {
+        const chosen = pickTargetByIdOrFallback(nextState, oppBlockers);
+        if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
+      }
+    }
   }
 
-  const destroyPowerMatch = rules.match(
+  const destroyPowerMatch = nonTrRules.match(
     /whenever this creature attacks.*destroy (?:one|1) of your opponent's creatures (?:that has|with) power (\d+) or less/i
   );
   if (
@@ -1480,8 +1546,25 @@ export function triggerAttack(
       player,
       (c) => effPowerOf(nextState, c) <= maxPower
     );
-    const chosen = pickTargetByIdOrFallback(nextState, validOpponents);
-    if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
+    if (validOpponents.length > 0) {
+      if (player === 'player' && nextState.interactiveHuman) {
+        const idSet = new Set(validOpponents.map((c) => c.instanceId));
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'OPPONENT_DESTROY_BZ',
+          prompt: `${attacker.card.name}: You may destroy 1 of your opponent's creatures with power ${maxPower} or less.`,
+          options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) => idSet.has(o.instanceId)),
+          minSelections: 0,
+          maxSelections: 1
+        });
+      } else {
+        const chosen = pickTargetByIdOrFallback(nextState, validOpponents);
+        if (chosen) nextState = destroyCreature(nextState, chosen.instanceId);
+      }
+    }
   }
 
   // 5. On-Attack Tapping Opponent Creature
@@ -2512,7 +2595,28 @@ export function triggerUnblocked(
   if (target.type !== 'creature') {
     if (attName.includes('tentacle cluster')) {
       const choosableOpp = getChoosableOpponentCreatures(nextState, attackingPlayer);
-      if (choosableOpp.length > 0) {
+      const ownBZ = nextState.players[attackingPlayer].battleZone;
+      if (
+        attackingPlayer === 'player' &&
+        nextState.interactiveHuman &&
+        (choosableOpp.length > 0 || ownBZ.length > 0)
+      ) {
+        const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'OPPONENT_BOUNCE_BZ',
+          prompt: `${attacker.card.name}: You may choose a creature in the battle zone and return it to its owner's hand.`,
+          options: [
+            ...buildZoneOptions(nextState, defendingPlayer, ['battleZone'], (o) => oppIds.has(o.instanceId)),
+            ...buildZoneOptions(nextState, attackingPlayer, ['battleZone'])
+          ],
+          minSelections: 0,
+          maxSelections: 1
+        });
+      } else if (choosableOpp.length > 0) {
         nextState = bounceCreature(nextState, choosableOpp[0].instanceId);
       }
     }
@@ -2565,12 +2669,29 @@ export function triggerUnblocked(
       }
     }
     if (attName.includes('shock trooper mykee')) {
-      const small = getChoosableOpponentCreatures(
+      const validTargets = getChoosableOpponentCreatures(
         nextState,
         attackingPlayer,
         (c) => effPowerOf(nextState, c) <= 3000
-      )[0];
-      if (small) nextState = destroyCreature(nextState, small.instanceId);
+      );
+      if (validTargets.length > 0) {
+        if (attackingPlayer === 'player' && nextState.interactiveHuman) {
+          const idSet = new Set(validTargets.map((c) => c.instanceId));
+          nextState = enqueueInteraction(nextState, {
+            type: 'ZONE_SELECTION',
+            player: 'player',
+            sourceCardId: attacker.card.id,
+            sourceCardName: attacker.card.name,
+            actionKind: 'OPPONENT_DESTROY_BZ',
+            prompt: `${attacker.card.name}: You may destroy 1 of your opponent's creatures with power 3000 or less.`,
+            options: buildZoneOptions(nextState, defendingPlayer, ['battleZone'], (o) => idSet.has(o.instanceId)),
+            minSelections: 0,
+            maxSelections: 1
+          });
+        } else {
+          nextState = destroyCreature(nextState, validTargets[0].instanceId);
+        }
+      }
     }
     if (attName.includes('cavern raider')) {
       if (attackingPlayer === 'player' && nextState.interactiveHuman) {
@@ -2719,11 +2840,20 @@ export function triggerEndTurn(state: GameState, activePlayer: PlayerId): GameSt
   // 1. End-of-turn self-sacrifice & self-bounce
   const toDestroy: CreatureInstance[] = [];
   const toBounce: CreatureInstance[] = [];
+  const brokenIds = activeState.shieldsBrokenThisTurn || [];
   for (const c of initialBZ) {
     const caps = getCardCapabilities(c.card);
-    if (caps.selfDestroyAtEndTurn || c.tempDestroyAtEndTurn) {
+    if (
+      caps.selfDestroyAtEndTurn ||
+      c.tempDestroyAtEndTurn ||
+      (caps.selfDestroyIfOnlyCreatureAtEndTurn && initialBZ.length === 1)
+    ) {
       toDestroy.push(c);
-    } else if (caps.selfBounceAtEndTurn || caps.nameLower.includes('balesk baj')) {
+    } else if (
+      caps.selfBounceAtEndTurn ||
+      caps.nameLower.includes('balesk baj') ||
+      (caps.selfBounceIfBrokeShieldAtEndTurn && brokenIds.includes(c.instanceId))
+    ) {
       toBounce.push(c);
     }
   }

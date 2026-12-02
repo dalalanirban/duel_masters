@@ -32,7 +32,8 @@ import {
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToShields,
-  sendCreatureToTopOfDeck
+  sendCreatureToTopOfDeck,
+  wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import {
   applySoulswapStep2,
@@ -57,9 +58,7 @@ function triggerRapidReincarnationHandPromptIfDestroyed(
   sourceCardId: string,
   sourceCardName: string
 ): GameState {
-  if (findCreature(state, sacrificedId)) return state;
-  const wasDestroyed = state.players[player].graveyard.some((g) => g.instanceId === sacrificedId);
-  if (!wasDestroyed) return state;
+  if (!wasCreatureDestroyedToGraveyard(state, player, sacrificedId)) return state;
 
   const pState = state.players[player];
   const maxCost = pState.manaZone.length;
@@ -155,7 +154,11 @@ export function resolveZoneSelectionAction(
       if (interaction.contextData?.drawPerSelection && selectedIds.length > 0) {
         nextState = drawCards(nextState, player, selectedIds.length);
       }
-      if (interaction.contextData?.thenManaCreatureToHand && selectedIds.length > 0) {
+      if (
+        interaction.contextData?.thenManaCreatureToHand &&
+        selectedIds.length > 0 &&
+        wasCreatureDestroyedToGraveyard(nextState, player, selectedIds[0])
+      ) {
         const manaCreatureOpts = buildZoneOptions(nextState, player, ['manaZone'], (o) =>
           o.card.type.includes('Creature')
         );
@@ -172,6 +175,31 @@ export function resolveZoneSelectionAction(
             maxSelections: 1
           });
         }
+      }
+      if (
+        typeof interaction.contextData?.buffThreeEyedDragonflyId === 'string' &&
+        selectedIds.length > 0 &&
+        wasCreatureDestroyedToGraveyard(nextState, player, selectedIds[0])
+      ) {
+        const attackerId = interaction.contextData.buffThreeEyedDragonflyId;
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...nextState.players[player],
+              battleZone: nextState.players[player].battleZone.map((c) =>
+                c.instanceId === attackerId
+                  ? { ...c, powerModifier: (c.powerModifier || 0) + 2000, tempDoubleBreaker: true }
+                  : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${interaction.sourceCardName} gained +2000 power and Double Breaker until end of turn.`
+          ]
+        };
       }
       if (interaction.contextData?.thenOppWeakestDestroy) {
         const oppBZ = nextState.players[opp].battleZone;
@@ -1555,7 +1583,7 @@ export function resolveZoneSelectionAction(
         if (found) {
           const targetOwner = found.owner;
           nextState = destroyCreature(nextState, tid);
-          if (!findCreature(nextState, tid)) {
+          if (wasCreatureDestroyedToGraveyard(nextState, targetOwner, tid)) {
             nextState = resolveTransmogrifyReveal(
               nextState,
               targetOwner,
@@ -1620,8 +1648,13 @@ export function resolveZoneSelectionAction(
         // Opponent chooses 1 to put to hand and destroys other (unless opp === 'player' & interactive)
         const cA = findCreature(nextState, idA)?.creature;
         const cB = findCreature(nextState, idB)?.creature;
-        const keepId =
-          cA && cB && (cB.card.power ?? 0) > (cA.card.power ?? 0) ? idB : idA;
+        const effA = cA
+          ? getCreatureEffectivePower(cA, false, nextState.players[opp], nextState.players[player], nextState.activePlayer !== opp, nextState)
+          : 0;
+        const effB = cB
+          ? getCreatureEffectivePower(cB, false, nextState.players[opp], nextState.players[player], nextState.activePlayer !== opp, nextState)
+          : 0;
+        const keepId = cA && cB && effB > effA ? idB : idA;
         const killId = keepId === idA ? idB : idA;
         nextState = bounceCreature(nextState, keepId);
         nextState = destroyCreature(nextState, killId);

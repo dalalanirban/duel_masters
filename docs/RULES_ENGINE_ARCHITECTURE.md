@@ -27,14 +27,14 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 | Module | Responsibility |
 |---|---|
 | [types.ts](file:///d:/Duel_Masters/web/src/engine/types.ts) | `GameState`, `PlayerState`, `CreatureInstance` (`evolvedOn`, turn modifiers), `ManaCardInstance` (`isSpent`, `isStaged`), `PendingInteraction` union, `GameAction` union |
-| [cardUtils.ts](file:///d:/Duel_Masters/web/src/engine/cardUtils.ts) | Capability detection (`getCardCapabilities`), civilization/race normalization, Dragon & Survivor helpers |
+| [cardUtils.ts](file:///d:/Duel_Masters/web/src/engine/cardUtils.ts) | Capability detection (`getCardCapabilities`, `stripTurboRushAbilityText`), civilization/race normalization, Dragon & Survivor helpers |
 | [interactionHelpers.ts](file:///d:/Duel_Masters/web/src/engine/interactionHelpers.ts) | `enqueueInteraction`, `buildZoneOptions` across all 6 zones (`battleZone`, `hand`, `manaZone`, `shields`, `graveyard`, `deck`) |
 | [mana.ts](file:///d:/Duel_Masters/web/src/engine/mana.ts) | Cost calculation, multi-civ tapped entry, manual mana staging (`toggleManaTap`), interactive payment validation (`validateManualManaSelection`), spent lock enforcement, distinct dual-civ validation |
 | [continuous.ts](file:///d:/Duel_Masters/web/src/engine/continuous.ts) | Continuous power modifiers, Power Attacker, Stealth, Slayer, Speed Attacker, Blocker, Breaker count, Wave Striker, Turbo Rush, Survivor aura sharing |
 | [replacements.ts](file:///d:/Duel_Masters/web/src/engine/replacements.ts) | Saver matching, Madness discard replacement, Shield Burn (`Bolmeteus` / `Death Phoenix`), `flattenEvolutionStack`, Vortex `separateEvolutionUnderlyingCreatures` |
-| [targeting.ts](file:///d:/Duel_Masters/web/src/engine/targeting.ts) | Declarative spell & ability target filtering and legality validation (`isUntargetableByOpponent`, `isLegalOpponentTarget`, `getChoosableOpponentCreatures`, `pickExplicitOrFirstTarget`, `Chains of Sacrifice`) |
+| [targeting.ts](file:///d:/Duel_Masters/web/src/engine/targeting.ts) | Declarative spell & ability target filtering and legality validation (`isUntargetableByOpponent`, `isLegalOpponentTarget`, `getChoosableOpponentCreatures`, `pickExplicitOrFirstTarget`, `Chains of Sacrifice`, `Cloned Spiral`) |
 | [zoneOps.ts](file:///d:/Duel_Masters/web/src/engine/zoneOps.ts) | Draw, discard (`discardHandCardsByIndices`, `discardAllHandCards`), deck ramp, shield break/burn, `sendOwnShieldToGraveyard` (`targetShieldIds`), `Pulsar Tree` / `Nastasha` shield sacrifice, `Kyuroro` / `Meloppe` defender shield choice, `DECK_SEARCH` & graveyard salvage |
-| [boardRemoval.ts](file:///d:/Duel_Masters/web/src/engine/boardRemoval.ts) | Unified destruction/bounce/mana/deck/shield exits with nested evolution stack movement, leave-BZ triggers, `destroyOpponentCreaturesByMaxPower`, and batch pause for interactive Savers |
+| [boardRemoval.ts](file:///d:/Duel_Masters/web/src/engine/boardRemoval.ts) | Unified destruction/bounce/mana/deck/shield exits with nested evolution stack movement, leave-BZ triggers, `destroyOpponentCreaturesByMaxPower`, `wasCreatureDestroyedToGraveyard`, and batch pause for interactive Savers |
 | [zones.ts](file:///d:/Duel_Masters/web/src/engine/zones.ts) | Unified export boundary combining `zoneOps.ts` and `boardRemoval.ts` |
 | [triggers.ts](file:///d:/Duel_Masters/web/src/engine/triggers.ts) | Come-into-play (`triggerCIP`), `triggerAttack`, `triggerBlocked`, `triggerUnblocked`, and `triggerEndTurn` |
 | [tapAbilities.ts](file:///d:/Duel_Masters/web/src/engine/tapAbilities.ts) | `hasTapAbility`, `canActivateTapAbility`, and `resolveTapAbility` covering all 41 `$tap` creatures (incl. choose-a-race and Kachua Dragon summons) |
@@ -42,8 +42,8 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 | [zoneSelection.ts](file:///d:/Duel_Masters/web/src/engine/zoneSelection.ts) | Resolvers for interactive `ZONE_SELECTION` (`resolveZoneSelectionAction`) and `OPTIONAL_CHOICE` (`resolveOptionalChoiceAction`) |
 | [evolution.ts](file:///d:/Duel_Masters/web/src/engine/evolution.ts) | Base, `Either-Or`, `Vortex Evolution` validation and nested `evolvedOn` stacking in `summonCreature` |
 | [spells.ts](file:///d:/Duel_Masters/web/src/engine/spells.ts) | `canCastSpell`, `castSpell`, and full spell effect resolution across DM-01–DM-12 |
-| [combat.ts](file:///d:/Duel_Masters/web/src/engine/combat.ts) | Attack legality (`canDeclareAttack`), `declareAttack`, blocker interception (`declareBlock`), shield break & Shield Trigger queues, `resumeCombatAfterInteraction` |
-| [turn.ts](file:///d:/Duel_Masters/web/src/engine/turn.ts) | `startTurn`, `completeHumanSilentSkills`, `passToMainPhase`, `endTurn`, `finalizeEndTurn` |
+| [combat.ts](file:///d:/Duel_Masters/web/src/engine/combat.ts) | Attack legality (`canDeclareAttack`), `declareAttack`, blocker interception (`declareBlock`), shield break & Shield Trigger queues, `shouldDestroyAfterBattle`, `resumeCombatAfterInteraction` |
+| [turn.ts](file:///d:/Duel_Masters/web/src/engine/turn.ts) | `startTurn` (incl. `Evil Incarnate` start-of-turn sacrifice), `completeHumanSilentSkills`, `passToMainPhase`, `endTurn`, `finalizeEndTurn` |
 | [reducer.ts](file:///d:/Duel_Masters/web/src/engine/reducer.ts) | Master `step(state, action)` reducer and `advancePendingState` queue drain |
 | [ai.ts](file:///d:/Duel_Masters/web/src/engine/ai.ts) | Heuristic AI (`getAiAction`) handling mana charge, summons, spells, `$tap`, combat, blocking, Silent Skills, optional choices, and zone selections |
 
@@ -98,6 +98,11 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 - **Canonical Madness Discard Timing (`zoneOps.ts`, `boardRemoval.ts`, `advancedMechanics.ts`, `zoneSelection.ts`)**: *Gigaclaws*, *Death Phoenix*, and `OPPONENT_DISCARD_HAND` / `PLAYER_DISCARD_FROM_HAND` route through `discardAllHandCards` -> `discardHandCardsByIndices`, putting opponent-turn discarded Madness creatures into the battle zone with `summonedTurn: (state.turn ?? 1) - 1` while sending own-turn self-discards to the graveyard.
 - **Interactive Self-Shield Burn, Charger ST & AI CIP Continuity (`zoneOps.ts`, `spells.ts`, `zoneSelection.ts`, `combat.ts`, `triggers.ts`)**: *Volcanic Arrows*, *Searing Wave*, and *Snake Attack* route own-shield sacrifice through `sendOwnShieldToGraveyard(state, owner, sourceCard, targetShieldIds?)` (`PLAYER_SHIELD_TO_GY` with `hideCards: true` for multi-shield interactive human casts, synchronous explicit-shield / 1-shield / AI resolution otherwise), preserving *Searing Wave*'s follow-up `<= 3000` wipe via `destroyOpponentCreaturesByMaxPower`. Shield Trigger Chargers enter `manaZone` via `toManaCard`, and *Stratosphere Giant*'s AI branch invokes `triggerCIP` for each summoned Dragon. See [2026-12-02-engine-primitive-consolidation-design.md](superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md).
 
+### 2.9 Spec-First Removal & Bounce Sweep (`DM-01`–`DM-12`)
+- **Parameterized Contract Verification (`web/src/engine/tests/specs/removalAndBounceSpec.json`, `web/src/engine/tests/removalBounceContract.test.mjs`)**: Validates **151** clauses across **145** unique canonical Battle Zone removal/bounce cards (**315** contract + regression cases) covering positive zone transfers, whole-stack vs. top-card de-evolution (`WHOLE_STACK` vs. `TOP_CARD_ONLY`), printed qualifier exclusions, `Petrova` untargetability, optionality, and unmet condition gates.
+- **Complete Handler Coverage & Leak Prevention**: Implements `Three-Eyed Dragonfly`, `Gnarvash`, `Lone Tear`, `Skullcutter`, `Hazard Hopper`, `Hearty Cap'n Polligon` (per-creature `shieldsBrokenThisTurn`), `Motorcycle Mutant`, `Evil Incarnate` (`START_OF_TURN`), and `Necrodragon Jagraveen`; fixes *Stinger Worm* mana-replacement leakage, *Sinister General Damudo* rule shadowing, and inactive Turbo Rush regex leakage via `stripTurboRushAbilityText`.
+- **Tie-Break, Target Rejection & Destruction Replacement Guards**: Enforces *Petrova* tie-break exclusion (`resolveDestroyLowestPowerCreature` skips destruction if all tied lowest-power creatures are untargetable), explicit invalid-target rejection and targeting requirements on *Cloned Spiral* / *Cloned Blade*, `wasCreatureDestroyedToGraveyard` follow-up enforcement (*Miraculous Rebirth*, *Eldritch Poison*, *Rapid Reincarnation*, *Transmogrify*), mandatory vs. optional self-bounce parity (*Aqua Bouncer*/*King Mazelan* vs. *Aeropica*), *Zaltan* `EITHER` scope, *Miraculous Plague* 1-creature continuation, optional interactive prompts (*Tentacle Cluster*, *Shock Trooper Mykee*, *Metalwing Skyterror*, *Muramasa*), and effective-power sorting (*Tank Mutant*, *Miraculous Plague*). See [2026-12-02-removal-bounce-spec-sweep-design.md](superpowers/specs/2026-12-02-removal-bounce-spec-sweep-design.md).
+
 ---
 
 ## 3. UI & Presentation Component Inventory
@@ -114,7 +119,7 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 ## 4. Verification & Knowledge Graph Maintenance
 
 ```bash
-# Run full test sweep (589 tests / 177 suites: engine + data + presentation + audio + VFX + utils)
+# Run full test sweep (904 tests / 330 suites: engine + data + presentation + audio + VFX + utils, incl. 315 removal/bounce contracts)
 node --test "web/src/**/*.test.mjs"
 
 # Strict 890-unique-card (900-printing) effect & runtime parity audit

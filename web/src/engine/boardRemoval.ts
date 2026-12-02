@@ -268,17 +268,8 @@ export function triggerDestroyed(
     }
   }
 
-  // 3. Chain Destruction on Death (Stallob, Damudo, destroy 1 opponent creature)
+  // 3. Chain Destruction on Death (Damudo, Stallob, destroy 1 opponent creature)
   if (
-    /when(?:ever)? this creature is destroyed.*destroy all creatures/i.test(rules) ||
-    cardName.includes('stallob')
-  ) {
-    const allIds = [
-      ...nextState.players.player.battleZone.map((c) => c.instanceId),
-      ...nextState.players.opponent.battleZone.map((c) => c.instanceId)
-    ];
-    nextState = destroyCreaturesBatch(nextState, allIds);
-  } else if (
     /when(?:ever)? this creature is destroyed.*destroy all creatures that have power (\d+) or less/i.test(rules) ||
     cardName.includes('damudo')
   ) {
@@ -309,6 +300,15 @@ export function triggerDestroyed(
       )
     ].map((c) => c.instanceId);
     nextState = destroyCreaturesBatch(nextState, targets);
+  } else if (
+    /when(?:ever)? this creature is destroyed.*destroy all creatures/i.test(rules) ||
+    cardName.includes('stallob')
+  ) {
+    const allIds = [
+      ...nextState.players.player.battleZone.map((c) => c.instanceId),
+      ...nextState.players.opponent.battleZone.map((c) => c.instanceId)
+    ];
+    nextState = destroyCreaturesBatch(nextState, allIds);
   } else if (
     /when(?:ever)? this creature is destroyed.*destroy (?:one|1|a) of your opponent's creatures/i.test(rules)
   ) {
@@ -887,6 +887,21 @@ export function triggerDestroyed(
 }
 
 /**
+ * Verifies that a creature actually reached `owner`'s graveyard after destruction
+ * (i.e. was removed from all battle zones and not replaced to hand/mana/shields by Chilias/Sprout/Aless/Mihail).
+ */
+export function wasCreatureDestroyedToGraveyard(
+  state: GameState,
+  owner: PlayerId,
+  instanceId: string
+): boolean {
+  const stillInBZ =
+    state.players.player.battleZone.some((c) => c.instanceId === instanceId) ||
+    state.players.opponent.battleZone.some((c) => c.instanceId === instanceId);
+  return !stillInBZ && state.players[owner].graveyard.some((g) => g.instanceId === instanceId);
+}
+
+/**
  * Checks whether a creature has a destroy-replacement effect routing it to hand/mana/shields instead of graveyard.
  */
 function checkDestroyZoneReplacement(
@@ -1006,7 +1021,6 @@ function checkDestroyZoneReplacement(
     hasGigamantisAura ||
     hasBalloonshroomAura ||
     nameLower.includes('pochan') ||
-    nameLower.includes('stinger worm') ||
     nameLower.includes('aura blast') ||
     nameLower.includes('coiling vines') ||
     nameLower.includes('mighty shouter') ||

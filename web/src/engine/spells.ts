@@ -48,7 +48,8 @@ import {
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToShields,
-  sendOwnShieldToGraveyard
+  sendOwnShieldToGraveyard,
+  wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import { shuffleCards } from './state.ts';
 import { triggerCIP } from './triggers.ts';
@@ -938,7 +939,10 @@ export function resolveSpellEffect(
     const chosen = resolved.target;
     const targetCost = chosen.card.manaCost;
     let nextState = destroyCreature(state, chosen.instanceId);
-    // If put in graveyard, put same-cost creature from deck into BZ
+    // Only summon if target was actually destroyed into opponent's graveyard (not Chilias/Aless/Mighty Shouter/Mihail replacement)
+    if (!wasCreatureDestroyedToGraveyard(nextState, opponent, chosen.instanceId)) {
+      return nextState;
+    }
     const dIdx = nextState.players[player].deck.findIndex(
       (ci) => ci.card.type === 'Creature' && !ci.card.isEvolution && ci.card.manaCost === targetCost
     );
