@@ -27,13 +27,17 @@ import {
   getSpellCastRestrictionReason,
   hasCreatureBlocker
 } from './continuous.ts';
-import { isUntargetableByOpponent } from './targeting.ts';
+import {
+  getChoosableOpponentCreatures,
+  isLegalOpponentTarget
+} from './targeting.ts';
 import {
   addShieldFromDeck,
   bounceCreature,
   breakOpponentShields,
   destroyCreature,
   destroyCreaturesBatch,
+  destroyOpponentCreaturesByMaxPower,
   destroyOpponentShields,
   discardHandCardsByIndices,
   discardRandomHandCards,
@@ -43,7 +47,8 @@ import {
   rampTopDeckToManaZone,
   searchDeckForCard,
   sendCreatureToManaZone,
-  sendCreatureToShields
+  sendCreatureToShields,
+  sendOwnShieldToGraveyard
 } from './zones.ts';
 import { shuffleCards } from './state.ts';
 import { triggerCIP } from './triggers.ts';
@@ -58,6 +63,7 @@ export {
   breakOpponentShields,
   destroyCreature,
   destroyCreaturesBatch,
+  destroyOpponentCreaturesByMaxPower,
   destroyOpponentShields,
   discardRandomHandCards,
   drawCards,
@@ -115,9 +121,90 @@ function pickDominantRaceOnBoard(bz: CreatureInstance[]): string {
 }
 
 /**
+ * Throws if `creature` cannot be legally chosen by `chooserPlayer`.
+ */
+function assertLegalCreatureTarget(creature: CreatureInstance, chooserPlayer: PlayerId): void {
+  if (!isLegalOpponentTarget(creature, chooserPlayer)) {
+    throw new Error(`${creature.card.name} cannot be chosen by opponent spells or abilities.`);
+  }
+}
+
+/**
+ * Resolves explicit creature IDs in `zone`, throwing if missing or untargetable by `chooserPlayer`.
+ */
+function resolveExplicitTargetsInZone(
+  zone: CreatureInstance[],
+  targetIds: string[],
+  chooserPlayer: PlayerId,
+  zoneLabel: string
+): CreatureInstance[] {
+  return targetIds.map((tid) => {
+    const found = zone.find((c) => c.instanceId === tid);
+    if (!found) {
+      throw new Error(`Target creature ${tid} not found in ${zoneLabel}.`);
+    }
+    assertLegalCreatureTarget(found, chooserPlayer);
+    return found;
+  });
+}
+
+/**
+ * Attaches deferred Searing Wave opponent-wipe metadata when `sendOwnShieldToGraveyard`
+ * enqueues `PLAYER_SHIELD_TO_GY`, returning null when shield burn resolved synchronously.
+ */
+function attachSearingWaveFollowUpIfQueued(
+  prevState: GameState,
+  afterShieldState: GameState,
+  caster: PlayerId,
+  maxPower: number
+): GameState | null {
+  const contextPatch = {
+    searingWaveWipeCaster: caster,
+    searingWaveMaxPower: maxPower
+  };
+  if (
+    !prevState.pendingInteraction &&
+    afterShieldState.pendingInteraction?.type === 'ZONE_SELECTION' &&
+    afterShieldState.pendingInteraction.actionKind === 'PLAYER_SHIELD_TO_GY'
+  ) {
+    return {
+      ...afterShieldState,
+      pendingInteraction: {
+        ...afterShieldState.pendingInteraction,
+        contextData: {
+          ...(afterShieldState.pendingInteraction.contextData || {}),
+          ...contextPatch
+        }
+      }
+    };
+  }
+  const prevQueueLen = prevState.pendingInteractionQueue?.length || 0;
+  const nextQueue = afterShieldState.pendingInteractionQueue || [];
+  if (nextQueue.length > prevQueueLen) {
+    const last = nextQueue[nextQueue.length - 1];
+    if (last.type === 'ZONE_SELECTION' && last.actionKind === 'PLAYER_SHIELD_TO_GY') {
+      return {
+        ...afterShieldState,
+        pendingInteractionQueue: [
+          ...nextQueue.slice(0, -1),
+          {
+            ...last,
+            contextData: {
+              ...(last.contextData || {}),
+              ...contextPatch
+            }
+          }
+        ]
+      };
+    }
+  }
+  return null;
+}
+
+/**
  * Resolves a single-target creature spell against legal choosable targets:
  * - If explicit `targets?.[0]` was supplied, validates existence, untargetability, and spell predicate.
- * - If omitted or empty, filters out opponent untargetable creatures (`!isUntargetableByOpponent`) and picks the first legal match,
+ * - If omitted or empty, filters out opponent untargetable creatures (`isLegalOpponentTarget`) and picks the first legal match,
  *   or returns a logged no-op state instead of throwing when no valid targets exist (e.g. empty board or Petrova-only board).
  */
 function resolveSingleCreatureTarget(
@@ -156,9 +243,7 @@ function resolveSingleCreatureTarget(
             }.`
       );
     }
-    if (found.owner !== player && isUntargetableByOpponent(found)) {
-      throw new Error(`${found.card.name} cannot be chosen by opponent spells or abilities.`);
-    }
+    assertLegalCreatureTarget(found, player);
     if (opts?.validateError) {
       const err = opts.validateError(found);
       if (err) throw new Error(err);
@@ -168,7 +253,7 @@ function resolveSingleCreatureTarget(
 
   const valid = candidates.filter(
     (c) =>
-      (c.owner === player || !isUntargetableByOpponent(c)) &&
+      isLegalOpponentTarget(c, player) &&
       (!opts?.isValid || opts.isValid(c))
   );
   if (valid.length === 0) {
@@ -296,8 +381,12 @@ export function resolveSpellEffect(
     const oppBZ = opponentState.battleZone;
     const targetIds =
       targets && targets.length > 0
-        ? targets.slice(0, 2)
-        : oppBZ.filter((c) => !c.isTapped).slice(0, 2).map((c) => c.instanceId);
+        ? resolveExplicitTargetsInZone(oppBZ, targets.slice(0, 2), player, "opponent's battle zone").map(
+            (c) => c.instanceId
+          )
+        : getChoosableOpponentCreatures(state, player, (c) => !c.isTapped)
+            .slice(0, 2)
+            .map((c) => c.instanceId);
     const idSet = new Set(targetIds);
     return {
       ...state,
@@ -310,6 +399,46 @@ export function resolveSpellEffect(
       },
       actionLog: [...state.actionLog, `${player} tapped ${targetIds.length} opponent creature(s) with ${card.name}.`]
     };
+  }
+
+  // 2a. Laser Whip: Tap 1 opp creature, then 1 friendly creature can't be blocked this turn
+  if (cardName === 'laser whip') {
+    let nextState = state;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'opponent', targets, {
+      isValid: (c) => !c.isTapped
+    });
+    if (resolved.target) {
+      const tapId = resolved.target.instanceId;
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [opponent]: {
+            ...nextState.players[opponent],
+            battleZone: nextState.players[opponent].battleZone.map((c) =>
+              c.instanceId === tapId ? { ...c, isTapped: true } : c
+            )
+          }
+        }
+      };
+    } else {
+      nextState = resolved.state;
+    }
+    const friendlyBZ = nextState.players[player].battleZone;
+    const unblockId = targets?.[1] || friendlyBZ.find((c) => !c.isTapped)?.instanceId || friendlyBZ[0]?.instanceId;
+    if (unblockId) {
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [player]: {
+            ...nextState.players[player],
+            battleZone: friendlyBZ.map((c) => (c.instanceId === unblockId ? { ...c, tempUnblockable: true } : c))
+          }
+        }
+      };
+    }
+    return nextState;
   }
 
   // 2. Solar Ray / Lightning Charger / Virtual Tripwire / Solar Trap / Dracobarrier: Tap 1 opponent creature
@@ -343,42 +472,6 @@ export function resolveSpellEffect(
     // Dracobarrier: if tapped creature has Dragon in its race, add top card of deck to shields
     if (cardName === 'dracobarrier' && getCreatureRaces(targetCreature).some((r) => r.toLowerCase().includes('dragon') && !r.toLowerCase().includes('dragonoid'))) {
       nextState = addShieldFromDeck(nextState, player, 1);
-    }
-    return nextState;
-  }
-
-  // 2b. Laser Whip: Tap 1 opp creature, then 1 friendly creature can't be blocked this turn
-  if (cardName === 'laser whip') {
-    let nextState = state;
-    const oppBZ = nextState.players[opponent].battleZone;
-    const tapId =
-      targets?.[0] ||
-      oppBZ.find((c) => !c.isTapped && !isUntargetableByOpponent(c))?.instanceId;
-    if (tapId) {
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [opponent]: {
-            ...nextState.players[opponent],
-            battleZone: oppBZ.map((c) => (c.instanceId === tapId ? { ...c, isTapped: true } : c))
-          }
-        }
-      };
-    }
-    const friendlyBZ = nextState.players[player].battleZone;
-    const unblockId = targets?.[1] || friendlyBZ.find((c) => !c.isTapped)?.instanceId || friendlyBZ[0]?.instanceId;
-    if (unblockId) {
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...nextState.players[player],
-            battleZone: friendlyBZ.map((c) => (c.instanceId === unblockId ? { ...c, tempUnblockable: true } : c))
-          }
-        }
-      };
     }
     return nextState;
   }
@@ -522,13 +615,14 @@ export function resolveSpellEffect(
     /destroy (?:1|one) of your opponent's creatures that has power (\d+) or less/i
   );
   if (
-    thresholdDestroyMatch ||
-    cardName === 'tornado flame' ||
-    cardName === 'volcano charger' ||
-    cardName === 'crimson hammer' ||
-    cardName === "phantom dragon's flame" ||
-    cardName === 'spastic missile' ||
-    cardName === 'ten-ton crunch'
+    cardName !== 'miraculous rebirth' &&
+    (thresholdDestroyMatch ||
+      cardName === 'tornado flame' ||
+      cardName === 'volcano charger' ||
+      cardName === 'crimson hammer' ||
+      cardName === "phantom dragon's flame" ||
+      cardName === 'spastic missile' ||
+      cardName === 'ten-ton crunch')
   ) {
     const maxPower = thresholdDestroyMatch
       ? parseInt(thresholdDestroyMatch[1], 10)
@@ -572,23 +666,7 @@ export function resolveSpellEffect(
     } else {
       nextState = resolved.state;
     }
-    const cState = nextState.players[player];
-    const unbroken = cState.shields.filter((s) => !s.isBroken);
-    if (unbroken.length > 0) {
-      const sh = unbroken[0];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...cState,
-            shields: cState.shields.filter((s) => s.id !== sh.id),
-            graveyard: [...cState.graveyard, { instanceId: sh.id, card: sh.card, owner: player }]
-          }
-        }
-      };
-    }
-    return nextState;
+    return sendOwnShieldToGraveyard(nextState, player, card, targets);
   }
 
   // Burst Shot / Blizzard of Spears (simultaneous batch destruction honoring Saver exclusion)
@@ -627,60 +705,13 @@ export function resolveSpellEffect(
     cardName === 'searing wave' ||
     /destroy all (?:your )?opponent's creatures that have power 3000 or less/i.test(rules)
   ) {
-    const ids = opponentState.battleZone
-      .filter((c) => effPower(c, opponentState, casterState) <= 3000)
-      .map((c) => c.instanceId);
-    let nextState = destroyCreaturesBatch(state, ids);
-
-    const curCaster = nextState.players[player];
-    const unbrokenShields = curCaster.shields.filter((s) => !s.isBroken);
-    if (unbrokenShields.length > 0) {
-      if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
-        return enqueueInteraction(nextState, {
-          type: 'ZONE_SELECTION',
-          player: 'player',
-          sourceCardId: card.id,
-          sourceCardName: card.name,
-          actionKind: 'SEARING_WAVE_SHIELD',
-          prompt: `${card.name}: Choose 1 of your shields to put into your graveyard.`,
-          options: buildZoneOptions(nextState, 'player', ['shields'], undefined, { hideCards: true }),
-          minSelections: 1,
-          maxSelections: 1
-        });
-      }
-      const chosenShield =
-        (targets && targets.length > 0
-          ? unbrokenShields.find((s) => targets.includes(s.id) || (s.shieldId && targets.includes(s.shieldId)))
-          : undefined) || unbrokenShields[0];
-      const graveCard: CardInstance = {
-        instanceId: chosenShield.id,
-        card: chosenShield.card,
-        owner: player
-      };
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...curCaster,
-            shields: curCaster.shields.filter((s) => s.id !== chosenShield.id),
-            graveyard: [...curCaster.graveyard, graveCard]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${player} put a shield (${chosenShield.card.name}) into the graveyard with ${card.name}.`
-        ]
-      };
+    const afterShield = sendOwnShieldToGraveyard(state, player, card, targets);
+    const deferredState = attachSearingWaveFollowUpIfQueued(state, afterShield, player, 3000);
+    if (deferredState) {
+      return deferredState;
     }
 
-    return {
-      ...nextState,
-      actionLog: [
-        ...nextState.actionLog,
-        `${player} destroyed ${ids.length} opponent creature(s) with power 3000 or less with ${card.name}.`
-      ]
-    };
+    return destroyOpponentCreaturesByMaxPower(afterShield, player, 3000, card.name);
   }
 
   // Invincible Abyss
@@ -733,14 +764,12 @@ export function resolveSpellEffect(
 
     let targetsToDestroy: string[] = [];
     if (targets && targets.length > 0) {
-      const targetCreatures: CreatureInstance[] = [];
-      for (const tid of targets) {
-        const found = opponentBZ.find((c) => c.instanceId === tid);
-        if (!found) {
-          throw new Error(`Target creature ${tid} not found in opponent's battle zone.`);
-        }
-        targetCreatures.push(found);
-      }
+      const targetCreatures = resolveExplicitTargetsInZone(
+        opponentBZ,
+        targets,
+        player,
+        "opponent's battle zone"
+      );
       const totalPower = targetCreatures.reduce(
         (sum, c) => sum + effPower(c, opponentState, casterState),
         0
@@ -752,8 +781,7 @@ export function resolveSpellEffect(
       }
       targetsToDestroy = targetCreatures.map((c) => c.instanceId);
     } else {
-      const sorted = opponentBZ
-        .filter((c) => !isUntargetableByOpponent(c))
+      const sorted = getChoosableOpponentCreatures(state, player)
         .sort((a, b) => effPower(b, opponentState, casterState) - effPower(a, opponentState, casterState));
       let remainingPower = 8000;
       for (const c of sorted) {
@@ -878,8 +906,13 @@ export function resolveSpellEffect(
   if (cardName === 'chains of sacrifice') {
     const oppIds =
       targets && targets.length > 0
-        ? targets.slice(0, 2)
-        : [...opponentState.battleZone]
+        ? resolveExplicitTargetsInZone(
+            opponentState.battleZone,
+            targets.slice(0, 2),
+            player,
+            "opponent's battle zone"
+          ).map((c) => c.instanceId)
+        : getChoosableOpponentCreatures(state, player)
             .sort((a, b) => effPower(b, opponentState, casterState) - effPower(a, opponentState, casterState))
             .slice(0, 2)
             .map((c) => c.instanceId);
@@ -892,9 +925,17 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'miraculous rebirth') {
-    const valid = opponentState.battleZone.filter((c) => effPower(c, opponentState, casterState) <= 5000);
-    if (valid.length === 0) return state;
-    const chosen = targets?.[0] ? valid.find((c) => c.instanceId === targets[0]) || valid[0] : valid[0];
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'opponent', targets, {
+      isValid: (c) => effPower(c, opponentState, casterState) <= 5000,
+      validateError: (c) => {
+        const p = effPower(c, opponentState, casterState);
+        return p > 5000
+          ? `${card.name} can only target an opponent's creature with power 5000 or less (target has ${p}).`
+          : null;
+      }
+    });
+    if (!resolved.target) return resolved.state;
+    const chosen = resolved.target;
     const targetCost = chosen.card.manaCost;
     let nextState = destroyCreature(state, chosen.instanceId);
     // If put in graveyard, put same-cost creature from deck into BZ
@@ -958,6 +999,12 @@ export function resolveSpellEffect(
     const lightCount = casterState.battleZone.filter((c) => getCardCivilizations(c.card).includes('Light')).length;
     const darkCount = casterState.battleZone.filter((c) => getCardCivilizations(c.card).includes('Darkness')).length;
     let nextState = state;
+    if (targets && targets.length > 0) {
+      for (const tid of targets) {
+        const foundOpp = opponentState.battleZone.find((c) => c.instanceId === tid);
+        if (foundOpp) assertLegalCreatureTarget(foundOpp, player);
+      }
+    }
     if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
       if (lightCount > 0 && opponentState.manaZone.length > 0) {
         const oppManaOpts = buildZoneOptions(nextState, opponent, ['manaZone']);
@@ -973,26 +1020,37 @@ export function resolveSpellEffect(
           maxSelections: Math.min(lightCount, oppManaOpts.length)
         });
       }
-      if (darkCount > 0 && opponentState.battleZone.length > 0) {
-        const oppBZOpts = buildZoneOptions(nextState, opponent, ['battleZone']);
-        nextState = enqueueInteraction(nextState, {
-          type: 'ZONE_SELECTION',
-          player: 'player',
-          sourceCardId: card.id,
-          sourceCardName: card.name,
-          actionKind: 'OPPONENT_BOUNCE_BZ',
-          prompt: `Hydro Hurricane: Choose up to ${darkCount} opponent creature(s) in battle zone to return to hand.`,
-          options: oppBZOpts,
-          minSelections: 0,
-          maxSelections: Math.min(darkCount, oppBZOpts.length)
-        });
+      const choosableOpp = getChoosableOpponentCreatures(nextState, player);
+      if (darkCount > 0 && choosableOpp.length > 0) {
+        const choosableIds = new Set(choosableOpp.map((c) => c.instanceId));
+        const oppBZOpts = buildZoneOptions(nextState, opponent, ['battleZone'], (o) =>
+          choosableIds.has(o.instanceId)
+        );
+        if (oppBZOpts.length > 0) {
+          nextState = enqueueInteraction(nextState, {
+            type: 'ZONE_SELECTION',
+            player: 'player',
+            sourceCardId: card.id,
+            sourceCardName: card.name,
+            actionKind: 'OPPONENT_BOUNCE_BZ',
+            prompt: `Hydro Hurricane: Choose up to ${darkCount} opponent creature(s) in battle zone to return to hand.`,
+            options: oppBZOpts,
+            minSelections: 0,
+            maxSelections: Math.min(darkCount, oppBZOpts.length)
+          });
+        }
       }
       return nextState;
     }
     if (lightCount > 0 && nextState.players[opponent].manaZone.length > 0) {
       const oppM = nextState.players[opponent].manaZone;
-      const bounceM = oppM.slice(0, lightCount);
-      const keepM = oppM.slice(lightCount);
+      const explicitMana =
+        targets && targets.length > 0
+          ? oppM.filter((m) => targets.includes(m.instanceId)).slice(0, lightCount)
+          : [];
+      const bounceM = explicitMana.length > 0 ? explicitMana : oppM.slice(0, lightCount);
+      const bounceManaSet = new Set(bounceM.map((m) => m.instanceId));
+      const keepM = oppM.filter((m) => !bounceManaSet.has(m.instanceId));
       nextState = {
         ...nextState,
         players: {
@@ -1006,10 +1064,18 @@ export function resolveSpellEffect(
         actionLog: [...nextState.actionLog, `Hydro Hurricane returned ${bounceM.length} mana card(s) of ${opponent} to hand.`]
       };
     }
-    if (darkCount > 0 && nextState.players[opponent].battleZone.length > 0) {
-      const topOpp = [...nextState.players[opponent].battleZone]
-        .sort((a, b) => effPower(b, nextState.players[opponent], nextState.players[player]) - effPower(a, nextState.players[opponent], nextState.players[player]))
-        .slice(0, darkCount);
+    if (darkCount > 0) {
+      const choosableOpp = getChoosableOpponentCreatures(nextState, player);
+      const explicitOpp =
+        targets && targets.length > 0
+          ? choosableOpp.filter((c) => targets.includes(c.instanceId)).slice(0, darkCount)
+          : [];
+      const topOpp =
+        explicitOpp.length > 0
+          ? explicitOpp
+          : [...choosableOpp]
+              .sort((a, b) => effPower(b, nextState.players[opponent], nextState.players[player]) - effPower(a, nextState.players[opponent], nextState.players[player]))
+              .slice(0, darkCount);
       for (const c of topOpp) {
         nextState = bounceCreature(nextState, c.instanceId);
       }
@@ -1057,10 +1123,14 @@ export function resolveSpellEffect(
   ) {
     let targetsToBounce: string[] = [];
     if (targets && targets.length > 0) {
-      targetsToBounce = targets.slice(0, 2);
+      targetsToBounce = resolveExplicitTargetsInZone(
+        [...casterState.battleZone, ...opponentState.battleZone],
+        targets.slice(0, 2),
+        player,
+        'battle zone'
+      ).map((c) => c.instanceId);
     } else if (opponentState.battleZone.length > 0) {
-      targetsToBounce = opponentState.battleZone
-        .filter((c) => !isUntargetableByOpponent(c))
+      targetsToBounce = getChoosableOpponentCreatures(state, player)
         .sort((a, b) => effPower(b, opponentState, casterState) - effPower(a, opponentState, casterState))
         .slice(0, 2)
         .map((c) => c.instanceId);
@@ -1917,7 +1987,7 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'snake attack') {
-    let nextState: GameState = {
+    const nextState: GameState = {
       ...state,
       players: {
         ...state.players,
@@ -1927,23 +1997,7 @@ export function resolveSpellEffect(
         }
       }
     };
-    const cS = nextState.players[player];
-    const unbroken = cS.shields.filter((s) => !s.isBroken);
-    if (unbroken.length > 0) {
-      const sh = unbroken[0];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...cS,
-            shields: cS.shields.filter((s) => s.id !== sh.id),
-            graveyard: [...cS.graveyard, { instanceId: sh.id, card: sh.card, owner: player }]
-          }
-        }
-      };
-    }
-    return nextState;
+    return sendOwnShieldToGraveyard(nextState, player, card, targets);
   }
 
   if (cardName === 'furious onslaught') {

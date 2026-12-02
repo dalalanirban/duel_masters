@@ -18,6 +18,7 @@ import { triggerCIP } from './triggers.ts';
 import { canActivateTapAbility, resolveTapAbility } from './tapAbilities.ts';
 import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneSelection.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
+import { isUntargetableByOpponent } from './targeting.ts';
 import { enforceZeroPowerDestruction } from './zones.ts';
 import {
   applySpellWatcherBuffs,
@@ -347,7 +348,7 @@ function stepAction(state: GameState, action: GameAction): GameState {
             const oppBZ = stateWithoutPending.players[oppId].battleZone;
             const targetId = selectedIds[0];
             const targetCreature = oppBZ.find((c) => c.instanceId === targetId);
-            if (targetCreature) {
+            if (targetCreature && !isUntargetableByOpponent(targetCreature)) {
               const updatedOppBZ = oppBZ.map((c) =>
                 c.instanceId === targetId ? { ...c, isTapped: true } : c
               );

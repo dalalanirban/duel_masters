@@ -17,6 +17,7 @@ import {
   hasCreatureSpeedAttacker
 } from './continuous.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
 import { toManaCard } from './mana.ts';
 import {
   bounceCreature,
@@ -456,9 +457,11 @@ export function resolveTapAbility(
 
   // --- Targeted / Zone Selection $tap abilities ---
   if (nameLower.includes('aeropica')) {
-    const allBZ = [...oppState.battleZone, ...pState.battleZone];
-    if (allBZ.length === 0) return nextState;
+    const choosableOpp = getChoosableOpponentCreatures(nextState, owner);
+    const legalAll = [...choosableOpp, ...pState.battleZone];
+    if (legalAll.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+      const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -467,14 +470,18 @@ export function resolveTapAbility(
         actionKind: 'OPPONENT_BOUNCE_BZ',
         prompt: 'Aeropica: Choose a creature in the battle zone to return to its owner\'s hand.',
         options: [
-          ...buildZoneOptions(nextState, opponent, ['battleZone']),
+          ...buildZoneOptions(nextState, opponent, ['battleZone'], (o) => oppIds.has(o.instanceId)),
           ...buildZoneOptions(nextState, owner, ['battleZone'])
         ],
         minSelections: 1,
         maxSelections: 1
       });
     }
-    const tid = targets?.[0] || oppState.battleZone[0]?.instanceId || pState.battleZone[0].instanceId;
+    const tid =
+      targets && targets.length > 0
+        ? targets.find((id) => legalAll.some((c) => c.instanceId === id))
+        : choosableOpp[0]?.instanceId;
+    if (!tid) return nextState;
     return bounceCreature(nextState, tid);
   }
 
@@ -498,8 +505,10 @@ export function resolveTapAbility(
   }
 
   if (nameLower.includes('chen treg') || nameLower.includes('techno totem')) {
-    if (oppState.battleZone.length === 0) return nextState;
+    const choosableOpp = getChoosableOpponentCreatures(nextState, owner);
+    if (choosableOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+      const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -507,12 +516,18 @@ export function resolveTapAbility(
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_TAP_OPP_BZ',
         prompt: `${creature.card.name}: Choose 1 opponent creature to tap.`,
-        options: buildZoneOptions(nextState, opponent, ['battleZone']),
+        options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) =>
+          oppIds.has(o.instanceId)
+        ),
         minSelections: 1,
         maxSelections: 1
       });
     }
-    const tid = targets?.[0] || oppState.battleZone.find((c) => !c.isTapped)?.instanceId || oppState.battleZone[0].instanceId;
+    const prioritized = [...choosableOpp].sort(
+      (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
+    );
+    const tid = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
+    if (!tid) return nextState;
     return {
       ...nextState,
       players: {
@@ -526,7 +541,7 @@ export function resolveTapAbility(
   }
 
   if (nameLower.includes("rikabu's screwdriver")) {
-    const oppBlockers = oppState.battleZone.filter((c) =>
+    const oppBlockers = getChoosableOpponentCreatures(nextState, owner, (c) =>
       hasCreatureBlocker(c, oppState.battleZone, pState.battleZone, oppState)
     );
     if (oppBlockers.length === 0) {
@@ -553,13 +568,24 @@ export function resolveTapAbility(
         maxSelections: 1
       });
     }
-    const tid = targets?.find((id) => oppBlockers.some((b) => b.instanceId === id)) || oppBlockers[0].instanceId;
+    const tid = pickExplicitOrFirstTarget(oppBlockers, targets)?.instanceId;
+    if (!tid) return nextState;
     return destroyCreature(nextState, tid);
   }
 
   if (nameLower.includes("kipo's contraption")) {
-    const smallOpp = oppState.battleZone.filter(
-      (c) => getCreatureEffectivePower(c, false, oppState, pState, nextState.activePlayer !== c.owner, nextState) <= 2000
+    const smallOpp = getChoosableOpponentCreatures(
+      nextState,
+      owner,
+      (c) =>
+        getCreatureEffectivePower(
+          c,
+          false,
+          oppState,
+          pState,
+          nextState.activePlayer !== c.owner,
+          nextState
+        ) <= 2000
     );
     if (smallOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
@@ -577,14 +603,26 @@ export function resolveTapAbility(
         maxSelections: 1
       });
     }
-    const tid = targets?.find((id) => smallOpp.some((b) => b.instanceId === id)) || smallOpp[0].instanceId;
+    const tid = pickExplicitOrFirstTarget(smallOpp, targets)?.instanceId;
+    if (!tid) return nextState;
     return destroyCreature(nextState, tid);
   }
 
   if (nameLower.includes('heavyweight dragon')) {
     const myPower = getCreatureEffectivePower(creature, false, pState, oppState, nextState.activePlayer !== creature.owner, nextState);
-    const tappedOpp = oppState.battleZone.filter(
-      (c) => c.isTapped && getCreatureEffectivePower(c, false, oppState, pState, nextState.activePlayer !== c.owner, nextState) < myPower
+    const tappedOpp = getChoosableOpponentCreatures(
+      nextState,
+      owner,
+      (c) =>
+        c.isTapped &&
+        getCreatureEffectivePower(
+          c,
+          false,
+          oppState,
+          pState,
+          nextState.activePlayer !== c.owner,
+          nextState
+        ) < myPower
     );
     if (tappedOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
@@ -620,6 +658,7 @@ export function resolveTapAbility(
         sum += pwr;
       }
     }
+    if (chosen.length === 0) return nextState;
     return destroyCreaturesBatch(nextState, chosen.map((c) => c.instanceId));
   }
 

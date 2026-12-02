@@ -12,6 +12,7 @@ import {
   hasDragonRace
 } from './cardUtils.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
 import { runRegisteredCipHook } from './cardEffectRegistry.ts';
 import {
   isWaveStriker,
@@ -44,6 +45,7 @@ import {
   rampTopDeckToManaZone,
   breakOpponentShields,
   addShieldFromDeck,
+  discardAllHandCards,
   discardHandCardsByIndices,
   discardRandomHandCards,
   makeShieldId,
@@ -107,8 +109,13 @@ export function resolveWaveStrikerCIP(
 
   // 1. Aqua Trickster: tap 1 opponent creature
   if (nameLower.includes('aqua trickster')) {
-    if (oppBZ.length === 0) return state;
-    const targetId = targets?.[0] || oppBZ.find((c) => !c.isTapped)?.instanceId || oppBZ[0].instanceId;
+    const choosableOpp = getChoosableOpponentCreatures(state, player);
+    if (choosableOpp.length === 0) return state;
+    const prioritized = [...choosableOpp].sort(
+      (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
+    );
+    const targetId = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
+    if (!targetId) return state;
     const updatedOppBZ = oppBZ.map((c) => (c.instanceId === targetId ? { ...c, isTapped: true } : c));
     return {
       ...state,
@@ -168,9 +175,15 @@ export function resolveWaveStrikerCIP(
 
   // 4. Bonfire Lizard: destroy up to 2 opponent creatures that have Blocker
   if (nameLower.includes('bonfire lizard')) {
-    const oppBlockers = oppBZ.filter((c) => hasCreatureBlocker(c, oppBZ, friendlyBZ, state.players[opponent]));
+    const oppBlockers = getChoosableOpponentCreatures(state, player, (c) =>
+      hasCreatureBlocker(c, oppBZ, friendlyBZ, state.players[opponent])
+    );
     if (oppBlockers.length === 0) return state;
-    const targetIds = targets?.slice(0, 2) || oppBlockers.slice(0, 2).map((c) => c.instanceId);
+    const targetIds =
+      targets && targets.length > 0
+        ? targets.filter((id) => oppBlockers.some((b) => b.instanceId === id)).slice(0, 2)
+        : oppBlockers.slice(0, 2).map((c) => c.instanceId);
+    if (targetIds.length === 0) return state;
     const nextState = destroyCreaturesBatch(state, targetIds);
     return {
       ...nextState,
@@ -247,11 +260,22 @@ export function resolveWaveStrikerCIP(
 
   // 9. Flame Trooper Goliac: destroy 1 opponent creature with power <= 5000
   if (nameLower.includes('flame trooper goliac')) {
-    const validTargets = oppBZ.filter(
-      (c) => getCreatureEffectivePower(c, false, state.players[opponent], state.players[player], state.activePlayer !== c.owner, state) <= 5000
+    const validTargets = getChoosableOpponentCreatures(
+      state,
+      player,
+      (c) =>
+        getCreatureEffectivePower(
+          c,
+          false,
+          state.players[opponent],
+          state.players[player],
+          state.activePlayer !== c.owner,
+          state
+        ) <= 5000
     );
     if (validTargets.length === 0) return state;
-    const targetId = targets?.[0] || validTargets[0].instanceId;
+    const targetId = pickExplicitOrFirstTarget(validTargets, targets)?.instanceId;
+    if (!targetId) return state;
     const nextState = destroyCreature(state, targetId);
     return {
       ...nextState,
@@ -314,38 +338,27 @@ export function resolveTurboRushOnAttack(
   const nameLower = getCardCapabilities(attacker.card).nameLower;
 
   if (nameLower.includes('gigaclaws')) {
-    const oppHand = state.players[opponent].hand;
-    if (oppHand.length === 0) return state;
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [opponent]: {
-          ...state.players[opponent],
-          hand: [],
-          graveyard: [...state.players[opponent].graveyard, ...oppHand]
-        }
-      },
-      actionLog: [
-        ...state.actionLog,
-        `Turbo Rush: Gigaclaws forced opponent to discard their entire hand!`
-      ]
-    };
+    return discardAllHandCards(state, opponent, 'discarded entire hand (Gigaclaws)');
   }
 
   if (nameLower.includes('slaphappy soldier galback')) {
-    const oppBZ = state.players[opponent].battleZone;
-    const validTargets = oppBZ.filter((c) => effBzPower(state, c) <= 4000);
+    const validTargets = getChoosableOpponentCreatures(
+      state,
+      player,
+      (c) => effBzPower(state, c) <= 4000
+    );
     if (validTargets.length > 0) {
-      const targetId = targets?.[0] || validTargets[0].instanceId;
-      const nextState = destroyCreature(state, targetId);
-      return {
-        ...nextState,
-        actionLog: [
-          ...nextState.actionLog,
-          `Turbo Rush: Slaphappy Soldier Galback destroyed an opponent creature with power <= 4000.`
-        ]
-      };
+      const targetId = pickExplicitOrFirstTarget(validTargets, targets)?.instanceId;
+      if (targetId) {
+        const nextState = destroyCreature(state, targetId);
+        return {
+          ...nextState,
+          actionLog: [
+            ...nextState.actionLog,
+            `Turbo Rush: Slaphappy Soldier Galback destroyed an opponent creature with power <= 4000.`
+          ]
+        };
+      }
     }
   }
 
@@ -397,7 +410,6 @@ export function resolveTurboRushOnUnblocked(
   }
 
   const nameLower = getCardCapabilities(attacker.card).nameLower;
-  const opponent = getOpponentId(player);
 
   if (nameLower.includes('solar grass')) {
     const updatedBZ = state.players[player].battleZone.map((c) =>
@@ -420,11 +432,18 @@ export function resolveTurboRushOnUnblocked(
   }
 
   if (nameLower.includes('gachack')) {
-    const oppBZ = state.players[opponent].battleZone;
-    if (oppBZ.length > 0) {
-      const sorted = [...oppBZ].sort((a, b) => effBzPower(state, b) - effBzPower(state, a));
-      const targetId = targets?.[0] || sorted[0].instanceId;
-      return destroyCreature(state, targetId);
+    const choosableOpp = getChoosableOpponentCreatures(state, player);
+    if (targets && targets.length > 0) {
+      const legalAll = [...choosableOpp, ...state.players[player].battleZone];
+      const targetId = pickExplicitOrFirstTarget(legalAll, targets)?.instanceId;
+      if (targetId) {
+        return destroyCreature(state, targetId);
+      }
+      return state;
+    }
+    if (choosableOpp.length > 0) {
+      const sorted = [...choosableOpp].sort((a, b) => effBzPower(state, b) - effBzPower(state, a));
+      return destroyCreature(state, sorted[0].instanceId);
     }
   }
 
@@ -531,10 +550,14 @@ export function resolveSilentSkill(
 
   if (nameLower.includes('brad')) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const oppBlockers = oppBZ.filter((c) => hasCreatureBlocker(c, oppBZ, updatedBZ, nextState.players[opponent]));
+    const oppBlockers = getChoosableOpponentCreatures(nextState, player, (c) =>
+      hasCreatureBlocker(c, oppBZ, updatedBZ, nextState.players[opponent])
+    );
     if (oppBlockers.length > 0) {
-      const targetId = targets?.[0] || oppBlockers[0].instanceId;
-      return destroyCreature(nextState, targetId);
+      const targetId = pickExplicitOrFirstTarget(oppBlockers, targets)?.instanceId;
+      if (targetId) {
+        return destroyCreature(nextState, targetId);
+      }
     }
     return nextState;
   }
@@ -572,10 +595,13 @@ export function resolveSilentSkill(
 
   if (nameLower.includes('flohdani')) {
     const oppBZ = nextState.players[opponent].battleZone;
-    if (oppBZ.length > 0) {
+    const choosableOpp = getChoosableOpponentCreatures(nextState, player);
+    if (choosableOpp.length > 0) {
       const targetsToTap =
-        targets?.slice(0, 2) ||
-        oppBZ.filter((c) => !c.isTapped).slice(0, 2).map((c) => c.instanceId);
+        targets && targets.length > 0
+          ? targets.filter((id) => choosableOpp.some((c) => c.instanceId === id)).slice(0, 2)
+          : choosableOpp.filter((c) => !c.isTapped).slice(0, 2).map((c) => c.instanceId);
+      if (targetsToTap.length === 0) return nextState;
       const updatedOppBZ = oppBZ.map((c) =>
         targetsToTap.includes(c.instanceId) ? { ...c, isTapped: true } : c
       );
@@ -602,24 +628,34 @@ export function resolveSilentSkill(
   }
 
   if (nameLower.includes('pinpoint lunatron')) {
-    const oppBZ = nextState.players[opponent].battleZone;
-    if (oppBZ.length > 0) {
-      const targetId = targets?.[0] || oppBZ[0].instanceId;
-      return bounceCreature(nextState, targetId);
-    }
+    const choosableOpp = getChoosableOpponentCreatures(nextState, player);
     const oppMana = nextState.players[opponent].manaZone;
-    if (oppMana.length > 0) {
-      const chosen = oppMana[0];
+    let chosenMana: (typeof oppMana)[number] | undefined;
+
+    if (targets && targets.length > 0) {
+      const legalBZ = [...choosableOpp, ...nextState.players[player].battleZone];
+      const targetBZId = pickExplicitOrFirstTarget(legalBZ, targets)?.instanceId;
+      if (targetBZId) {
+        return bounceCreature(nextState, targetBZId);
+      }
+      chosenMana = oppMana.find((m) => targets.includes(m.instanceId));
+    } else if (choosableOpp.length > 0) {
+      return bounceCreature(nextState, choosableOpp[0].instanceId);
+    } else {
+      chosenMana = oppMana[0];
+    }
+
+    if (chosenMana) {
       return {
         ...nextState,
         players: {
           ...nextState.players,
           [opponent]: {
             ...nextState.players[opponent],
-            manaZone: oppMana.filter((m) => m.instanceId !== chosen.instanceId),
+            manaZone: oppMana.filter((m) => m.instanceId !== chosenMana.instanceId),
             hand: [
               ...nextState.players[opponent].hand,
-              { instanceId: chosen.instanceId, card: chosen.card, owner: opponent }
+              { instanceId: chosenMana.instanceId, card: chosenMana.card, owner: opponent }
             ]
           }
         }
@@ -862,13 +898,20 @@ export function shouldAiActivateSilentSkill(
     return opp.shields.some((s) => !s.isBroken);
   }
   if (n.includes('brad')) {
-    return opp.battleZone.some((c) => hasCreatureBlocker(c, opp.battleZone, p.battleZone, opp));
+    return (
+      getChoosableOpponentCreatures(state, playerId, (c) =>
+        hasCreatureBlocker(c, opp.battleZone, p.battleZone, opp)
+      ).length > 0
+    );
   }
   if (n.includes('flohdani')) {
-    return opp.battleZone.some((c) => !c.isTapped);
+    return getChoosableOpponentCreatures(state, playerId, (c) => !c.isTapped).length > 0;
   }
-  if (n.includes('soderlight') || n.includes('pinpoint lunatron')) {
+  if (n.includes('soderlight')) {
     return opp.battleZone.length > 0;
+  }
+  if (n.includes('pinpoint lunatron')) {
+    return getChoosableOpponentCreatures(state, playerId).length > 0 || opp.manaZone.length > 0;
   }
   if (n.includes('minelord skyterror')) {
     const oppKill = opp.battleZone.filter((c) => effBzPower(state, c) <= 3000).length;

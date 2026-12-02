@@ -202,6 +202,32 @@ export function discardRandomHandCards(
 }
 
 /**
+ * Discards all cards from `targetPlayer`'s hand via `discardHandCardsByIndices`
+ * so canonical Madness replacement applies. No-ops when `state.winner` is set or hand is empty.
+ */
+export function discardAllHandCards(
+  state: GameState,
+  targetPlayer: PlayerId,
+  reasonLabel: string = 'discarded entire hand'
+): GameState {
+  if (Boolean(state.winner)) {
+    return state;
+  }
+
+  const hand = state.players[targetPlayer].hand || [];
+  if (hand.length === 0) {
+    return state;
+  }
+
+  return discardHandCardsByIndices(
+    state,
+    targetPlayer,
+    hand.map((_, idx) => idx),
+    reasonLabel
+  );
+}
+
+/**
  * Ramps the top `count` card(s) of `player`'s deck directly into their mana zone:
  * Multi-civ cards enter tapped (or all tapped if `forceTapped` is true, e.g. Mana Bonanza).
  */
@@ -912,12 +938,14 @@ export function salvageFromGraveyard(
 
 /**
  * Moves 1 of `owner`'s unbroken shields directly to their graveyard (no Shield Trigger).
- * Shared by self-shield-burn triggers (General Dark Fiend, Galbazeek, Steam Rumbler Kain, Bruiser Dragon).
+ * Shared by self-shield-burn triggers (General Dark Fiend, Galbazeek, Steam Rumbler Kain, Bruiser Dragon)
+ * and self-shield-burn spells (Volcanic Arrows, Searing Wave, Snake Attack).
  */
 export function sendOwnShieldToGraveyard(
   state: GameState,
   owner: PlayerId,
-  sourceCard: CardDefinition
+  sourceCard: CardDefinition,
+  targetShieldIds?: string[]
 ): GameState {
   const playerState = state.players[owner];
   const unbroken = playerState.shields.filter((s) => !s.isBroken);
@@ -925,13 +953,22 @@ export function sendOwnShieldToGraveyard(
     return {
       ...state,
       actionLog: [
-        ...state.actionLog,
+        ...(state.actionLog || []),
         `${sourceCard.name}: ${owner} has no shields to put into graveyard.`
       ]
     };
   }
 
-  if (owner === 'player' && state.interactiveHuman) {
+  const explicitShield =
+    targetShieldIds && targetShieldIds.length > 0
+      ? unbroken.find(
+          (s) =>
+            targetShieldIds.includes(s.id) ||
+            (Boolean(s.shieldId) && targetShieldIds.includes(s.shieldId!))
+        )
+      : undefined;
+
+  if (owner === 'player' && state.interactiveHuman && unbroken.length > 1 && !explicitShield) {
     const shieldOpts = buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true });
     if (shieldOpts.length > 0) {
       return enqueueInteraction(state, {
@@ -948,7 +985,7 @@ export function sendOwnShieldToGraveyard(
     }
   }
 
-  const lostShield = unbroken[0];
+  const lostShield = explicitShield || unbroken[0];
   return {
     ...state,
     players: {
@@ -957,13 +994,13 @@ export function sendOwnShieldToGraveyard(
         ...playerState,
         shields: playerState.shields.filter((s) => s.id !== lostShield.id),
         graveyard: [
-          ...playerState.graveyard,
+          ...(playerState.graveyard || []),
           { instanceId: lostShield.id, card: lostShield.card, owner }
         ]
       }
     },
     actionLog: [
-      ...state.actionLog,
+      ...(state.actionLog || []),
       `${owner} put a shield (${lostShield.card.name}) into graveyard (${sourceCard.name}; no Shield Trigger).`
     ]
   };

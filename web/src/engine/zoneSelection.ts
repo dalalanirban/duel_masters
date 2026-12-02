@@ -13,7 +13,6 @@ import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
 import { getCreatureEffectivePower, getSpellCastRestrictionReason } from './continuous.ts';
-import { isMadnessDiscardReplacement } from './replacements.ts';
 import {
   addShieldFromDeck,
   bounceCreature,
@@ -21,6 +20,9 @@ import {
   deEvolveCreature,
   destroyCreature,
   destroyCreaturesBatch,
+  destroyOpponentCreaturesByMaxPower,
+  destroyOpponentShields,
+  discardHandCardsByIndices,
   discardRandomHandCards,
   drawCards,
   findCreature,
@@ -229,53 +231,36 @@ export function resolveZoneSelectionAction(
         interaction.options[0]?.owner ?? player;
       const pState = nextState.players[targetOwner];
       const discardSet = new Set(selectedIds);
-      const discarded = pState.hand.filter((h) => discardSet.has(h.instanceId));
-      const remainingHand = pState.hand.filter((h) => !discardSet.has(h.instanceId));
-
-      const isOpponentTurn = targetOwner !== nextState.activePlayer;
-      const enteredBZ = [];
-      const toGraveyard = [];
-
-      for (const d of discarded) {
-        if (
-          interaction.actionKind === 'OPPONENT_DISCARD_HAND' &&
-          isMadnessDiscardReplacement(d.card, isOpponentTurn)
-        ) {
-          enteredBZ.push({
-            instanceId: d.instanceId,
-            card: d.card,
-            owner: targetOwner,
-            isTapped: false,
-            summonedTurn: nextState.turn,
-            powerModifier: 0
-          });
-        } else {
-          toGraveyard.push(d);
+      const indicesToDiscard: number[] = [];
+      pState.hand.forEach((h, idx) => {
+        if (discardSet.has(h.instanceId)) {
+          indicesToDiscard.push(idx);
         }
-      }
+      });
+      const discardedCount = indicesToDiscard.length;
 
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [targetOwner]: {
-            ...pState,
-            hand: remainingHand,
-            battleZone: [...pState.battleZone, ...enteredBZ],
-            graveyard: [...pState.graveyard, ...toGraveyard]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${targetOwner} discarded ${discarded.map((c) => c.card.name).join(', ') || '0 cards'} (${interaction.sourceCardName}).`
-        ]
-      };
-      if (interaction.contextData?.drawPerDiscard && discarded.length > 0) {
-        nextState = drawCards(nextState, targetOwner, discarded.length);
+      if (discardedCount > 0) {
+        nextState = discardHandCardsByIndices(
+          nextState,
+          targetOwner,
+          indicesToDiscard,
+          `discarded (${interaction.sourceCardName})`
+        );
+      } else {
+        nextState = {
+          ...nextState,
+          actionLog: [
+            ...nextState.actionLog,
+            `${targetOwner} discarded 0 cards (${interaction.sourceCardName}).`
+          ]
+        };
       }
-      if (interaction.contextData?.thenGrantDoubleBreaker && discarded.length > 0) {
+      if (interaction.contextData?.drawPerDiscard && discardedCount > 0) {
+        nextState = drawCards(nextState, targetOwner, discardedCount);
+      }
+      if (interaction.contextData?.thenGrantDoubleBreaker && discardedCount > 0) {
         const bzOpts = buildZoneOptions(nextState, targetOwner, ['battleZone']);
-        const pickCount = Math.min(discarded.length, bzOpts.length);
+        const pickCount = Math.min(discardedCount, bzOpts.length);
         if (pickCount > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
@@ -290,7 +275,7 @@ export function resolveZoneSelectionAction(
           });
         }
       }
-      if (interaction.contextData?.thenBounceSameCount && discarded.length > 0) {
+      if (interaction.contextData?.thenBounceSameCount && discardedCount > 0) {
         const oppId = getOpponentId(targetOwner);
         const choosableOpp = nextState.players[oppId].battleZone.filter(
           (c) => !isUntargetableByOpponent(c)
@@ -300,7 +285,7 @@ export function resolveZoneSelectionAction(
           ...buildZoneOptions(nextState, oppId, ['battleZone'], (o) => oppIds.has(o.instanceId)),
           ...buildZoneOptions(nextState, targetOwner, ['battleZone'])
         ];
-        const count = Math.min(discarded.length, bzOpts.length);
+        const count = Math.min(discardedCount, bzOpts.length);
         if (count > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
@@ -515,6 +500,16 @@ export function resolveZoneSelectionAction(
           };
         }
       }
+      const searingCaster = interaction.contextData?.searingWaveWipeCaster as PlayerId | undefined;
+      if (searingCaster) {
+        const maxPower = (interaction.contextData?.searingWaveMaxPower as number | undefined) ?? 3000;
+        nextState = destroyOpponentCreaturesByMaxPower(
+          nextState,
+          searingCaster,
+          maxPower,
+          interaction.sourceCardName
+        );
+      }
       break;
     }
 
@@ -602,27 +597,7 @@ export function resolveZoneSelectionAction(
 
     case 'PLAYER_BURN_OPP_SHIELD': {
       if (selectedIds.length > 0) {
-        const oppS = nextState.players[opp];
-        const burnSet = new Set(selectedIds);
-        const burned = oppS.shields.filter((s) => burnSet.has(s.id));
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [opp]: {
-              ...oppS,
-              shields: oppS.shields.filter((s) => !burnSet.has(s.id)),
-              graveyard: [
-                ...oppS.graveyard,
-                ...burned.map((s) => ({ instanceId: s.id, card: s.card, owner: opp }))
-              ]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `${player} burned ${burned.length} shield(s) into ${opp}'s graveyard (${interaction.sourceCardName}).`
-          ]
-        };
+        nextState = destroyOpponentShields(nextState, player, selectedIds.length, selectedIds);
       }
       break;
     }
