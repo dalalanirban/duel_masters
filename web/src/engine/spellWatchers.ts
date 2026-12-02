@@ -1,5 +1,20 @@
 import type { GameState, PlayerId, SpellWatcherBuff } from './types.ts';
-import { getCardCapabilities } from './cardUtils.ts';
+import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
+import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+
+let discardByIndicesHook:
+  | ((state: GameState, player: PlayerId, indices: number[], reason: string) => GameState)
+  | null = null;
+
+/**
+ * Registers `discardHandCardsByIndices` from `zoneOps.ts` so `applySpellWatcherBuffs`
+ * can resolve Ice Vapor discards without circular module imports.
+ */
+export function registerSpellWatcherDiscardHook(
+  fn: (state: GameState, player: PlayerId, indices: number[], reason: string) => GameState
+): void {
+  discardByIndicesHook = fn;
+}
 
 function isSpellCastPowerBuffWatcher(nameLower: string, rulesText: string): number {
   if (
@@ -11,19 +26,43 @@ function isSpellCastPowerBuffWatcher(nameLower: string, rulesText: string): numb
   return 0;
 }
 
+function isIceVaporWatcher(nameLower: string, rulesText: string): boolean {
+  return (
+    nameLower.includes('ice vapor') ||
+    /whenever your opponent casts a spell,\s*he chooses and discards a card from his hand/i.test(
+      rulesText
+    )
+  );
+}
+
 /**
  * Snapshots surviving battle-zone creatures with spell-cast watchers right before a spell effect runs,
  * so reminder text like Sol Galla's "(Do what the spell says before this creature gets the extra power.)"
- * prevents creatures destroyed or bounced by the spell from receiving the buff.
+ * prevents creatures destroyed or bounced by the spell from receiving the buff, and captures
+ * Ice Vapor, Shadow of Anguish opponent-spell-cast triggers.
  */
-export function collectSpellCastWatcherBuffs(state: GameState): SpellWatcherBuff[] {
+export function collectSpellCastWatcherBuffs(
+  state: GameState,
+  spellCaster?: PlayerId
+): SpellWatcherBuff[] {
   const buffs: SpellWatcherBuff[] = [];
   for (const pid of ['player', 'opponent'] as const) {
     for (const c of state.players[pid].battleZone) {
       const caps = getCardCapabilities(c.card);
-      const bonus = isSpellCastPowerBuffWatcher(caps.nameLower, c.card.rulesText || '');
+      const rules = c.card.rulesText || '';
+      const bonus = isSpellCastPowerBuffWatcher(caps.nameLower, rules);
       if (bonus > 0) {
-        buffs.push({ instanceId: c.instanceId, bonus });
+        buffs.push({ instanceId: c.instanceId, bonus, kind: 'POWER_BUFF' });
+      }
+      if (spellCaster && pid !== spellCaster && isIceVaporWatcher(caps.nameLower, rules)) {
+        buffs.push({
+          instanceId: c.instanceId,
+          bonus: 0,
+          kind: 'ICE_VAPOR',
+          spellCaster,
+          sourceCardId: c.card.id,
+          sourceCardName: c.card.name
+        });
       }
     }
   }
@@ -31,7 +70,7 @@ export function collectSpellCastWatcherBuffs(state: GameState): SpellWatcherBuff
 }
 
 /**
- * Applies deferred spell-cast watcher buffs to any listed creatures that remain in the battle zone.
+ * Applies deferred spell-cast watcher buffs and Ice Vapor penalties after the spell finishes resolving.
  */
 export function applySpellWatcherBuffs(
   state: GameState,
@@ -44,45 +83,134 @@ export function applySpellWatcherBuffs(
   }
 
   const deltaById = new Map<string, number>();
+  const iceVaporTriggers: SpellWatcherBuff[] = [];
   for (const b of buffs) {
-    deltaById.set(b.instanceId, (deltaById.get(b.instanceId) || 0) + b.bonus);
+    if (b.kind === 'ICE_VAPOR') {
+      iceVaporTriggers.push(b);
+    } else if (b.bonus) {
+      deltaById.set(b.instanceId, (deltaById.get(b.instanceId) || 0) + b.bonus);
+    }
   }
 
   let nextState = state;
   const logs: string[] = [];
 
-  for (const pid of ['player', 'opponent'] as const) {
-    let changed = false;
-    const updatedBZ = nextState.players[pid].battleZone.map((c) => {
-      const bonus = deltaById.get(c.instanceId);
-      if (!bonus) return c;
-      changed = true;
-      logs.push(`${c.card.name} gained +${bonus} power until the end of the turn.`);
-      return {
-        ...c,
-        powerModifier: (c.powerModifier || 0) + bonus
-      };
-    });
+  if (deltaById.size > 0) {
+    for (const pid of ['player', 'opponent'] as const) {
+      let changed = false;
+      const updatedBZ = nextState.players[pid].battleZone.map((c) => {
+        const bonus = deltaById.get(c.instanceId);
+        if (!bonus) return c;
+        changed = true;
+        logs.push(`${c.card.name} gained +${bonus} power until the end of the turn.`);
+        return {
+          ...c,
+          powerModifier: (c.powerModifier || 0) + bonus
+        };
+      });
 
-    if (changed) {
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [pid]: {
-            ...nextState.players[pid],
-            battleZone: updatedBZ
+      if (changed) {
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [pid]: {
+              ...nextState.players[pid],
+              battleZone: updatedBZ
+            }
           }
-        }
-      };
+        };
+      }
     }
   }
 
-  return {
+  nextState = {
     ...nextState,
     pendingSpellWatcherBuffs: undefined,
     actionLog: logs.length > 0 ? [...nextState.actionLog, ...logs] : nextState.actionLog
   };
+
+  for (const iv of iceVaporTriggers) {
+    const caster = iv.spellCaster || getOpponentId(state.activePlayer);
+    const casterState = nextState.players[caster];
+    const sourceId = iv.sourceCardId || iv.instanceId;
+    const sourceName = iv.sourceCardName || 'Ice Vapor, Shadow of Anguish';
+
+    if (caster === 'player' && nextState.interactiveHuman) {
+      if (casterState.hand.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: sourceId,
+          sourceCardName: sourceName,
+          actionKind: 'OPPONENT_DISCARD_HAND',
+          prompt: `${sourceName}: Choose 1 card from your hand to discard.`,
+          options: buildZoneOptions(nextState, 'player', ['hand']),
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+      if (casterState.manaZone.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: sourceId,
+          sourceCardName: sourceName,
+          actionKind: 'OPPONENT_MANA_TO_GY',
+          prompt: `${sourceName}: Choose 1 card in your mana zone to put into your graveyard.`,
+          options: buildZoneOptions(nextState, 'player', ['manaZone']),
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+      continue;
+    }
+
+    if (casterState.hand.length > 0) {
+      if (discardByIndicesHook) {
+        nextState = discardByIndicesHook(nextState, caster, [0], `discarded (${sourceName})`);
+      } else {
+        const lost = casterState.hand[0];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [caster]: {
+              ...casterState,
+              hand: casterState.hand.slice(1),
+              graveyard: [...casterState.graveyard, lost]
+            }
+          },
+          actionLog: [...nextState.actionLog, `${caster} discarded ${lost.card.name} (${sourceName}).`]
+        };
+      }
+    }
+
+    const postDiscardState = nextState.players[caster];
+    if (postDiscardState.manaZone.length > 0) {
+      const lostMana = postDiscardState.manaZone[0];
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [caster]: {
+            ...postDiscardState,
+            manaZone: postDiscardState.manaZone.slice(1),
+            graveyard: [
+              ...postDiscardState.graveyard,
+              { instanceId: lostMana.instanceId, card: lostMana.card, owner: caster }
+            ]
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `${caster} put ${lostMana.card.name} from mana zone into graveyard (${sourceName}).`
+        ]
+      };
+    }
+  }
+
+  return nextState;
 }
 
 /**

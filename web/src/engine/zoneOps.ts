@@ -16,9 +16,29 @@ import { toManaCard } from './mana.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { getSpellCastRestrictionReason } from './continuous.ts';
 import {
+  collectSpellCastWatcherBuffs,
+  commitOrDeferSpellWatcherBuffs,
+  incrementSpellsCastCount,
+  registerSpellWatcherDiscardHook
+} from './spellWatchers.ts';
+import {
   hasShieldBurnReplacement,
   isMadnessDiscardReplacement
 } from './replacements.ts';
+
+let shieldBreakFreeCastHook:
+  | ((state: GameState, caster: PlayerId, spellCard: CardDefinition) => GameState)
+  | null = null;
+
+/**
+ * Registers `resolveSpellEffect` from `spells.ts` so `breakOpponentShields` (Bluum Erkis)
+ * can cast opponent Shield Trigger spells without circular module imports.
+ */
+export function registerShieldBreakSpellCastHook(
+  fn: (state: GameState, caster: PlayerId, spellCard: CardDefinition) => GameState
+): void {
+  shieldBreakFreeCastHook = fn;
+}
 
 let zoneIdCounter = 0;
 
@@ -103,17 +123,25 @@ export function drawCards(
   };
 }
 
+export interface DiscardHandResult {
+  state: GameState;
+  discardedCount: number;
+  madnessCount: number;
+}
+
 /**
- * Discards specific cards from `targetPlayer`'s hand (by instanceId), honoring Madness replacements.
+ * Discards specific cards from `targetPlayer`'s hand (by array index), returning discard/Madness counts.
+ * Pass `{ suppressMadness: true }` for replacement-cost discards (e.g. Glais Mejicula) that must not chain into Madness.
  */
-export function discardHandCardsByIndices(
+export function discardHandCardsWithResult(
   state: GameState,
   targetPlayer: PlayerId,
   indicesToDiscard: number[],
-  reasonLabel: string = 'discarded'
-): GameState {
+  reasonLabel: string = 'discarded',
+  options?: { suppressMadness?: boolean }
+): DiscardHandResult {
   if (Boolean(state.winner) || indicesToDiscard.length === 0) {
-    return state;
+    return { state, discardedCount: 0, madnessCount: 0 };
   }
 
   const pState = state.players[targetPlayer];
@@ -130,7 +158,7 @@ export function discardHandCardsByIndices(
       return;
     }
 
-    if (isMadnessDiscardReplacement(card.card, isOpponentTurn)) {
+    if (!options?.suppressMadness && isMadnessDiscardReplacement(card.card, isOpponentTurn)) {
       madnessSummons.push({
         instanceId: card.instanceId,
         card: card.card,
@@ -157,18 +185,35 @@ export function discardHandCardsByIndices(
   }
 
   return {
-    ...state,
-    players: {
-      ...state.players,
-      [targetPlayer]: {
-        ...pState,
-        hand: remainingHand,
-        battleZone: [...(pState.battleZone || []), ...madnessSummons],
-        graveyard: [...(pState.graveyard || []), ...discarded]
-      }
+    state: {
+      ...state,
+      players: {
+        ...state.players,
+        [targetPlayer]: {
+          ...pState,
+          hand: remainingHand,
+          battleZone: [...(pState.battleZone || []), ...madnessSummons],
+          graveyard: [...(pState.graveyard || []), ...discarded]
+        }
+      },
+      actionLog: [...(state.actionLog || []), ...logs]
     },
-    actionLog: [...(state.actionLog || []), ...logs]
+    discardedCount: discarded.length,
+    madnessCount: madnessSummons.length
   };
+}
+
+/**
+ * Discards specific cards from `targetPlayer`'s hand (by instanceId), honoring Madness replacements unless suppressed.
+ */
+export function discardHandCardsByIndices(
+  state: GameState,
+  targetPlayer: PlayerId,
+  indicesToDiscard: number[],
+  reasonLabel: string = 'discarded',
+  options?: { suppressMadness?: boolean }
+): GameState {
+  return discardHandCardsWithResult(state, targetPlayer, indicesToDiscard, reasonLabel, options).state;
 }
 
 /**
@@ -178,7 +223,8 @@ export function discardHandCardsByIndices(
 export function discardRandomHandCards(
   state: GameState,
   targetPlayer: PlayerId,
-  count: number = 1
+  count: number = 1,
+  options?: { suppressMadness?: boolean }
 ): GameState {
   if (Boolean(state.winner) || count <= 0) {
     return state;
@@ -198,7 +244,7 @@ export function discardRandomHandCards(
     chosenIndices.push(availableIndices.splice(pickPos, 1)[0]);
   }
 
-  return discardHandCardsByIndices(state, targetPlayer, chosenIndices, 'discarded at random');
+  return discardHandCardsByIndices(state, targetPlayer, chosenIndices, 'discarded at random', options);
 }
 
 /**
@@ -208,7 +254,8 @@ export function discardRandomHandCards(
 export function discardAllHandCards(
   state: GameState,
   targetPlayer: PlayerId,
-  reasonLabel: string = 'discarded entire hand'
+  reasonLabel: string = 'discarded entire hand',
+  options?: { suppressMadness?: boolean }
 ): GameState {
   if (Boolean(state.winner)) {
     return state;
@@ -223,7 +270,8 @@ export function discardAllHandCards(
     state,
     targetPlayer,
     hand.map((_, idx) => idx),
-    reasonLabel
+    reasonLabel,
+    options
   );
 }
 
@@ -430,17 +478,28 @@ export function breakOpponentShields(
     return state;
   }
 
-  // Pulsar Tree / Nastasha: "When one of your shields would be broken, you may destroy this creature instead."
-  if (!options.bypassShieldSacrificePrompt && opponent === 'player' && state.interactiveHuman && !state.pendingInteraction) {
-    const shieldSaver = (defendingPlayer.battleZone || []).find(
-      (c) =>
-        /when one of your shields would be broken, you may destroy this creature instead/i.test(
-          c.card.rulesText || ''
-        ) ||
-        getCardCapabilities(c.card).nameLower.includes('pulsar tree') ||
-        getCardCapabilities(c.card).nameLower.includes('nastasha')
+  // Pulsar Tree / Nastasha / Glais Mejicula: "When one of your shields would be broken, you may ... instead."
+  const isGlais = (c: CreatureInstance): boolean => {
+    const r = c.card.rulesText || '';
+    const n = getCardCapabilities(c.card).nameLower;
+    return n.includes('glais mejicula') || /when(?:ever)? one of your shields would be broken, you may discard 2 cards/i.test(r);
+  };
+  const isShieldSacrifice = (c: CreatureInstance): boolean => {
+    const r = c.card.rulesText || '';
+    const n = getCardCapabilities(c.card).nameLower;
+    return (
+      /when(?:ever)? one of your shields would be broken, you may destroy this creature instead/i.test(r) ||
+      n.includes('pulsar tree') ||
+      n.includes('nastasha')
     );
+  };
+  if (!options.bypassShieldSacrificePrompt && opponent === 'player' && state.interactiveHuman && !state.pendingInteraction) {
+    const eligibleSavers = (defendingPlayer.battleZone || []).filter(
+      (c) => isShieldSacrifice(c) || (isGlais(c) && (defendingPlayer.hand || []).length >= 2)
+    );
+    const shieldSaver = eligibleSavers[0];
     if (shieldSaver) {
+      const glaisMode = isGlais(shieldSaver);
       return enqueueInteraction(state, {
         type: 'OPTIONAL_CHOICE',
         player: 'player',
@@ -450,8 +509,13 @@ export function breakOpponentShields(
         effectType: 'SHIELD_SACRIFICE_REPLACEMENT',
         saverInstanceId: shieldSaver.instanceId,
         attackerId: options.attacker?.instanceId,
-        shieldIndicesToBreak: unbrokenShields.slice(0, count).map((_, idx) => idx),
-        prompt: `${shieldSaver.card.name}: One of your shields would be broken. Destroy ${shieldSaver.card.name} instead?`
+        shieldIndicesToBreak:
+          options.targetIndices && options.targetIndices.length > 0
+            ? options.targetIndices
+            : unbrokenShields.slice(0, count).map((_, idx) => idx),
+        prompt: glaisMode
+          ? `${shieldSaver.card.name}: One of your shields would be broken. Discard 2 cards from your hand instead?`
+          : `${shieldSaver.card.name}: One of your shields would be broken. Destroy ${shieldSaver.card.name} instead?`
       });
     }
   }
@@ -548,6 +612,123 @@ export function breakOpponentShields(
     updatedBrokenList = [...updatedBrokenList, trackerId];
   }
 
+  // Check Bluum Erkis, Flare Guardian: "Whenever this creature would break one of your opponent's shields,
+  // your opponent shows that shield to you instead of putting it into his hand. If it's a spell that has
+  // 'shield trigger,' you cast it for no cost, then put it into your opponent's graveyard. If it's not, your opponent puts it into his hand."
+  const isBluumErkisAttacker =
+    Boolean(options.attacker) &&
+    (getCardCapabilities(options.attacker!.card).nameLower.includes('bluum erkis') ||
+      /would break one of your opponent's shields, your opponent shows that shield to you instead/i.test(
+        options.attacker!.card.rulesText || ''
+      ));
+
+  if (isBluumErkisAttacker && options.attacker) {
+    let curState: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        [player]: {
+          ...attackerPlayerState,
+          shieldsBrokenThisTurn: updatedBrokenList
+        },
+        [opponent]: {
+          ...defendingPlayer,
+          shields: nextShields
+        }
+      },
+      actionLog: [
+        ...(state.actionLog || []),
+        `${options.attacker.card.name} revealed ${shieldsToBreak.length} shield(s) of ${opponent}: ${shieldsToBreak
+          .map((s) => s.card.name)
+          .join(', ')}.`
+      ]
+    };
+
+    const stCreatureShields: ShieldInstance[] = [];
+    for (const s of shieldsToBreak) {
+      if (s.card.type === 'Spell' && s.card.isShieldTrigger) {
+        const curAttState = curState.players[player];
+        const curOppState = curState.players[opponent];
+        const spellLockReason = getSpellCastRestrictionReason(
+          s.card,
+          curAttState.battleZone,
+          curOppState.battleZone
+        );
+        if (spellLockReason) {
+          curState = {
+            ...curState,
+            players: {
+              ...curState.players,
+              [opponent]: {
+                ...curOppState,
+                hand: [...curOppState.hand, { instanceId: s.id, card: s.card, owner: opponent }]
+              }
+            },
+            actionLog: [
+              ...curState.actionLog,
+              `${spellLockReason} (${s.card.name} could not be cast by ${options.attacker.card.name}; returned to ${opponent}'s hand.)`
+            ]
+          };
+          continue;
+        }
+
+        const beforeCast = incrementSpellsCastCount(
+          {
+            ...curState,
+            actionLog: [
+              ...curState.actionLog,
+              `${player} cast ${opponent}'s Shield Trigger spell ${s.card.name} for no cost via ${options.attacker.card.name}!`
+            ]
+          },
+          player
+        );
+        const watchers = collectSpellCastWatcherBuffs(beforeCast, player);
+        const afterEffect = shieldBreakFreeCastHook
+          ? shieldBreakFreeCastHook(beforeCast, player, s.card)
+          : beforeCast;
+        const postOpp = afterEffect.players[opponent];
+        curState = commitOrDeferSpellWatcherBuffs(
+          {
+            ...afterEffect,
+            players: {
+              ...afterEffect.players,
+              [opponent]: {
+                ...postOpp,
+                graveyard: [...postOpp.graveyard, { instanceId: s.id, card: s.card, owner: opponent }]
+              }
+            }
+          },
+          watchers
+        );
+      } else {
+        const postOpp = curState.players[opponent];
+        curState = {
+          ...curState,
+          players: {
+            ...curState.players,
+            [opponent]: {
+              ...postOpp,
+              hand: [...postOpp.hand, { instanceId: s.id, card: s.card, owner: opponent }]
+            }
+          }
+        };
+        if (s.card.isShieldTrigger && s.card.type.includes('Creature')) {
+          stCreatureShields.push(s);
+        }
+      }
+    }
+
+    if (!options.suppressTriggers && stCreatureShields.length > 0) {
+      curState = enqueueShieldTriggerCheck(
+        curState,
+        opponent,
+        stCreatureShields,
+        options.attacker.instanceId
+      );
+    }
+    return curState;
+  }
+
   // Check Shield Burn replacement (Bolmeteus Steel Dragon / Death Phoenix)
   if (options.attacker && hasShieldBurnReplacement(options.attacker)) {
     return {
@@ -603,32 +784,63 @@ export function breakOpponentShields(
     return stateWithBrokenShields;
   }
 
-  // Check Cryptic Totem: while tapped on attacker's side, opponent cannot use shield triggers
-  const hasTappedCrypticTotem = (attackerPlayerState.battleZone || []).some(
+  return enqueueShieldTriggerCheck(
+    stateWithBrokenShields,
+    opponent,
+    shieldsToBreak,
+    options.attacker?.instanceId
+  );
+}
+
+/**
+ * Shared Shield Trigger eligibility + queuing helper used by both `breakOpponentShields` (including Bluum Erkis)
+ * and `moveOwnShieldsToHand` (Benzo, Uliya, Necrodragon Bryzenaga):
+ * - Enforces Cryptic Totem (while tapped by opponent), Fu Reil, Gigabolver, and Alcadeias restrictions.
+ * - Preserves `brokenByInstanceId` for Pokolul watcher attribution.
+ */
+function enqueueShieldTriggerCheck(
+  state: GameState,
+  shieldOwner: PlayerId,
+  candidateShields: ShieldInstance[],
+  brokenByInstanceId?: string
+): GameState {
+  const opp = getOpponentId(shieldOwner);
+  const ownerState = state.players[shieldOwner];
+  const oppState = state.players[opp];
+
+  const hasTappedCrypticTotem = (oppState.battleZone || []).some(
     (c) => c.isTapped && getCardCapabilities(c.card).nameLower.includes('cryptic totem')
   );
   if (hasTappedCrypticTotem) {
-    return {
-      ...stateWithBrokenShields,
-      actionLog: [
-        ...stateWithBrokenShields.actionLog,
-        `Cryptic Totem prevented ${opponent} from using Shield Triggers!`
-      ]
-    };
+    if (candidateShields.some((s) => s.card.isShieldTrigger)) {
+      return {
+        ...state,
+        actionLog: [
+          ...state.actionLog,
+          `Cryptic Totem prevented ${shieldOwner} from using Shield Triggers!`
+        ]
+      };
+    }
+    return state;
   }
 
-  // Check Fu Reil (blocks Darkness ST), Gigabolver (blocks Light ST) & Alcadeias (blocks non-Light spells) across both battle zones
-  const allBZ = [...(attackerPlayerState.battleZone || []), ...(defendingPlayer.battleZone || [])];
+  const allBZ = [...(oppState.battleZone || []), ...(ownerState.battleZone || [])];
   const blockDarknessST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('fu reil'));
   const blockLightST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('gigabolver'));
   const alcadeiasBlockedNames: string[] = [];
 
-  const triggerShields = shieldsToBreak.filter((s) => {
+  const triggerShields = candidateShields.filter((s) => {
     if (!s.card.isShieldTrigger) return false;
     const civs = getCardCivilizations(s.card);
     if (blockDarknessST && civs.includes('Darkness')) return false;
     if (blockLightST && civs.includes('Light')) return false;
-    if (getSpellCastRestrictionReason(s.card, attackerPlayerState.battleZone, defendingPlayer.battleZone)) {
+    if (
+      getSpellCastRestrictionReason(
+        s.card,
+        ownerState.battleZone,
+        oppState.battleZone
+      )
+    ) {
       alcadeiasBlockedNames.push(s.card.name);
       return false;
     }
@@ -637,59 +849,55 @@ export function breakOpponentShields(
 
   if (alcadeiasBlockedNames.length > 0 && triggerShields.length === 0) {
     return {
-      ...stateWithBrokenShields,
+      ...state,
       actionLog: [
-        ...stateWithBrokenShields.actionLog,
+        ...state.actionLog,
         `Alcadeias, Lord of Spirits prevented non-Light Shield Trigger spell(s): ${alcadeiasBlockedNames.join(', ')}.`
       ]
     };
   }
 
-  if (triggerShields.length > 0) {
-    const newTriggers = triggerShields.map((s) => ({
-      shieldId: s.id,
-      card: s.card
-    }));
-    const newShieldCards = brokenCards.filter((c) =>
-      triggerShields.some((t) => t.id === c.instanceId)
-    );
+  if (triggerShields.length === 0) {
+    return state;
+  }
 
-    const existing = stateWithBrokenShields.pendingInteraction;
-    if (
-      existing &&
-      (existing.type === 'SHIELD_TRIGGER_RESOLUTION' || existing.type === 'SHIELD_TRIGGER_CHOICE') &&
-      existing.player === opponent
-    ) {
-      return {
-        ...stateWithBrokenShields,
-        pendingInteraction: {
-          ...existing,
-          shieldCards: [...existing.shieldCards, ...newShieldCards],
-          triggers: [...(existing.triggers || []), ...newTriggers]
-        },
-        actionLog: [
-          ...stateWithBrokenShields.actionLog,
-          `Shield Trigger(s) detected: ${triggerShields.map((s) => s.card.name).join(', ')}!`
-        ]
-      };
-    }
+  const newTriggers = triggerShields.map((s) => ({
+    shieldId: s.id,
+    card: s.card,
+    ...(brokenByInstanceId ? { brokenByInstanceId } : {})
+  }));
+  const newShieldCards: CardInstance[] = triggerShields.map((s) => ({
+    instanceId: s.id,
+    card: s.card,
+    owner: shieldOwner
+  }));
 
+  const existing = state.pendingInteraction;
+  if (
+    existing &&
+    (existing.type === 'SHIELD_TRIGGER_RESOLUTION' || existing.type === 'SHIELD_TRIGGER_CHOICE') &&
+    existing.player === shieldOwner
+  ) {
     return {
-      ...stateWithBrokenShields,
+      ...state,
       pendingInteraction: {
-        type: 'SHIELD_TRIGGER_RESOLUTION',
-        player: opponent,
-        shieldCards: newShieldCards,
-        triggers: newTriggers
+        ...existing,
+        shieldCards: [...existing.shieldCards, ...newShieldCards],
+        triggers: [...(existing.triggers || []), ...newTriggers]
       },
       actionLog: [
-        ...stateWithBrokenShields.actionLog,
+        ...state.actionLog,
         `Shield Trigger(s) detected: ${triggerShields.map((s) => s.card.name).join(', ')}!`
       ]
     };
   }
 
-  return stateWithBrokenShields;
+  return enqueueInteraction(state, {
+    type: 'SHIELD_TRIGGER_RESOLUTION',
+    player: shieldOwner,
+    shieldCards: newShieldCards,
+    triggers: newTriggers
+  });
 }
 
 /**
@@ -1019,9 +1227,8 @@ export function moveOwnShieldsToHand(
 ): GameState {
   if (shieldIds.length === 0) return state;
   const pState = state.players[owner];
-  const opp = getOpponentId(owner);
   const pickedSet = new Set(shieldIds);
-  const movedShields = pState.shields.filter((s) => pickedSet.has(s.id));
+  const movedShields = pState.shields.filter((s) => !s.isBroken && pickedSet.has(s.id));
   if (movedShields.length === 0) return state;
 
   const movedCards: CardInstance[] = movedShields.map((s) => ({
@@ -1046,35 +1253,13 @@ export function moveOwnShieldsToHand(
     ]
   };
 
-  if (allowShieldTrigger && nextState.interactiveHuman) {
-    const allBZ = [...nextState.players[owner].battleZone, ...nextState.players[opp].battleZone];
-    const blockDarknessST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('fu reil'));
-    const blockLightST = allBZ.some((c) => getCardCapabilities(c.card).nameLower.includes('gigabolver'));
-    const triggers = movedShields.filter((s) => {
-      if (!s.card.isShieldTrigger) return false;
-      const civs = getCardCivilizations(s.card);
-      if (blockDarknessST && civs.includes('Darkness')) return false;
-      if (blockLightST && civs.includes('Light')) return false;
-      if (
-        getSpellCastRestrictionReason(
-          s.card,
-          nextState.players[owner].battleZone,
-          nextState.players[opp].battleZone
-        )
-      ) {
-        return false;
-      }
-      return true;
-    });
-    if (triggers.length > 0) {
-      nextState = enqueueInteraction(nextState, {
-        type: 'SHIELD_TRIGGER_RESOLUTION',
-        player: owner,
-        shieldCards: movedCards.filter((c) => triggers.some((t) => t.id === c.instanceId)),
-        triggers: triggers.map((t) => ({ shieldId: t.id, card: t.card }))
-      });
-    }
+  if (allowShieldTrigger) {
+    nextState = enqueueShieldTriggerCheck(nextState, owner, movedShields);
   }
 
   return nextState;
 }
+
+registerSpellWatcherDiscardHook((state, targetPlayer, indices, reason) =>
+  discardHandCardsByIndices(state, targetPlayer, indices, reason)
+);

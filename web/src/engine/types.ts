@@ -143,7 +143,7 @@ export interface ShieldTriggerChoiceInteraction {
   type: 'SHIELD_TRIGGER_RESOLUTION' | 'SHIELD_TRIGGER_CHOICE';
   player: PlayerId;
   shieldCards: CardInstance[];
-  triggers?: Array<{ shieldId: string; card: CardDefinition }>;
+  triggers?: Array<{ shieldId: string; card: CardDefinition; brokenByInstanceId?: string }>;
 }
 
 export interface TargetSelectionInteraction {
@@ -255,6 +255,10 @@ export type PendingInteraction =
 export interface SpellWatcherBuff {
   instanceId: string;
   bonus: number;
+  kind?: 'POWER_BUFF' | 'ICE_VAPOR';
+  spellCaster?: PlayerId;
+  sourceCardId?: string;
+  sourceCardName?: string;
 }
 
 export interface GameState {

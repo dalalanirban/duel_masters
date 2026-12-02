@@ -203,7 +203,7 @@ export function castFreeShieldSpellViaRegistry(
     },
     caster
   );
-  const spellWatchers = collectSpellCastWatcherBuffs(afterShieldRemove);
+  const spellWatchers = collectSpellCastWatcherBuffs(afterShieldRemove, caster);
   const afterEffect = runRegisteredSpellHook(afterShieldRemove, caster, spellCard);
   const afterCaster = afterEffect.players[caster];
   const withGraveyard: GameState = {
@@ -2149,15 +2149,25 @@ registerCard('cosmic darts', {
     const unbroken = pS.shields.filter((s) => !s.isBroken);
     if (unbroken.length === 0) return state;
 
-    if (opp === 'player' && state.interactiveHuman && !targets?.length) {
+    const meloppeOnBoard =
+      pS.battleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('meloppe')) ||
+      state.players[opp].battleZone.some((c) =>
+        getCardCapabilities(c.card).nameLower.includes('meloppe')
+      );
+    const chooser: PlayerId = meloppeOnBoard ? player : opp;
+
+    if (chooser === 'player' && state.interactiveHuman && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
         player: 'player',
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'COSMIC_DARTS_PICK_SHIELD',
-        prompt: `${card.name}: Choose 1 of your opponent's shields.`,
-        options: buildZoneOptions(state, opp, ['shields'], undefined, { hideCards: true }),
+        prompt:
+          chooser === player
+            ? `${card.name}: Choose 1 of your own shields (Meloppe).`
+            : `${card.name}: Choose 1 of your opponent's shields.`,
+        options: buildZoneOptions(state, player, ['shields'], undefined, { hideCards: true }),
         minSelections: 1,
         maxSelections: 1,
         contextData: { caster: player }
@@ -2172,7 +2182,7 @@ registerCard('cosmic darts', {
       ...state,
       actionLog: [
         ...state.actionLog,
-        `${card.name}: ${opp} chose shield #1 of ${player}, revealing ${chosenShield.card.name}!`
+        `${card.name}: ${chooser} chose shield of ${player}, revealing ${chosenShield.card.name}!`
       ]
     };
 
@@ -3410,27 +3420,22 @@ registerCard('trenchdive shark', {
       const sid = makeShieldId(player, pS.shields.length + idx);
       return { id: sid, shieldId: sid, card: c.card, isBroken: false };
     });
-    const combinedShields = [...pS.shields, ...addedShields];
-    const pickedToHand = combinedShields.slice(0, addCards.length);
-    const pickSet = new Set(pickedToHand.map((s) => s.id));
-    return {
+    let nextState: GameState = {
       ...state,
       players: {
         ...state.players,
         [player]: {
           ...pS,
-          hand: [
-            ...pS.hand.filter((h) => !addSet.has(h.instanceId)),
-            ...pickedToHand.map((s) => ({ instanceId: s.id, card: s.card, owner: player }))
-          ],
-          shields: combinedShields.filter((s) => !pickSet.has(s.id))
+          hand: pS.hand.filter((h) => !addSet.has(h.instanceId)),
+          shields: [...pS.shields, ...addedShields]
         }
-      },
-      actionLog: [
-        ...state.actionLog,
-        `${creature.card.name}: ${player} swapped ${addCards.length} hand card(s) with shields (no Shield Trigger).`
-      ]
+      }
     };
+    const pickIds = nextState.players[player].shields
+      .filter((s) => !s.isBroken)
+      .slice(0, addCards.length)
+      .map((s) => s.id);
+    return moveOwnShieldsToHand(nextState, player, pickIds, false, creature.card.name);
   }
 });
 

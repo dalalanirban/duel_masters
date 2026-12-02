@@ -38,10 +38,12 @@ import {
   breakOpponentShields,
   destroyCreature,
   destroyCreaturesBatch,
+  discardHandCardsWithResult,
   drawCards,
-  enforceZeroPowerDestruction
+  enforceZeroPowerDestruction,
+  searchDeckForCard
 } from './zones.ts';
-import { enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import {
   collectSpellCastWatcherBuffs,
   commitOrDeferSpellWatcherBuffs,
@@ -369,12 +371,97 @@ export function declareAttack(
     ]
   };
 
-  const stateAfterAttackTrigger = triggerAttack(
+  let stateAfterAttackTrigger = triggerAttack(
     stateWithTappedAttacker,
     activeId,
     attacker,
     target
   );
+
+  // Bubble Scarab: "Whenever one of your creatures is attacked, you may discard a card from your hand. If you do, that creature gets +3000 power until the end of the turn."
+  if (target.type === 'creature' && !Boolean(stateAfterAttackTrigger.winner)) {
+    const curAttState = stateAfterAttackTrigger.players[activeId];
+    const curDefState = stateAfterAttackTrigger.players[defendingId];
+    const curAtk = curAttState.battleZone.find((c) => c.instanceId === attackerId);
+    const curDef = curDefState.battleZone.find((c) => c.instanceId === target.instanceId);
+    const scarabs = curDefState.battleZone.filter(
+      (c) =>
+        getCardCapabilities(c.card).nameLower.includes('bubble scarab') ||
+        /whenever one of your creatures is attacked,\s*you may discard a card from your hand/i.test(
+          c.card.rulesText || ''
+        )
+    );
+    if (curAtk && curDef && scarabs.length > 0 && curDefState.hand.length > 0) {
+      for (const scarab of scarabs) {
+        const latestDefState = stateAfterAttackTrigger.players[defendingId];
+        if (latestDefState.hand.length === 0) break;
+        if (defendingId === 'player' && stateAfterAttackTrigger.interactiveHuman) {
+          stateAfterAttackTrigger = enqueueInteraction(stateAfterAttackTrigger, {
+            type: 'ZONE_SELECTION',
+            player: 'player',
+            sourceCardId: scarab.card.id,
+            sourceCardName: scarab.card.name,
+            actionKind: 'PLAYER_DISCARD_FROM_HAND',
+            prompt: `${scarab.card.name}: Discard 1 card from your hand to give ${curDef.card.name} +3000 power until end of turn? (Optional)`,
+            options: buildZoneOptions(stateAfterAttackTrigger, 'player', ['hand']),
+            minSelections: 0,
+            maxSelections: 1,
+            contextData: { bubbleScarabDefenderId: curDef.instanceId }
+          });
+        } else {
+          const attPow = getCreatureEffectivePower(
+            curAtk,
+            true,
+            stateAfterAttackTrigger.players[activeId],
+            latestDefState,
+            stateAfterAttackTrigger.activePlayer !== curAtk.owner,
+            stateAfterAttackTrigger,
+            curDef
+          );
+          const defPow = getCreatureEffectivePower(
+            curDef,
+            false,
+            latestDefState,
+            stateAfterAttackTrigger.players[activeId],
+            stateAfterAttackTrigger.activePlayer !== curDef.owner,
+            stateAfterAttackTrigger,
+            curAtk
+          );
+          if (attPow >= defPow) {
+            const discRes = discardHandCardsWithResult(
+              stateAfterAttackTrigger,
+              defendingId,
+              [0],
+              `discarded (${scarab.card.name})`
+            );
+            stateAfterAttackTrigger = discRes.state;
+            // "If you do": Madness replaces discard into BZ -> no +3000 power buff
+            if (discRes.discardedCount > 0) {
+              const postDefState = stateAfterAttackTrigger.players[defendingId];
+              stateAfterAttackTrigger = {
+                ...stateAfterAttackTrigger,
+                players: {
+                  ...stateAfterAttackTrigger.players,
+                  [defendingId]: {
+                    ...postDefState,
+                    battleZone: postDefState.battleZone.map((c) =>
+                      c.instanceId === curDef.instanceId
+                        ? { ...c, powerModifier: (c.powerModifier || 0) + 3000 }
+                        : c
+                    )
+                  }
+                },
+                actionLog: [
+                  ...stateAfterAttackTrigger.actionLog,
+                  `${scarab.card.name}: ${curDef.card.name} gained +3000 power until end of turn!`
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+  }
 
   return continueAfterAttackTriggers(stateAfterAttackTrigger, attackerId, target);
 }
@@ -827,11 +914,14 @@ export function resolveCombat(state: GameState): GameState {
 
 function applyOpponentShieldTriggerWatchers(
   state: GameState,
-  triggerUser: PlayerId
+  triggerUser: PlayerId,
+  brokenByInstanceId?: string
 ): GameState {
   if (Boolean(state.winner)) return state;
   const watcherOwner = getOpponentId(triggerUser);
-  const glenas = state.players[watcherOwner].battleZone.filter((c) => {
+  const bz = state.players[watcherOwner].battleZone;
+
+  const glenas = bz.filter((c) => {
     const caps = getCardCapabilities(c.card);
     return (
       caps.nameLower.includes('glena vuele') ||
@@ -840,10 +930,125 @@ function applyOpponentShieldTriggerWatchers(
       )
     );
   });
+  const pokoluls = bz.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      Boolean(brokenByInstanceId) &&
+      c.instanceId === brokenByInstanceId &&
+      (caps.nameLower.includes('pokolul') ||
+        /whenever your opponent uses the "?shield trigger"? ability of a shield broken by this creature/i.test(
+          c.card.rulesText || ''
+        ))
+    );
+  });
+  const quazlas = bz.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('emperor quazla') ||
+      /whenever your opponent uses the "?shield trigger"? ability of one of his shields,\s*draw up to 2 cards/i.test(
+        c.card.rulesText || ''
+      )
+    );
+  });
+  const turtleHorns = bz.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('turtle horn') ||
+      /whenever your opponent uses the "?shield trigger"? ability of one of his shields,\s*search your deck/i.test(
+        c.card.rulesText || ''
+      )
+    );
+  });
 
-  if (glenas.length === 0) return state;
+  if (
+    glenas.length === 0 &&
+    pokoluls.length === 0 &&
+    quazlas.length === 0 &&
+    turtleHorns.length === 0
+  ) {
+    return state;
+  }
 
   let nextState = state;
+
+  // 1. Pokolul: "you may untap this creature" when ST shield was broken by Pokolul itself
+  for (const p of pokoluls) {
+    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+      if (p.isTapped) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: 'player',
+          sourceCardId: p.card.id,
+          sourceInstanceId: p.instanceId,
+          abilityName: p.card.name,
+          effectType: 'UNTAP_CREATURE',
+          prompt: `${p.card.name}: Opponent used the Shield Trigger of a shield broken by this creature. Untap ${p.card.name}?`
+        });
+      }
+    } else if (p.isTapped) {
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [watcherOwner]: {
+            ...nextState.players[watcherOwner],
+            battleZone: nextState.players[watcherOwner].battleZone.map((c) =>
+              c.instanceId === p.instanceId ? { ...c, isTapped: false } : c
+            )
+          }
+        },
+        actionLog: [...nextState.actionLog, `${p.card.name} untapped via Shield Trigger watcher!`]
+      };
+    }
+  }
+
+  // 2. Emperor Quazla: "draw up to 2 cards"
+  for (const q of quazlas) {
+    const deckLen = nextState.players[watcherOwner].deck.length;
+    if (deckLen === 0) break;
+    const drawN = Math.min(2, deckLen);
+    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'OPTIONAL_CHOICE',
+        player: 'player',
+        sourceCardId: q.card.id,
+        sourceInstanceId: q.instanceId,
+        abilityName: q.card.name,
+        effectType: 'DRAW',
+        drawCount: drawN,
+        prompt: `${q.card.name}: Opponent used a Shield Trigger! Draw ${drawN} card(s)?`
+      });
+    } else {
+      nextState = drawCards(nextState, watcherOwner, drawN);
+    }
+  }
+
+  // 3. Turtle Horn, the Imposing: search deck for a creature, put into hand, then shuffle
+  for (const th of turtleHorns) {
+    const creatureIds = nextState.players[watcherOwner].deck
+      .filter((ci) => ci.card.type.includes('Creature'))
+      .map((ci) => ci.instanceId);
+    if (watcherOwner === 'player' && nextState.interactiveHuman && creatureIds.length > 0) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'DECK_SEARCH',
+        player: 'player',
+        sourceCardName: th.card.name,
+        filterDescription: 'a Creature',
+        validCardInstanceIds: creatureIds,
+        destination: 'hand'
+      });
+    } else {
+      nextState = searchDeckForCard(
+        nextState,
+        watcherOwner,
+        (c) => c.type.includes('Creature'),
+        'hand',
+        { shuffleAfter: true, preferHighestPower: true }
+      );
+    }
+  }
+
+  // 4. Glena Vuele, the Hypnotic: "you may add the top card of your deck to your shields face down"
   for (const g of glenas) {
     if (nextState.players[watcherOwner].deck.length === 0) break;
     if (watcherOwner === 'player' && nextState.interactiveHuman) {
@@ -986,7 +1191,7 @@ export function resolveShieldTrigger(
       player
     );
 
-    const spellWatchers = collectSpellCastWatcherBuffs(stateBeforeSpellEffect);
+    const spellWatchers = collectSpellCastWatcherBuffs(stateBeforeSpellEffect, player);
 
     const stateAfterEffect = resolveSpellEffect(
       stateBeforeSpellEffect,
@@ -997,6 +1202,17 @@ export function resolveShieldTrigger(
 
     const isCharger = isChargerSpell(trigger.card);
     const curPlayerState = stateAfterEffect.players[player];
+    const hasBailasGale =
+      !isCharger &&
+      curPlayerState.battleZone.some((c) => {
+        const caps = getCardCapabilities(c.card);
+        return (
+          caps.nameLower.includes('bailas gale') ||
+          /after you cast a spell by using its "?shield trigger"? ability,\s*put it into your hand instead of your graveyard/i.test(
+            c.card.rulesText || ''
+          )
+        );
+      });
 
     const nextPlayerState: PlayerState = isCharger
       ? {
@@ -1004,6 +1220,18 @@ export function resolveShieldTrigger(
           manaZone: [
             ...curPlayerState.manaZone,
             toManaCard({ instanceId: trigger.shieldId, card: trigger.card })
+          ]
+        }
+      : hasBailasGale
+      ? {
+          ...curPlayerState,
+          hand: [
+            ...curPlayerState.hand,
+            {
+              instanceId: trigger.shieldId,
+              card: trigger.card,
+              owner: player
+            }
           ]
         }
       : {
@@ -1018,17 +1246,26 @@ export function resolveShieldTrigger(
           ]
         };
 
+    const bailasLog = hasBailasGale
+      ? [`Super Terradragon Bailas Gale put ${trigger.card.name} into ${player}'s hand instead of graveyard!`]
+      : [];
+
     let afterSpellWatchers = commitOrDeferSpellWatcherBuffs(
       {
         ...stateAfterEffect,
         players: {
           ...stateAfterEffect.players,
           [player]: nextPlayerState
-        }
+        },
+        actionLog: [...stateAfterEffect.actionLog, ...bailasLog]
       },
       spellWatchers
     );
-    afterSpellWatchers = applyOpponentShieldTriggerWatchers(afterSpellWatchers, player);
+    afterSpellWatchers = applyOpponentShieldTriggerWatchers(
+      afterSpellWatchers,
+      player,
+      trigger.brokenByInstanceId
+    );
 
     // If spell/watchers didn't open a new sub-interaction, pop next Shield Trigger batch right back into pendingInteraction
     let finalPending = afterSpellWatchers.pendingInteraction;
@@ -1076,7 +1313,11 @@ export function resolveShieldTrigger(
   };
 
   let stateAfterCIP = resolveCreatureCIPEffect(stateWithCreature, player, newCreature, targets);
-  stateAfterCIP = applyOpponentShieldTriggerWatchers(stateAfterCIP, player);
+  stateAfterCIP = applyOpponentShieldTriggerWatchers(
+    stateAfterCIP,
+    player,
+    trigger.brokenByInstanceId
+  );
 
   // If CIP/watchers opened no sub-interaction, immediately surface the queued follow-up Shield Trigger
   if (
