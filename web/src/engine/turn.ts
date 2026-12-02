@@ -1,8 +1,79 @@
 import type { GameState, PlayerId } from './types.ts';
 import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
+import { getCreatureEffectivePower } from './continuous.ts';
+import { destroyCreature } from './zones.ts';
 import { autoResolveAiSilentSkillsDetailed, hasSilentSkill } from './advancedMechanics.ts';
-import { enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { triggerEndTurn } from './triggers.ts';
+
+/**
+ * Triggers Evil Incarnate ("At the start of each player's turn, that player chooses one of his creatures and destroys it.")
+ * for every Evil Incarnate in either battle zone when `activeId` begins their turn.
+ */
+function resolveStartOfTurnEvilIncarnate(state: GameState, activeId: PlayerId): GameState {
+  const evilIncarnates = [...state.players.player.battleZone, ...state.players.opponent.battleZone].filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('evil incarnate') ||
+      /at the start of each player's turn,\s*that player chooses one of his creatures and destroys it/i.test(
+        c.card.rulesText || ''
+      )
+    );
+  });
+  if (evilIncarnates.length === 0) return state;
+
+  let nextState = state;
+  const oppId = getOpponentId(activeId);
+  for (const ei of evilIncarnates) {
+    const activeBZ = nextState.players[activeId].battleZone;
+    if (activeBZ.length === 0) break;
+
+    if (activeId === 'player' && nextState.interactiveHuman) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: ei.card.id,
+        sourceCardName: ei.card.name,
+        actionKind: 'PLAYER_SACRIFICE_BZ',
+        prompt: `${ei.card.name}: Choose 1 of your creatures to destroy.`,
+        options: buildZoneOptions(nextState, 'player', ['battleZone']),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    } else {
+      const weakest = [...activeBZ].sort(
+        (a, b) =>
+          getCreatureEffectivePower(
+            a,
+            false,
+            nextState.players[activeId],
+            nextState.players[oppId],
+            false,
+            nextState
+          ) -
+          getCreatureEffectivePower(
+            b,
+            false,
+            nextState.players[activeId],
+            nextState.players[oppId],
+            false,
+            nextState
+          )
+      )[0];
+      if (weakest) {
+        nextState = destroyCreature(nextState, weakest.instanceId);
+        nextState = {
+          ...nextState,
+          actionLog: [
+            ...nextState.actionLog,
+            `${ei.card.name}: ${activeId} chose and destroyed ${weakest.card.name}.`
+          ]
+        };
+      }
+    }
+  }
+  return nextState;
+}
 
 function performStartTurnUntapAndDraw(
   preState: GameState,
@@ -96,7 +167,7 @@ function performStartTurnUntapAndDraw(
   // 3. Advance to MANA_CHARGE phase (always spreading preState so Silent Skill changes persist!)
   actionLogs.push(`${activeId} entered MANA_CHARGE phase.`);
 
-  return {
+  const postState: GameState = {
     ...preState,
     phase: 'MANA_CHARGE',
     pendingKeptSilentIds: undefined,
@@ -106,6 +177,7 @@ function performStartTurnUntapAndDraw(
     },
     actionLog: actionLogs
   };
+  return resolveStartOfTurnEvilIncarnate(postState, activeId);
 }
 
 /**

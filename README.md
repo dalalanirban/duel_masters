@@ -76,12 +76,13 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   - **Procedural Web Audio Engine:** Zero-asset synthesizer with 5 civilization timbre signatures, pre-baked hall reverb, dynamics compressor limiter, staggered multi-break cues, `visibilitychange` suspend/resume, Mute, and squared-curve volume persistence.
   - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
 - **Verification Suites:**
-  - Full Test Sweep (`589` tests / `177` suites across engine, data, presentation, audio, VFX, and utils): `node --test "web/src/**/*.test.mjs"`
+  - Full Test Sweep (`904` tests / `330` suites across engine, data, presentation, audio, VFX, and utils, including `315` DM-01–DM-12 removal/bounce contract cases): `node --test "web/src/**/*.test.mjs"`
   - Strict 890-Unique-Card Effect Audit (`LIKELY_MISSING: 0`): `node scripts/audit_card_effects.mjs --strict`
   - TypeScript & Production Build (isolated `vendor-three` split): `npm --prefix web run build`
 
 ## Documentation
 
+- [Removal & Bounce Spec-First Sweep (DM-01–DM-12)](docs/superpowers/specs/2026-12-02-removal-bounce-spec-sweep-design.md)
 - [Engine Primitive Audit & Consolidation Spec](docs/superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md)
 - [Battle Arena v2 (Lite + Anime Drama) Design Spec](docs/superpowers/specs/2026-11-27-battle-arena-ui-vfx-design.md)
 - [Rules Engine & Interactive UI Architecture](docs/RULES_ENGINE_ARCHITECTURE.md)

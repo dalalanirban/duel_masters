@@ -480,6 +480,19 @@ export function declareBlock(
   );
 }
 
+function shouldDestroyAfterBattle(
+  creature: CreatureInstance,
+  isAttacker: boolean,
+  wonBattle: boolean
+): boolean {
+  const caps = getCardCapabilities(creature.card);
+  if (wonBattle && caps.destroyOnWinBattle) return true;
+  if (creature.tempDestroyAfterBattle || (isAttacker && creature.tempDestroyAfterAttack)) return true;
+  if (caps.destroyAfterBattle) return true;
+  if (!isAttacker && caps.destroyAfterBlock) return true;
+  return false;
+}
+
 /**
  * Resolves active combat once blocking is settled:
  * 1. Direct Attack -> immediate win if 0 unbroken shields.
@@ -631,35 +644,18 @@ export function resolveCombat(state: GameState): GameState {
     }
 
     // Post-battle self-destruction:
-    // - Bloody Squito / Dark Clown: "When this creature wins a battle, destroy it."
-    // - Vile Mulder: "When this creature battles, destroy it after the battle."
+    // - Bloody Squito / Dark Clown / Bone Spider: "When this creature wins a battle, destroy it."
+    // - Vile Mulder / Battleship Mutant: "When this creature battles, destroy it after the battle."
+    // - Necrodragon Jagraveen: "When this creature blocks, destroy it after battles."
     const postDestroyIds: string[] = [];
     if (
-      attackerWon &&
-      /when this creature wins a battle,\s*destroy it/i.test(attacker.card.rulesText || '') &&
+      shouldDestroyAfterBattle(attacker, true, attackerWon) &&
       nextState.players[activeId].battleZone.some((c) => c.instanceId === attacker.instanceId)
     ) {
       postDestroyIds.push(attacker.instanceId);
     }
     if (
-      defenderWon &&
-      /when this creature wins a battle,\s*destroy it/i.test(defender.card.rulesText || '') &&
-      nextState.players[defendingId].battleZone.some((c) => c.instanceId === defender.instanceId)
-    ) {
-      postDestroyIds.push(defender.instanceId);
-    }
-    if (
-      (attacker.tempDestroyAfterBattle ||
-        attacker.tempDestroyAfterAttack ||
-        /when this creature battles,\s*destroy it after the battle/i.test(attacker.card.rulesText || '')) &&
-      nextState.players[activeId].battleZone.some((c) => c.instanceId === attacker.instanceId) &&
-      !postDestroyIds.includes(attacker.instanceId)
-    ) {
-      postDestroyIds.push(attacker.instanceId);
-    }
-    if (
-      (defender.tempDestroyAfterBattle ||
-        /when this creature battles,\s*destroy it after the battle/i.test(defender.card.rulesText || '')) &&
+      shouldDestroyAfterBattle(defender, false, defenderWon) &&
       nextState.players[defendingId].battleZone.some((c) => c.instanceId === defender.instanceId) &&
       !postDestroyIds.includes(defender.instanceId)
     ) {

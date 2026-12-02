@@ -2313,7 +2313,7 @@ describe('Task 4: Batched Untargetability Guard Consolidation', () => {
   });
 
   describe('3. Tap abilities (tapAbilities.ts) & AI shouldUseTapAbility (ai.ts)', () => {
-    it('Aeropica excludes opponent Petrova across interactive, explicit, and fallback (never auto-bounces own creature)', () => {
+    it('Aeropica excludes opponent Petrova across interactive, explicit, and fallback (mandatory $tap bounces friendly if 0 legal opp targets)', () => {
       const base = createTask4BaseState(false);
       const aeroInst = makeCreature(aeropica, 'player', 'p-aeropica');
       aeroInst.summonedTurn = 1;
@@ -2331,7 +2331,7 @@ describe('Task 4: Batched Untargetability Guard Consolidation', () => {
         }
       };
 
-      // Fallback on Petrova-only board MUST NOT bounce Petrova OR Aeropica itself!
+      // Aeropica $tap ("Choose a creature in the battle zone...") is mandatory: never bounces Petrova, so falls back to friendly creature
       const afterOnly = resolveTapAbility(petrovaOnly, 'p-aeropica');
       assert.deepEqual(
         afterOnly.players.opponent.battleZone.map((c) => c.instanceId),
@@ -2339,7 +2339,7 @@ describe('Task 4: Batched Untargetability Guard Consolidation', () => {
       );
       assert.deepEqual(
         afterOnly.players.player.battleZone.map((c) => c.instanceId),
-        ['p-aeropica']
+        []
       );
 
       const mixed = {

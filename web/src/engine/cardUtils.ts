@@ -51,6 +51,7 @@ export interface CardCapabilities {
   canAttackUntappedCivs: Civilization[];
   // Post-battle / combat rules
   destroyAfterBattle: boolean;
+  destroyAfterBlock: boolean;
   destroyOnWinBattle: boolean;
   untapAfterBlock: boolean;
   noBattleOnBlock: boolean;
@@ -59,7 +60,16 @@ export interface CardCapabilities {
   untapAtEndTurn: boolean;
   untapAllAtEndTurn: boolean;
   selfDestroyAtEndTurn: boolean;
+  selfDestroyIfOnlyCreatureAtEndTurn: boolean;
   selfBounceAtEndTurn: boolean;
+  selfBounceIfBrokeShieldAtEndTurn: boolean;
+}
+
+/**
+ * Strips Turbo Rush conditional clauses so generic rulesText checks never fire while Turbo Rush is inactive.
+ */
+export function stripTurboRushAbilityText(rulesText: string): string {
+  return rulesText.replace(/turbo rush\s*(?:\([^)]*\))?\s*:?[^\n]*/gi, '');
 }
 
 const CAPABILITIES_CACHE = new WeakMap<CardDefinition, CardCapabilities>();
@@ -267,6 +277,10 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
   const nameLower = (card.name || '').trim().toLowerCase();
   const rules = card.rulesText || '';
   const cleanRules = rules.replace(/\([^)]*\)/g, '. ').replace(/\s+/g, ' ').trim();
+  const nonTrCleanRules = stripTurboRushAbilityText(rules)
+    .replace(/\([^)]*\)/g, '. ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const civilizations = getCardCivilizations(card);
   const races = getCardRaces(card);
   const normalizedRaces = races.map(normalizeRace);
@@ -477,8 +491,9 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
     stealthCivs,
     canAttackAllUntapped,
     canAttackUntappedCivs,
-    destroyAfterBattle: !isSpell && /when(?:ever)? this creature battles,\s*destroy it after the battle/i.test(cleanRules),
-    destroyOnWinBattle: !isSpell && /when this creature wins a battle,\s*destroy it/i.test(cleanRules),
+    destroyAfterBattle: !isSpell && /when(?:ever)? this creature battles,\s*destroy it after the battle/i.test(nonTrCleanRules),
+    destroyAfterBlock: !isSpell && /when(?:ever)? this creature blocks,\s*destroy it after battles?/i.test(nonTrCleanRules),
+    destroyOnWinBattle: !isSpell && /when this creature wins a battle,\s*destroy it/i.test(nonTrCleanRules),
     untapAfterBlock: !isSpell && /whenever this creature blocks,\s*untap it after it battles/i.test(cleanRules),
     noBattleOnBlock: !isSpell && /whenever this creature blocks,\s*no battle happens/i.test(cleanRules),
     noBattleWhenBlocked: !isSpell && /whenever this creature becomes blocked,\s*no battle happens/i.test(cleanRules),
@@ -496,12 +511,22 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
       !isSpell && /at the end of (?:each of )?your turns?,?\s*(?:you may )?untap all your creatures/i.test(cleanRules),
     selfDestroyAtEndTurn:
       !isSpell &&
-      (/at the end of (?:each of )?your turns?,\s*destroy this creature/i.test(cleanRules) ||
-        /at the end of (?:the|this) turn,\s*destroy this creature/i.test(cleanRules)),
+      (/at the end of (?:each of )?your turns?,\s*destroy this creature/i.test(nonTrCleanRules) ||
+        /at the end of (?:the|this) turn,\s*destroy this creature/i.test(nonTrCleanRules)),
+    selfDestroyIfOnlyCreatureAtEndTurn:
+      !isSpell &&
+      /at the end of each of your turns,\s*if this is your only creature in the battle zone,\s*destroy it/i.test(
+        nonTrCleanRules
+      ),
     selfBounceAtEndTurn:
       !isSpell &&
-      (/at the end of (?:each of )?your turns?,?\s*return this creature to (?:your|its owner's) hand/i.test(cleanRules) ||
-        /at the end of (?:the|this) turn,\s*return this creature to your hand/i.test(cleanRules)),
+      (/at the end of (?:each of )?your turns?,?\s*return this creature to (?:your|its owner's) hand/i.test(nonTrCleanRules) ||
+        /at the end of (?:the|this) turn,\s*return this creature to your hand/i.test(nonTrCleanRules)),
+    selfBounceIfBrokeShieldAtEndTurn:
+      !isSpell &&
+      /at the end of each of your turns,\s*if this creature broke any shields that turn,\s*return it to your hand/i.test(
+        nonTrCleanRules
+      ),
   };
 
   CAPABILITIES_CACHE.set(card, caps);

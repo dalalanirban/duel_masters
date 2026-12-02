@@ -480,7 +480,18 @@ export function resolveTapAbility(
     const tid =
       targets && targets.length > 0
         ? targets.find((id) => legalAll.some((c) => c.instanceId === id))
-        : choosableOpp[0]?.instanceId;
+        : (
+            [...choosableOpp].sort(
+              (a, b) =>
+                getCreatureEffectivePower(b, false, oppState, pState, nextState.activePlayer !== opponent, nextState) -
+                getCreatureEffectivePower(a, false, oppState, pState, nextState.activePlayer !== opponent, nextState)
+            )[0] ||
+            [...pState.battleZone].sort(
+              (a, b) =>
+                getCreatureEffectivePower(a, false, pState, oppState, nextState.activePlayer !== owner, nextState) -
+                getCreatureEffectivePower(b, false, pState, oppState, nextState.activePlayer !== owner, nextState)
+            )[0]
+          )?.instanceId;
     if (!tid) return nextState;
     return bounceCreature(nextState, tid);
   }
@@ -500,7 +511,11 @@ export function resolveTapAbility(
         maxSelections: 1
       });
     }
-    const lowest = [...oppState.battleZone].sort((a, b) => (a.card.power ?? 0) - (b.card.power ?? 0))[0];
+    const lowest = [...oppState.battleZone].sort(
+      (a, b) =>
+        getCreatureEffectivePower(a, false, oppState, pState, nextState.activePlayer !== opponent, nextState) -
+        getCreatureEffectivePower(b, false, oppState, pState, nextState.activePlayer !== opponent, nextState)
+    )[0];
     return destroyCreature(nextState, lowest.instanceId);
   }
 

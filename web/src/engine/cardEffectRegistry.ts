@@ -52,7 +52,8 @@ import {
   rampTopDeckToManaZone,
   salvageFromGraveyard,
   searchDeckForCard,
-  sendCreatureToManaZone
+  sendCreatureToManaZone,
+  wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 
 export interface CardEffectDefinition {
@@ -452,7 +453,16 @@ export function resolveDestroyLowestPowerCreature(
   const choosableTied = tiedAll.filter(
     (c) => c.owner === controller || !isUntargetableByOpponent(c)
   );
-  const pool = choosableTied.length > 0 ? choosableTied : tiedAll;
+  if (choosableTied.length === 0) {
+    return {
+      ...state,
+      actionLog: [
+        ...state.actionLog,
+        `${sourceCard.name}: Tied lowest-power creatures cannot be chosen.`
+      ]
+    };
+  }
+  const pool = choosableTied;
 
   if (targets && targets.length > 0) {
     const exact = pool.find((c) => c.instanceId === targets[0]);
@@ -916,7 +926,8 @@ export function resolveSummonWatchersInTriggers(
     if (wName.includes('zaltan') && isCyberVirus) {
       const pS = nextState.players[summoningPlayer];
       const oppBZ = nextState.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
-      if (pS.hand.length > 0 && oppBZ.length > 0) {
+      const allChoosable = [...oppBZ, ...pS.battleZone];
+      if (pS.hand.length > 0 && allChoosable.length > 0) {
         if (summoningPlayer === 'player' && nextState.interactiveHuman) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
@@ -930,15 +941,18 @@ export function resolveSummonWatchersInTriggers(
             maxSelections: Math.min(2, pS.hand.length),
             contextData: { thenBounceSameCount: true }
           });
-        } else {
+        } else if (oppBZ.length > 0) {
           nextState = discardRandomHandCards(nextState, summoningPlayer, 1);
           nextState = bounceCreature(nextState, oppBZ[0].instanceId);
         }
       }
     }
 
-    // 10. Tyrant Worm (DM08-035): "When you put another creature into the battle zone, destroy this creature."
-    if (w.instanceId !== enteringCreature.instanceId && wName.includes('tyrant worm')) {
+    // 10. Tyrant Worm (DM08-035) & Motorcycle Mutant (DM08-031): "When you put another creature into the battle zone, destroy this creature."
+    if (
+      w.instanceId !== enteringCreature.instanceId &&
+      (wName.includes('tyrant worm') || wName.includes('motorcycle mutant'))
+    ) {
       nextState = destroyCreature(nextState, w.instanceId);
     }
   }
@@ -1054,7 +1068,6 @@ registerCard('eldritch poison', {
     const darkCreatures = caster.battleZone.filter((c) =>
       getCardCivilizations(c.card).includes('Darkness')
     );
-    const manaCreatures = caster.manaZone.filter((m) => m.card.type.includes('Creature'));
     if (darkCreatures.length === 0) return state;
 
     if (player === 'player' && state.interactiveHuman && !targets?.length) {
@@ -1081,9 +1094,12 @@ registerCard('eldritch poison', {
           effPower(state, b, caster, state.players[getOpponentId(player)])
       )[0];
     let nextState = destroyCreature(state, sacTarget.instanceId);
+    if (!wasCreatureDestroyedToGraveyard(nextState, player, sacTarget.instanceId)) {
+      return nextState;
+    }
     const cAfter = nextState.players[player];
     const mChoices = cAfter.manaZone.filter((m) => m.card.type.includes('Creature'));
-    if (mChoices.length > 0 && manaCreatures.length >= 0) {
+    if (mChoices.length > 0) {
       const ret =
         (targets?.[1] && mChoices.find((m) => m.instanceId === targets[1])) || mChoices[0];
       nextState = {
@@ -1761,12 +1777,15 @@ registerCard('rapid reincarnation', {
           effPower(state, b, caster, state.players[getOpponentId(player)])
       )[0];
     let nextState = destroyCreature(state, sacCreature.instanceId);
+    if (!wasCreatureDestroyedToGraveyard(nextState, player, sacCreature.instanceId)) {
+      return nextState;
+    }
     const cAfter = nextState.players[player];
     const maxCost = cAfter.manaZone.length;
     const validHand = cAfter.hand.filter((h) =>
       canPutHandCreatureIntoBZ(h.card, cAfter.battleZone, maxCost)
     );
-    if (validHand.length > 0 && !cAfter.battleZone.some((c) => c.instanceId === sacCreature.instanceId)) {
+    if (validHand.length > 0) {
       const picked =
         (targets?.[1] && validHand.find((h) => h.instanceId === targets[1])) ||
         [...validHand].sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))[0];
@@ -1898,8 +1917,9 @@ registerCard('transmogrify', {
       casterBZ[0];
     const targetOwner = picked.owner;
     const afterDestroy = destroyCreature(state, picked.instanceId);
-    const stillOnBoard = Boolean(findCreature(afterDestroy, picked.instanceId));
-    if (stillOnBoard) return afterDestroy;
+    if (!wasCreatureDestroyedToGraveyard(afterDestroy, targetOwner, picked.instanceId)) {
+      return afterDestroy;
+    }
     return resolveTransmogrifyReveal(afterDestroy, targetOwner, card.name);
   }
 });
@@ -2012,48 +2032,52 @@ registerCard('live and breathe', {
 registerCard('miraculous plague', {
   onSpell: (state, player, card, targets) => {
     const opp = getOpponentId(player);
-    const oppBZ = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
-    const oppMana = state.players[opp].manaZone;
+    let nextState = state;
+    const oppBZ = nextState.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
       if (oppBZ.length >= 2) {
         const validSet = new Set(oppBZ.map((c) => c.instanceId));
-        return enqueueInteraction(state, {
+        return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
           player: 'player',
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'MIRACULOUS_PLAGUE_OPP_CREATURES',
           prompt: `${card.name}: Choose 2 opponent creatures (opponent puts 1 into hand, destroys the other).`,
-          options: buildZoneOptions(state, opp, ['battleZone'], (o) => validSet.has(o.instanceId)),
+          options: buildZoneOptions(nextState, opp, ['battleZone'], (o) => validSet.has(o.instanceId)),
           minSelections: 2,
           maxSelections: 2
         });
       }
-      if (oppMana.length >= 2) {
-        return enqueueInteraction(state, {
+      if (oppBZ.length === 1) {
+        nextState = bounceCreature(nextState, oppBZ[0].instanceId);
+      }
+      const oppManaAfter = nextState.players[opp].manaZone;
+      if (oppManaAfter.length >= 2) {
+        return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
           player: 'player',
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'MIRACULOUS_PLAGUE_OPP_MANA',
           prompt: `${card.name}: Choose 2 cards in opponent's mana zone (opponent puts 1 to hand, 1 to graveyard).`,
-          options: buildZoneOptions(state, opp, ['manaZone']),
+          options: buildZoneOptions(nextState, opp, ['manaZone']),
           minSelections: 2,
           maxSelections: 2
         });
       }
     }
 
-    let nextState = state;
+    const oppBZNow = nextState.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
     const pickedBZ =
       targets && targets.length > 0
-        ? oppBZ.filter((c) => targets.includes(c.instanceId)).slice(0, 2)
-        : [...oppBZ]
+        ? oppBZNow.filter((c) => targets.includes(c.instanceId)).slice(0, 2)
+        : [...oppBZNow]
             .sort(
               (a, b) =>
-                effPower(state, b, state.players[opp], state.players[player]) -
-                effPower(state, a, state.players[opp], state.players[player])
+                effPower(nextState, b, nextState.players[opp], nextState.players[player]) -
+                effPower(nextState, a, nextState.players[opp], nextState.players[player])
             )
             .slice(0, 2);
 
@@ -2272,17 +2296,52 @@ registerCard('cloned deflector', {
   }
 });
 
+function resolveValidatedClonedTargets(
+  state: GameState,
+  player: PlayerId,
+  cardName: string,
+  targets: string[],
+  maxTargets: number,
+  validCandidates: CreatureInstance[],
+  powerCap?: number
+): string[] {
+  const opp = getOpponentId(player);
+  const chosenIds = targets.slice(0, maxTargets);
+  for (const tid of chosenIds) {
+    if (validCandidates.some((v) => v.instanceId === tid)) continue;
+    const inZone = findCreature(state, tid)?.creature;
+    if (inZone && inZone.owner === opp && isUntargetableByOpponent(inZone)) {
+      throw new Error(`${inZone.card.name} cannot be chosen by opponent's spells or abilities.`);
+    }
+    if (powerCap !== undefined && inZone && inZone.owner === opp) {
+      const p = effPower(state, inZone, state.players[opp], state.players[player]);
+      if (p > powerCap) {
+        throw new Error(
+          `${cardName} can only target opponent creatures with power ${powerCap} or less (target has ${p}).`
+        );
+      }
+    }
+    throw new Error(`Target creature ${tid} is not a legal target for ${cardName}.`);
+  }
+  return chosenIds;
+}
+
 registerCard('cloned spiral', {
   onSpell: (state, player, card, targets) => {
     const opp = getOpponentId(player);
     const maxTargets = 1 + countInBothGraveyards(state, 'cloned spiral');
     const choosableOpp = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
     const choosableAll = [...choosableOpp, ...state.players[player].battleZone];
-    if (choosableAll.length === 0) return state;
+    if (choosableAll.length === 0) {
+      if (targets && targets.length > 0) {
+        resolveValidatedClonedTargets(state, player, card.name, targets, maxTargets, choosableAll);
+      }
+      return state;
+    }
 
     const chosenIds =
       targets && targets.length > 0
-        ? targets.filter((id) => choosableAll.some((v) => v.instanceId === id)).slice(0, maxTargets)
+        ? resolveValidatedClonedTargets(state, player, card.name, targets, maxTargets, choosableAll)
         : (choosableOpp.length > 0 ? choosableOpp : choosableAll)
             .slice(0, maxTargets)
             .map((c) => c.instanceId);
@@ -2317,11 +2376,16 @@ registerCard('cloned blade', {
         !isUntargetableByOpponent(c) &&
         effPower(state, c, state.players[opp], state.players[player]) <= 3000
     );
-    if (valid.length === 0) return state;
+    if (valid.length === 0) {
+      if (targets && targets.length > 0) {
+        resolveValidatedClonedTargets(state, player, card.name, targets, maxTargets, valid, 3000);
+      }
+      return state;
+    }
 
     const chosenIds =
       targets && targets.length > 0
-        ? targets.filter((id) => valid.some((v) => v.instanceId === id)).slice(0, maxTargets)
+        ? resolveValidatedClonedTargets(state, player, card.name, targets, maxTargets, valid, 3000)
         : [...valid]
             .sort(
               (a, b) =>
@@ -2835,15 +2899,18 @@ function registerBounceAnyCIP(name: string) {
           maxSelections: 1
         });
       }
+      const explicit = targets?.[0] ? allChoosable.find((c) => c.instanceId === targets[0]) : undefined;
+      if (targets && targets.length > 0 && !explicit) return state;
       const chosen =
-        (targets?.[0] && allChoosable.find((c) => c.instanceId === targets[0])) ||
+        explicit ||
         (choosableOpp.length > 0
           ? [...choosableOpp].sort(
               (a, b) =>
                 effPower(state, b, state.players[opp], state.players[player]) -
                 effPower(state, a, state.players[opp], state.players[player])
             )[0]
-          : allChoosable[0]);
+          : undefined);
+      if (!chosen) return state;
       return bounceCreature(state, chosen.instanceId);
     }
   });

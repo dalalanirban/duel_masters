@@ -18,6 +18,16 @@ export interface TargetRequirement {
   prompt: string;
 }
 
+function countGraveyardCopies(
+  casterState: PlayerState,
+  opponentState: PlayerState,
+  cardNameLower: string
+): number {
+  return [...(casterState.graveyard || []), ...(opponentState.graveyard || [])].filter(
+    (g) => g.card.name.trim().toLowerCase() === cardNameLower
+  ).length;
+}
+
 /**
  * Checks if a creature cannot be chosen by opponent spells/abilities (e.g. Petrova, Channeler of Suns).
  */
@@ -223,11 +233,7 @@ export function getSpellTargetRequirement(
       .map((c) => c.instanceId);
 
     const isClonedBlade = nameLower.includes('cloned blade');
-    const clonedCopies = isClonedBlade
-      ? [...(casterState.graveyard || []), ...(opponentState.graveyard || [])].filter(
-          (g) => g.card.name.trim().toLowerCase() === 'cloned blade'
-        ).length
-      : 0;
+    const clonedCopies = isClonedBlade ? countGraveyardCopies(casterState, opponentState, 'cloned blade') : 0;
     const maxTargets = isClonedBlade ? Math.min(valid.length, 1 + clonedCopies) || 1 : 1;
 
     return {
@@ -345,6 +351,19 @@ export function getSpellTargetRequirement(
       maxTargets: 1,
       validTargetIds: valid,
       prompt: 'Choose 1 opponent non-evolution creature to return to hand.'
+    };
+  }
+
+  if (nameLower.includes('cloned spiral')) {
+    const valid = choosableAll.map((c) => c.instanceId);
+    const clonedCopies = countGraveyardCopies(casterState, opponentState, 'cloned spiral');
+    const maxTargets = valid.length > 0 ? Math.min(valid.length, 1 + clonedCopies) : 1;
+    return {
+      requiresTarget: valid.length > 0,
+      minTargets: valid.length > 0 ? 1 : 0,
+      maxTargets,
+      validTargetIds: valid,
+      prompt: `Choose ${maxTargets > 1 ? `up to ${maxTargets} ` : '1 '}creature${maxTargets > 1 ? 's' : ''} to return to hand.`
     };
   }
 
