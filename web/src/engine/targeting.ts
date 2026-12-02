@@ -2,7 +2,8 @@ import type { CreatureInstance, GameState, PlayerId, PlayerState } from './types
 import type { CardDefinition } from '../types/card.ts';
 import {
   getCardCapabilities,
-  getCardCivilizations
+  getCardCivilizations,
+  getOpponentId
 } from './cardUtils.ts';
 import {
   getCreatureEffectivePower,
@@ -28,6 +29,51 @@ export function isUntargetableByOpponent(creature: CreatureInstance): boolean {
       creature.card.rulesText || ''
     )
   );
+}
+
+/**
+ * Returns true if `creature` can be legally targeted by `chooserPlayer`
+ * (own creatures are always legal targets; opponent creatures must not be untargetable).
+ */
+export function isLegalOpponentTarget(
+  creature: CreatureInstance,
+  chooserPlayer: PlayerId
+): boolean {
+  return creature.owner === chooserPlayer || !isUntargetableByOpponent(creature);
+}
+
+/**
+ * Returns all opponent creatures in the battle zone that `chooserPlayer` can legally choose,
+ * optionally filtered by `predicate`.
+ */
+export function getChoosableOpponentCreatures(
+  state: GameState,
+  chooserPlayer: PlayerId,
+  predicate?: (c: CreatureInstance) => boolean
+): CreatureInstance[] {
+  const oppBZ = state.players[getOpponentId(chooserPlayer)].battleZone || [];
+  return oppBZ.filter(
+    (c) => !isUntargetableByOpponent(c) && (!predicate || predicate(c))
+  );
+}
+
+/**
+ * Resolves explicit target IDs strictly against `candidates` (returning the first matching
+ * candidate in `targets` order, or `undefined` if none match — never falling back to a bystander
+ * when explicit `targets` were supplied). Returns `candidates[0]` when `targets` is empty/omitted.
+ */
+export function pickExplicitOrFirstTarget(
+  candidates: CreatureInstance[],
+  targets?: string[]
+): CreatureInstance | undefined {
+  if (targets && targets.length > 0) {
+    for (const id of targets) {
+      const match = candidates.find((c) => c.instanceId === id);
+      if (match) return match;
+    }
+    return undefined;
+  }
+  return candidates[0];
 }
 
 /**
@@ -205,6 +251,21 @@ export function getSpellTargetRequirement(
       maxTargets: 1,
       validTargetIds: valid,
       prompt: 'Choose a creature with power 6000 or less to destroy.'
+    };
+  }
+
+  // 1f2. Chains of Sacrifice: Destroy up to 2 opponent creatures (then destroy 1 of your own)
+  if (nameLower.includes('chains of sacrifice')) {
+    const choosable = gameState
+      ? getChoosableOpponentCreatures(gameState, casterOrOpponentState as PlayerId)
+      : choosableOpp;
+    const valid = choosable.map((c) => c.instanceId);
+    return {
+      requiresTarget: valid.length > 0,
+      minTargets: 0,
+      maxTargets: 2,
+      validTargetIds: valid,
+      prompt: 'Choose up to 2 opponent creatures to destroy.'
     };
   }
 

@@ -3,6 +3,7 @@ import type {
   GameAction,
   PlayerId,
   CardInstance,
+  CreatureInstance,
   AttackTarget
 } from './types.ts';
 import { canPayManaCost, getEffectiveManaCost } from './mana.ts';
@@ -15,11 +16,12 @@ import {
 } from './evolution.ts';
 import {
   getCreatureEffectivePower,
+  hasCreatureBlocker,
   hasCreatureSlayer,
   getCreatureBreakerCount,
   canCreatureAttack
 } from './combat.ts';
-import { getSpellTargetRequirement } from './targeting.ts';
+import { getSpellTargetRequirement, isUntargetableByOpponent } from './targeting.ts';
 import { canCastSpell } from './spells.ts';
 import { canActivateTapAbility } from './tapAbilities.ts';
 import { shouldAiActivateSilentSkill } from './advancedMechanics.ts';
@@ -78,6 +80,67 @@ function shouldAiSkipSpell(
     }
   }
 
+  return false;
+}
+
+/**
+ * Evaluates whether the AI should activate a creature's `$tap` ability, skipping targeted tap abilities
+ * when the opponent only controls untargetable creatures.
+ */
+export function shouldUseTapAbility(
+  state: GameState,
+  creature: CreatureInstance,
+  aiPlayer: PlayerId
+): boolean {
+  if (!canActivateTapAbility(state, creature, aiPlayer).valid) return false;
+  const defendingPlayer: PlayerId = aiPlayer === 'player' ? 'opponent' : 'player';
+  const aiState = state.players[aiPlayer];
+  const oppState = state.players[defendingPlayer];
+  const n = getCardCapabilities(creature.card).nameLower;
+  if (
+    n.includes('kachua') &&
+    aiState.deck.some((d) =>
+      (d.card.races || []).some((r) => /dragon/i.test(r) && !/dragonoid/i.test(r))
+    )
+  ) {
+    return true;
+  }
+  if (n.includes('charmilia') && aiState.deck.some((d) => d.card.type.includes('Creature'))) {
+    return true;
+  }
+  if (n.includes('neon cluster') && aiState.deck.length > 3) return true;
+  if (n.includes('tank mutant') && oppState.battleZone.length > 0) return true;
+  if (n.includes('aeropica') && oppState.battleZone.some((o) => !isUntargetableByOpponent(o))) {
+    return true;
+  }
+  if (
+    n.includes("kipo's contraption") &&
+    oppState.battleZone.some(
+      (o) =>
+        !isUntargetableByOpponent(o) &&
+        getCreatureEffectivePower(
+          o,
+          false,
+          oppState,
+          aiState,
+          state.activePlayer !== o.owner,
+          state
+        ) <= 2000
+    )
+  ) {
+    return true;
+  }
+  if (
+    n.includes("rikabu's screwdriver") &&
+    oppState.battleZone.some(
+      (o) =>
+        !isUntargetableByOpponent(o) &&
+        hasCreatureBlocker(o, oppState.battleZone, aiState.battleZone, oppState)
+    )
+  ) {
+    return true;
+  }
+  if (n.includes('mighty bandit') && aiState.battleZone.length >= 2) return true;
   return false;
 }
 
@@ -247,8 +310,9 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
 
         // Creature Shield Trigger: pick best opponent target if CIP accepts one
         let targets: string[] | undefined;
-        if (oppState.battleZone.length > 0) {
-          const sortedOpp = [...oppState.battleZone].sort(
+        const choosableOpp = oppState.battleZone.filter((c) => !isUntargetableByOpponent(c));
+        if (choosableOpp.length > 0) {
+          const sortedOpp = [...choosableOpp].sort(
             (a, b) =>
               getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state) -
               getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state)
@@ -581,26 +645,9 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
       );
 
       if (!hasMandatoryPending) {
-        const tapCandidate = aiState.battleZone.find((c) => {
-          if (!canActivateTapAbility(state, c, aiPlayer).valid) return false;
-          const n = getCardCapabilities(c.card).nameLower;
-          if (n.includes('kachua') && aiState.deck.some((d) => (d.card.races || []).some((r) => /dragon/i.test(r) && !/dragonoid/i.test(r)))) return true;
-          if (n.includes('charmilia') && aiState.deck.some((d) => d.card.type.includes('Creature'))) return true;
-          if (n.includes('neon cluster') && aiState.deck.length > 3) return true;
-          if (n.includes('tank mutant') && oppState.battleZone.length > 0) return true;
-          if (n.includes('aeropica') && oppState.battleZone.length > 0) return true;
-          if (
-            n.includes("kipo's contraption") &&
-            oppState.battleZone.some(
-              (o) => getCreatureEffectivePower(o, false, oppState, aiState, state.activePlayer !== o.owner, state) <= 2000
-            )
-          ) {
-            return true;
-          }
-          if (n.includes("rikabu's screwdriver") && oppState.battleZone.some((o) => (o.card.rulesText || '').toLowerCase().includes('blocker'))) return true;
-          if (n.includes('mighty bandit') && aiState.battleZone.length >= 2) return true;
-          return false;
-        });
+        const tapCandidate = aiState.battleZone.find((c) =>
+          shouldUseTapAbility(state, c, aiPlayer)
+        );
         if (tapCandidate) {
           return {
             type: 'ACTIVATE_TAP_ABILITY',

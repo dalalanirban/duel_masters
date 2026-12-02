@@ -36,7 +36,11 @@ import {
   sendCreatureToTopOfDeck,
   sendOwnShieldToGraveyard
 } from './zones.ts';
-import { isUntargetableByOpponent } from './targeting.ts';
+import {
+  getChoosableOpponentCreatures,
+  isUntargetableByOpponent,
+  pickExplicitOrFirstTarget
+} from './targeting.ts';
 import { toManaCard } from './mana.ts';
 import {
   resolveWaveStrikerCIP,
@@ -68,7 +72,8 @@ function effPowerOf(state: GameState, c: CreatureInstance): number {
 }
 
 /**
- * Helper: puts a chosen opponent creature on top of its owner's deck or resolves Emeral/Wind Axe/etc.
+ * Helper: resolves explicit target IDs against `candidates` (skipping invalid/untargetable IDs),
+ * or picks the highest-effective-power candidate when no explicit `targets` were supplied.
  */
 function pickTargetByIdOrFallback(
   state: GameState,
@@ -76,12 +81,64 @@ function pickTargetByIdOrFallback(
   targets?: string[]
 ): CreatureInstance | undefined {
   if (candidates.length === 0) return undefined;
-  if (targets && targets.length > 0) {
-    const exact = candidates.find((c) => c.instanceId === targets[0]);
-    if (exact) return exact;
-  }
   const sorted = [...candidates].sort((a, b) => effPowerOf(state, b) - effPowerOf(state, a));
-  return sorted[0];
+  return pickExplicitOrFirstTarget(sorted, targets);
+}
+
+/**
+ * Resolves a "choose 1 opponent creature and tap it" trigger while excluding untargetable opponent creatures.
+ */
+function tapChoosableOpponentCreature(
+  state: GameState,
+  player: PlayerId,
+  sourceCardId: string,
+  sourceCardName: string,
+  prompt: string,
+  logSuffix: string,
+  targets?: string[]
+): GameState {
+  const opponent = getOpponentId(player);
+  const choosableOpp = getChoosableOpponentCreatures(state, player);
+  if (choosableOpp.length === 0) return state;
+
+  if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    const validIds = new Set(choosableOpp.map((c) => c.instanceId));
+    const opts = buildZoneOptions(state, opponent, ['battleZone'], (o) => validIds.has(o.instanceId));
+    return enqueueInteraction(state, {
+      type: 'ZONE_SELECTION',
+      player: 'player',
+      sourceCardId,
+      sourceCardName,
+      actionKind: 'PLAYER_TAP_OPP_BZ',
+      prompt,
+      options: opts,
+      minSelections: 0,
+      maxSelections: 1
+    });
+  }
+
+  const prioritized = [...choosableOpp].sort(
+    (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
+  );
+  const targetCreature = pickExplicitOrFirstTarget(prioritized, targets);
+  if (!targetCreature) return state;
+  const targetId = targetCreature.instanceId;
+
+  const oppBZ = state.players[opponent].battleZone;
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [opponent]: {
+        ...state.players[opponent],
+        battleZone: oppBZ.map((c) => (c.instanceId === targetId ? { ...c, isTapped: true } : c))
+      }
+    },
+    actionLog: [
+      ...state.actionLog,
+      `${player} tapped ${targetCreature?.card.name ?? 'opponent creature'} ${logSuffix}`
+    ]
+  };
 }
 
 // ============================================================================
@@ -131,43 +188,15 @@ export function triggerCIP(
         (isSurvivorCard(c.card) && /tap it/i.test(c.card.rulesText || ''))
     );
     if (hasRippleLotus) {
-      const oppBZ = survivorState.players[opponent].battleZone;
-      if (oppBZ.length > 0) {
-        if (player === 'player' && survivorState.interactiveHuman && !targets?.length) {
-          const opts = buildZoneOptions(survivorState, opponent, ['battleZone']);
-          survivorState = enqueueInteraction(survivorState, {
-            type: 'ZONE_SELECTION',
-            player: 'player',
-            sourceCardId: card.id,
-            sourceCardName: 'Ripple Lotus Q',
-            actionKind: 'PLAYER_TAP_OPP_BZ',
-            prompt: 'Ripple Lotus Q: Choose an opponent creature to tap (or Skip).',
-            options: opts,
-            minSelections: 0,
-            maxSelections: 1
-          });
-        } else {
-          let targetId = targets?.find((tid) => oppBZ.some((c) => c.instanceId === tid));
-          if (!targetId) {
-            targetId = oppBZ.find((c) => !c.isTapped)?.instanceId || oppBZ[0].instanceId;
-          }
-          const targetCreature = oppBZ.find((c) => c.instanceId === targetId);
-          survivorState = {
-            ...survivorState,
-            players: {
-              ...survivorState.players,
-              [opponent]: {
-                ...survivorState.players[opponent],
-                battleZone: oppBZ.map((c) => (c.instanceId === targetId ? { ...c, isTapped: true } : c))
-              }
-            },
-            actionLog: [
-              ...survivorState.actionLog,
-              `${player} tapped ${targetCreature?.card.name ?? 'opponent creature'} with Survivor ability.`
-            ]
-          };
-        }
-      }
+      survivorState = tapChoosableOpponentCreature(
+        survivorState,
+        player,
+        card.id,
+        'Ripple Lotus Q',
+        'Ripple Lotus Q: Choose an opponent creature to tap (or Skip).',
+        'with Survivor ability.',
+        targets
+      );
     }
 
     // Forbos, Sanctum Guardian Q: search deck for a spell to hand
@@ -283,7 +312,7 @@ export function triggerCIP(
   // 0c. Wind Axe, the Warrior Savage: Destroy 1 opponent blocker + ramp top deck to mana
   if (cardName.includes('wind axe')) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const oppBlockers = oppBZ.filter((c) =>
+    const oppBlockers = getChoosableOpponentCreatures(nextState, player, (c) =>
       hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
     );
     if (player === 'player' && nextState.interactiveHuman && !targets?.length && oppBlockers.length > 0) {
@@ -312,9 +341,12 @@ export function triggerCIP(
 
   // 0d. Corile (DM-02): Choose one opponent creature and put it ON TOP OF HIS DECK (NOT hand!)
   if (cardName.includes('corile') || /put it on top of his deck/i.test(rules)) {
-    const oppBZ = nextState.players[opponent].battleZone;
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length && oppBZ.length > 0) {
-      const opts = buildZoneOptions(nextState, opponent, ['battleZone']);
+    const choosableOpp = getChoosableOpponentCreatures(nextState, player);
+    if (player === 'player' && nextState.interactiveHuman && !targets?.length && choosableOpp.length > 0) {
+      const validIds = new Set(choosableOpp.map((c) => c.instanceId));
+      const opts = buildZoneOptions(nextState, opponent, ['battleZone'], (o) =>
+        validIds.has(o.instanceId)
+      );
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -327,7 +359,7 @@ export function triggerCIP(
         maxSelections: 1
       });
     }
-    const chosen = pickTargetByIdOrFallback(nextState, oppBZ, targets);
+    const chosen = pickTargetByIdOrFallback(nextState, choosableOpp, targets);
     if (chosen) {
       return sendCreatureToTopOfDeck(nextState, chosen.instanceId);
     }
@@ -505,12 +537,18 @@ export function triggerCIP(
       bounceCount = 2;
     }
 
+    const choosableOpp = getChoosableOpponentCreatures(nextState, player);
     let targetsToBounce: string[] = [];
     if (targets && targets.length > 0) {
-      targetsToBounce = targets.slice(0, bounceCount);
+      const allLegalIds = new Set([
+        ...choosableOpp.map((c) => c.instanceId),
+        ...nextState.players[player].battleZone.map((c) => c.instanceId)
+      ]);
+      targetsToBounce = targets.filter((id) => allLegalIds.has(id)).slice(0, bounceCount);
     } else if (player === 'player' && nextState.interactiveHuman) {
+      const choosableOppIds = new Set(choosableOpp.map((c) => c.instanceId));
       const bzOpts = [
-        ...buildZoneOptions(nextState, opponent, ['battleZone']),
+        ...buildZoneOptions(nextState, opponent, ['battleZone'], (o) => choosableOppIds.has(o.instanceId)),
         ...buildZoneOptions(nextState, player, ['battleZone'])
       ];
       if (bzOpts.length > 0) {
@@ -528,9 +566,8 @@ export function triggerCIP(
       }
       return nextState;
     } else {
-      const opponentBZ = nextState.players[opponent].battleZone;
-      if (opponentBZ.length > 0) {
-        const sorted = [...opponentBZ].sort((a, b) => effPowerOf(nextState, b) - effPowerOf(nextState, a));
+      if (choosableOpp.length > 0) {
+        const sorted = [...choosableOpp].sort((a, b) => effPowerOf(nextState, b) - effPowerOf(nextState, a));
         targetsToBounce = sorted.slice(0, bounceCount).map((c) => c.instanceId);
       }
     }
@@ -550,45 +587,15 @@ export function triggerCIP(
       /when you put this creature into the battle zone.*choose (?:1|one) of your opponent's creatures .* and tap it/i
     );
   if (cardName.includes('miele') || cardName.includes('kolon') || Boolean(tapMatch)) {
-    const opponentBZ = nextState.players[opponent].battleZone;
-    if (opponentBZ.length === 0) return nextState;
-
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(nextState, opponent, ['battleZone']);
-      return enqueueInteraction(nextState, {
-        type: 'ZONE_SELECTION',
-        player: 'player',
-        sourceCardId: card.id,
-        sourceCardName: card.name,
-        actionKind: 'PLAYER_TAP_OPP_BZ',
-        prompt: `${card.name}: Choose 1 opponent creature to tap (or Skip).`,
-        options: opts,
-        minSelections: 0,
-        maxSelections: 1
-      });
-    }
-
-    let targetId = targets?.find((tid) => opponentBZ.some((c) => c.instanceId === tid));
-    if (!targetId) {
-      targetId = opponentBZ.find((c) => !c.isTapped)?.instanceId || opponentBZ[0].instanceId;
-    }
-    const targetCreature = opponentBZ.find((c) => c.instanceId === targetId);
-    return {
-      ...nextState,
-      players: {
-        ...nextState.players,
-        [opponent]: {
-          ...nextState.players[opponent],
-          battleZone: opponentBZ.map((c) =>
-            c.instanceId === targetId ? { ...c, isTapped: true } : c
-          )
-        }
-      },
-      actionLog: [
-        ...nextState.actionLog,
-        `${player} tapped ${targetCreature?.card.name ?? 'opponent creature'} with ${card.name}.`
-      ]
-    };
+    return tapChoosableOpponentCreature(
+      nextState,
+      player,
+      card.id,
+      card.name,
+      `${card.name}: Choose 1 opponent creature to tap (or Skip).`,
+      `with ${card.name}.`,
+      targets
+    );
   }
 
   // 3. Fortress Shell (DM-02): Choose up to 2 cards in opponent's mana zone and put them into graveyard
@@ -1115,7 +1122,7 @@ export function triggerCIP(
         .sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))
         .slice(0, 2);
       const putSet = new Set(sorted.map((s) => s.instanceId));
-      const summoned = sorted.map((s) => ({
+      const summoned: CreatureInstance[] = sorted.map((s) => ({
         instanceId: s.instanceId,
         card: s.card,
         owner: opponent,
@@ -1134,6 +1141,9 @@ export function triggerCIP(
           }
         }
       };
+      for (const s of summoned) {
+        nextState = triggerCIP(nextState, opponent, s);
+      }
     }
     return nextState;
   }
@@ -1449,7 +1459,7 @@ export function triggerAttack(
   );
   if (destroyBlockerMatch) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const oppBlockers = oppBZ.filter((c) =>
+    const oppBlockers = getChoosableOpponentCreatures(nextState, player, (c) =>
       hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
     );
     const chosen = pickTargetByIdOrFallback(nextState, oppBlockers);
@@ -1465,7 +1475,9 @@ export function triggerAttack(
     (nameLower.includes('gatling skyterror') && /destroy/i.test(rules))
   ) {
     const maxPower = destroyPowerMatch ? parseInt(destroyPowerMatch[1], 10) : 2000;
-    const validOpponents = nextState.players[opponent].battleZone.filter(
+    const validOpponents = getChoosableOpponentCreatures(
+      nextState,
+      player,
       (c) => effPowerOf(nextState, c) <= maxPower
     );
     const chosen = pickTargetByIdOrFallback(nextState, validOpponents);
@@ -1478,7 +1490,7 @@ export function triggerAttack(
   );
   if (tapOnAttackMatch) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const untapped = oppBZ.filter((c) => !c.isTapped);
+    const untapped = getChoosableOpponentCreatures(nextState, player, (c) => !c.isTapped);
     if (untapped.length > 0) {
       let candidates = untapped;
       if (/darkness or fire/i.test(rules)) {
@@ -1602,8 +1614,12 @@ export function triggerAttack(
   // 8b. Storm Wrangler: "Whenever this creature attacks, you may choose one of your opponent's untapped creatures that has 'blocker.' This turn, that creature blocks this creature if able and this creature can't be blocked by other creatures."
   if (nameLower.includes('storm wrangler')) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const oppUntappedBlockers = oppBZ.filter(
-      (c) => !c.isTapped && hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
+    const oppUntappedBlockers = getChoosableOpponentCreatures(
+      nextState,
+      player,
+      (c) =>
+        !c.isTapped &&
+        hasCreatureBlocker(c, oppBZ, nextState.players[player].battleZone, nextState.players[opponent])
     );
     if (oppUntappedBlockers.length > 0) {
       if (player === 'player' && nextState.interactiveHuman) {
@@ -2494,8 +2510,11 @@ export function triggerUnblocked(
   }
 
   if (target.type !== 'creature') {
-    if (attName.includes('tentacle cluster') && nextState.players[defendingPlayer].battleZone.length > 0) {
-      nextState = bounceCreature(nextState, nextState.players[defendingPlayer].battleZone[0].instanceId);
+    if (attName.includes('tentacle cluster')) {
+      const choosableOpp = getChoosableOpponentCreatures(nextState, attackingPlayer);
+      if (choosableOpp.length > 0) {
+        nextState = bounceCreature(nextState, choosableOpp[0].instanceId);
+      }
     }
     if (attName.includes('trixo') && nextState.players[defendingPlayer].battleZone.length > 0) {
       if (defendingPlayer === 'player' && nextState.interactiveHuman) {
@@ -2546,9 +2565,11 @@ export function triggerUnblocked(
       }
     }
     if (attName.includes('shock trooper mykee')) {
-      const small = nextState.players[defendingPlayer].battleZone.find(
+      const small = getChoosableOpponentCreatures(
+        nextState,
+        attackingPlayer,
         (c) => effPowerOf(nextState, c) <= 3000
-      );
+      )[0];
       if (small) nextState = destroyCreature(nextState, small.instanceId);
     }
     if (attName.includes('cavern raider')) {

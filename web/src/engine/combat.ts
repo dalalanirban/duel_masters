@@ -48,6 +48,7 @@ import {
   incrementSpellsCastCount
 } from './spellWatchers.ts';
 import { triggerAttack, triggerBlocked, triggerUnblocked } from './triggers.ts';
+import { toManaCard } from './mana.ts';
 import { resolveSpellEffect, isChargerSpell, resolveCreatureCIPEffect } from './spells.ts';
 
 export {
@@ -1006,11 +1007,7 @@ export function resolveShieldTrigger(
           ...curPlayerState,
           manaZone: [
             ...curPlayerState.manaZone,
-            {
-              instanceId: trigger.shieldId,
-              card: trigger.card,
-              isTapped: false
-            }
+            toManaCard({ instanceId: trigger.shieldId, card: trigger.card })
           ]
         }
       : {

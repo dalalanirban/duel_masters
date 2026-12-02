@@ -32,9 +32,9 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 | [mana.ts](file:///d:/Duel_Masters/web/src/engine/mana.ts) | Cost calculation, multi-civ tapped entry, manual mana staging (`toggleManaTap`), interactive payment validation (`validateManualManaSelection`), spent lock enforcement, distinct dual-civ validation |
 | [continuous.ts](file:///d:/Duel_Masters/web/src/engine/continuous.ts) | Continuous power modifiers, Power Attacker, Stealth, Slayer, Speed Attacker, Blocker, Breaker count, Wave Striker, Turbo Rush, Survivor aura sharing |
 | [replacements.ts](file:///d:/Duel_Masters/web/src/engine/replacements.ts) | Saver matching, Madness discard replacement, Shield Burn (`Bolmeteus` / `Death Phoenix`), `flattenEvolutionStack`, Vortex `separateEvolutionUnderlyingCreatures` |
-| [targeting.ts](file:///d:/Duel_Masters/web/src/engine/targeting.ts) | Declarative spell & ability target filtering and legality validation |
-| [zoneOps.ts](file:///d:/Duel_Masters/web/src/engine/zoneOps.ts) | Draw, discard, deck ramp, shield break/burn, `Pulsar Tree` / `Nastasha` shield sacrifice, `Kyuroro` / `Meloppe` defender shield choice, `DECK_SEARCH` & graveyard salvage |
-| [boardRemoval.ts](file:///d:/Duel_Masters/web/src/engine/boardRemoval.ts) | Unified destruction/bounce/mana/deck/shield exits with nested evolution stack movement, leave-BZ triggers, and batch pause for interactive Savers |
+| [targeting.ts](file:///d:/Duel_Masters/web/src/engine/targeting.ts) | Declarative spell & ability target filtering and legality validation (`isUntargetableByOpponent`, `isLegalOpponentTarget`, `getChoosableOpponentCreatures`, `pickExplicitOrFirstTarget`, `Chains of Sacrifice`) |
+| [zoneOps.ts](file:///d:/Duel_Masters/web/src/engine/zoneOps.ts) | Draw, discard (`discardHandCardsByIndices`, `discardAllHandCards`), deck ramp, shield break/burn, `sendOwnShieldToGraveyard` (`targetShieldIds`), `Pulsar Tree` / `Nastasha` shield sacrifice, `Kyuroro` / `Meloppe` defender shield choice, `DECK_SEARCH` & graveyard salvage |
+| [boardRemoval.ts](file:///d:/Duel_Masters/web/src/engine/boardRemoval.ts) | Unified destruction/bounce/mana/deck/shield exits with nested evolution stack movement, leave-BZ triggers, `destroyOpponentCreaturesByMaxPower`, and batch pause for interactive Savers |
 | [zones.ts](file:///d:/Duel_Masters/web/src/engine/zones.ts) | Unified export boundary combining `zoneOps.ts` and `boardRemoval.ts` |
 | [triggers.ts](file:///d:/Duel_Masters/web/src/engine/triggers.ts) | Come-into-play (`triggerCIP`), `triggerAttack`, `triggerBlocked`, `triggerUnblocked`, and `triggerEndTurn` |
 | [tapAbilities.ts](file:///d:/Duel_Masters/web/src/engine/tapAbilities.ts) | `hasTapAbility`, `canActivateTapAbility`, and `resolveTapAbility` covering all 41 `$tap` creatures (incl. choose-a-race and Kachua Dragon summons) |
@@ -93,6 +93,11 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 - **`THREE.GLSL3` Shaders, Cached Anchors & Anime Cut-Ins** ([ThreeVfxStage.tsx](file:///d:/Duel_Masters/web/src/vfx/ThreeVfxStage.tsx), [shaders.ts](file:///d:/Duel_Masters/web/src/vfx/shaders.ts), [anchorRegistry.ts](file:///d:/Duel_Masters/web/src/vfx/anchorRegistry.ts), [TraumaViewport.tsx](file:///d:/Duel_Masters/web/src/components/duel/TraumaViewport.tsx), [AnimeCutInOverlay.tsx](file:///d:/Duel_Masters/web/src/components/duel/AnimeCutInOverlay.tsx)): Pooled ES 3.00 shaders (`SummonPortal`, `EnergyBeam`, `FresnelShield`, `ParticleGlow`), canvas-local `[data-vfx-id]` caching (`0` DOM layout reads in `rAF`), `hitStopMs` freeze frames, auto-sleeping `setAnimationLoop(null)`, and diagonal card-scan anime Cut-Ins.
 - **Ergonomic Arena, `Peek Board` & Log Severity Tiers**: Collapsed duel navbar + corner `UtilityCornerPill`, `MidlineControlAnchor`, reserved `PlayerClockBadge` (`--:--`), collapsible mobile Mana Strip, ornate SVG `CardBack`, timer-safe `Peek Board` restore pills with safe battlefield inspection across `BlockerModal` / `TriggerModal` / `ZoneSelectionModal` / `OptionalChoiceModal`, and `classifyLogSeverity` tiers with collapsed rail unread indicator ([duelLogParser.ts](file:///d:/Duel_Masters/web/src/components/duel/duelLogParser.ts), [DuelLogPane.tsx](file:///d:/Duel_Masters/web/src/components/duel/DuelLogPane.tsx)).
 
+### 2.8 Canonical Primitive Consolidation Contracts
+- **Opponent Untargetability Boundaries (`targeting.ts`, `spells.ts`, `triggers.ts`, `tapAbilities.ts`, `advancedMechanics.ts`, `ai.ts`, `reducer.ts`)**: `isUntargetableByOpponent` strictly protects creatures that cannot be chosen by opponent spells or abilities (*Petrova, Channeler of Suns*, *Yuliana, Channeler of Suns*, *Warlord Ailzonius*), while keeping attack/block-only restrictions (*Kooc Pollon*, etc.), `"opponent chooses"` effects (*Proclamation of Death*, *Swamp Worm*, *Hazaria*, *Crisis Boulder*, *Static Warp*, *Rothus*, *Miraculous Plague* mana burn), and non-targeting mass wipes (*Holy Awe*, *Burst Shot*, *Ballom*, *King Tsunami*) unaffected. Explicit target calls against untargetable opponent creatures throw cleanly; interactive/AI fallbacks exclude them via `getChoosableOpponentCreatures` / `pickExplicitOrFirstTarget` without self-bouncing on zero-target boards.
+- **Canonical Madness Discard Timing (`zoneOps.ts`, `boardRemoval.ts`, `advancedMechanics.ts`, `zoneSelection.ts`)**: *Gigaclaws*, *Death Phoenix*, and `OPPONENT_DISCARD_HAND` / `PLAYER_DISCARD_FROM_HAND` route through `discardAllHandCards` -> `discardHandCardsByIndices`, putting opponent-turn discarded Madness creatures into the battle zone with `summonedTurn: (state.turn ?? 1) - 1` while sending own-turn self-discards to the graveyard.
+- **Interactive Self-Shield Burn, Charger ST & AI CIP Continuity (`zoneOps.ts`, `spells.ts`, `zoneSelection.ts`, `combat.ts`, `triggers.ts`)**: *Volcanic Arrows*, *Searing Wave*, and *Snake Attack* route own-shield sacrifice through `sendOwnShieldToGraveyard(state, owner, sourceCard, targetShieldIds?)` (`PLAYER_SHIELD_TO_GY` with `hideCards: true` for multi-shield interactive human casts, synchronous explicit-shield / 1-shield / AI resolution otherwise), preserving *Searing Wave*'s follow-up `<= 3000` wipe via `destroyOpponentCreaturesByMaxPower`. Shield Trigger Chargers enter `manaZone` via `toManaCard`, and *Stratosphere Giant*'s AI branch invokes `triggerCIP` for each summoned Dragon. See [2026-12-02-engine-primitive-consolidation-design.md](superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md).
+
 ---
 
 ## 3. UI & Presentation Component Inventory
@@ -109,8 +114,11 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 ## 4. Verification & Knowledge Graph Maintenance
 
 ```bash
-# Run full test sweep (419 tests / 119 suites: engine + data + presentation + audio + VFX)
-node --test web/src/engine/tests/*.test.mjs web/src/data/cardLoader.test.mjs web/src/presentation/tests/*.test.mjs web/src/audio/tests/*.test.mjs web/src/vfx/tests/*.test.mjs
+# Run full test sweep (589 tests / 177 suites: engine + data + presentation + audio + VFX + utils)
+node --test "web/src/**/*.test.mjs"
+
+# Strict 890-unique-card (900-printing) effect & runtime parity audit
+node scripts/audit_card_effects.mjs --strict
 
 # Typecheck & Vite production bundle build (with isolated vendor-three split)
 npm --prefix web run build

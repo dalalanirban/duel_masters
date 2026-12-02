@@ -28,6 +28,7 @@ import {
   separateEvolutionUnderlyingCreatures
 } from './replacements.ts';
 import {
+  discardAllHandCards,
   discardHandCardsByIndices,
   discardRandomHandCards,
   drawCards,
@@ -65,24 +66,11 @@ export function triggerLeavesBattleZone(
     cardName.includes('death phoenix') ||
     /leaves the battle zone.*(?:your |you )?opponent discards (?:his|their) hand/i.test(rules)
   ) {
-    const opp = nextState.players[opponent];
-    if (opp.hand.length > 0) {
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [opponent]: {
-            ...opp,
-            hand: [],
-            graveyard: [...opp.graveyard, ...opp.hand]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `Death Phoenix triggered: ${opponent} discarded their entire hand to the graveyard!`
-        ]
-      };
-    }
+    nextState = discardAllHandCards(
+      nextState,
+      opponent,
+      `discarded entire hand (${creature.card.name})`
+    );
   }
 
   // Cruel Naga, Avatar of Fate: "When this creature leaves the battle Zone, destroy all creatures in the battle Zone."
@@ -1460,6 +1448,42 @@ export function destroyCreaturesBatch(
     }
   }
   return options?.skipZeroPowerCheck ? nextState : enforceZeroPowerDestruction(nextState);
+}
+
+/**
+ * Destroys all opponent creatures whose effective power is `<= maxPower` and logs the result
+ * (shared by Searing Wave synchronous wipe and deferred PLAYER_SHIELD_TO_GY / SEARING_WAVE_SHIELD wipe).
+ */
+export function destroyOpponentCreaturesByMaxPower(
+  state: GameState,
+  caster: PlayerId,
+  maxPower: number,
+  sourceCardName: string
+): GameState {
+  const opponent = getOpponentId(caster);
+  const casterNow = state.players[caster];
+  const oppNow = state.players[opponent];
+  const ids = oppNow.battleZone
+    .filter(
+      (c) =>
+        getCreatureEffectivePower(
+          c,
+          false,
+          oppNow,
+          casterNow,
+          state.activePlayer !== c.owner,
+          state
+        ) <= maxPower
+    )
+    .map((c) => c.instanceId);
+  const nextState = destroyCreaturesBatch(state, ids);
+  return {
+    ...nextState,
+    actionLog: [
+      ...nextState.actionLog,
+      `${caster} destroyed ${ids.length} opponent creature(s) with power ${maxPower} or less with ${sourceCardName}.`
+    ]
+  };
 }
 
 /**
