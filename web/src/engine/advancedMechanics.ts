@@ -13,7 +13,8 @@ import {
 } from './cardUtils.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
-import { runRegisteredCipHook } from './cardEffectRegistry.ts';
+import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
+import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
 import {
   isWaveStriker,
   isWaveStrikerConditionMet,
@@ -41,7 +42,6 @@ import {
   sendCreatureToManaZone,
   drawCards,
   salvageFromGraveyard,
-  searchDeckForCard,
   rampTopDeckToManaZone,
   breakOpponentShields,
   addShieldFromDeck,
@@ -49,7 +49,8 @@ import {
   discardHandCardsByIndices,
   discardRandomHandCards,
   makeShieldId,
-  moveOwnShieldsToHand
+  moveOwnShieldsToHand,
+  promptOrSearchDeckForCard
 } from './zones.ts';
 
 function effBzPower(state: GameState, c: CreatureInstance): number {
@@ -363,7 +364,14 @@ export function resolveTurboRushOnAttack(
   }
 
   if (nameLower.includes('vikorakys')) {
-    return searchDeckForCard(state, player, () => true, 'hand', { shuffleAfter: true });
+    return promptOrSearchDeckForCard(
+      state,
+      player,
+      attacker.card.name,
+      'Any card',
+      () => true,
+      'hand'
+    );
   }
 
   if (nameLower.includes('migalo')) {
@@ -581,7 +589,15 @@ export function resolveSilentSkill(
   }
 
   if (nameLower.includes('sporeblast erengi')) {
-    return searchDeckForCard(nextState, player, (c) => c.type.includes('Creature'), 'hand', { shuffleAfter: true });
+    return promptOrSearchDeckForCard(
+      nextState,
+      player,
+      targetCreature.card.name,
+      'Creature',
+      (c) => c.type.includes('Creature'),
+      'hand',
+      { targets }
+    );
   }
 
   if (nameLower.includes('soderlight')) {
@@ -624,27 +640,107 @@ export function resolveSilentSkill(
   }
 
   if (nameLower.includes('gigamente')) {
-    return salvageFromGraveyard(nextState, player, (c) => c.type.includes('Creature'), 'hand');
+    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+      const gyOpts = buildZoneOptions(nextState, 'player', ['graveyard'], (o) =>
+        o.card.type.includes('Creature')
+      );
+      if (gyOpts.length > 0) {
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: targetCreature.card.id,
+          sourceCardName: targetCreature.card.name,
+          actionKind: 'PLAYER_SALVAGE_GY',
+          prompt: `${targetCreature.card.name}: Return a creature from your graveyard to your hand?`,
+          options: gyOpts,
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+    }
+    return salvageFromGraveyard(nextState, player, (c) => c.type.includes('Creature'), 'hand', {
+      pickMostRecent: true,
+      specificInstanceId: targets?.[0]
+    });
   }
 
   if (nameLower.includes('pinpoint lunatron')) {
     const choosableOpp = getChoosableOpponentCreatures(nextState, player);
     const oppMana = nextState.players[opponent].manaZone;
-    let chosenMana: (typeof oppMana)[number] | undefined;
+    const ownMana = nextState.players[player].manaZone;
+
+    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+      const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+      const allOpts = [
+        ...buildZoneOptions(nextState, opponent, ['battleZone'], (o) => oppIds.has(o.instanceId)),
+        ...buildZoneOptions(nextState, opponent, ['manaZone']),
+        ...buildZoneOptions(nextState, 'player', ['battleZone']),
+        ...buildZoneOptions(nextState, 'player', ['manaZone'])
+      ];
+      if (allOpts.length > 0) {
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: targetCreature.card.id,
+          sourceCardName: targetCreature.card.name,
+          actionKind: 'OPPONENT_MANA_TO_HAND',
+          prompt: `${targetCreature.card.name}: Choose a creature in the battle zone or a card in either player's mana zone to return to its owner's hand.`,
+          options: allOpts,
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+      return nextState;
+    }
 
     if (targets && targets.length > 0) {
       const legalBZ = [...choosableOpp, ...nextState.players[player].battleZone];
-      const targetBZId = pickExplicitOrFirstTarget(legalBZ, targets)?.instanceId;
-      if (targetBZId) {
-        return bounceCreature(nextState, targetBZId);
+      const exactBZ = legalBZ.find((c) => targets.includes(c.instanceId));
+      if (exactBZ) {
+        return bounceCreature(nextState, exactBZ.instanceId);
       }
-      chosenMana = oppMana.find((m) => targets.includes(m.instanceId));
-    } else if (choosableOpp.length > 0) {
-      return bounceCreature(nextState, choosableOpp[0].instanceId);
-    } else {
-      chosenMana = oppMana[0];
+      const exactOppMana = oppMana.find((m) => targets.includes(m.instanceId));
+      if (exactOppMana) {
+        return {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [opponent]: {
+              ...nextState.players[opponent],
+              manaZone: oppMana.filter((m) => m.instanceId !== exactOppMana.instanceId),
+              hand: [
+                ...nextState.players[opponent].hand,
+                { instanceId: exactOppMana.instanceId, card: exactOppMana.card, owner: opponent }
+              ]
+            }
+          }
+        };
+      }
+      const exactOwnMana = ownMana.find((m) => targets.includes(m.instanceId));
+      if (exactOwnMana) {
+        return {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...nextState.players[player],
+              manaZone: ownMana.filter((m) => m.instanceId !== exactOwnMana.instanceId),
+              hand: [
+                ...nextState.players[player].hand,
+                { instanceId: exactOwnMana.instanceId, card: exactOwnMana.card, owner: player }
+              ]
+            }
+          }
+        };
+      }
+      return nextState;
     }
 
+    if (choosableOpp.length > 0) {
+      return bounceCreature(nextState, choosableOpp[0].instanceId);
+    }
+
+    const chosenMana = oppMana[0];
     if (chosenMana) {
       return {
         ...nextState,
@@ -828,7 +924,8 @@ export function resolveSilentSkill(
   if (nameLower.includes('rollicking totem') || nameLower.includes('royal durian')) {
     const pS = nextState.players[player];
     const dragons = pS.manaZone.filter(
-      (m) => m.card.type === 'Creature' && !m.card.isEvolution && hasDragonRace(getCardRaces(m.card))
+      (m) =>
+        hasDragonRace(getCardRaces(m.card)) && canPutHandCreatureIntoBZ(m.card, pS.battleZone)
     );
     if (dragons.length === 0) return nextState;
     if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
@@ -848,30 +945,14 @@ export function resolveSilentSkill(
     const picked =
       (targets?.[0] && dragons.find((d) => d.instanceId === targets[0])) ||
       [...dragons].sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))[0];
-    const placed: CreatureInstance = {
-      instanceId: picked.instanceId,
-      card: picked.card,
-      owner: player,
-      isTapped: false,
-      summonedTurn: nextState.turn,
-      powerModifier: 0
-    };
-    const afterPut: GameState = {
-      ...nextState,
-      players: {
-        ...nextState.players,
-        [player]: {
-          ...pS,
-          manaZone: pS.manaZone.filter((m) => m.instanceId !== picked.instanceId),
-          battleZone: [...pS.battleZone, placed]
-        }
-      },
-      actionLog: [
-        ...nextState.actionLog,
-        `Silent Skill: ${targetCreature.card.name} put ${picked.card.name} from mana zone into the battle zone!`
-      ]
-    };
-    return runRegisteredCipHook(afterPut, player, placed);
+    return putCardFromZoneIntoBZWithBait(
+      nextState,
+      player,
+      picked,
+      'manaZone',
+      targetCreature.card.id,
+      targetCreature.card.name
+    );
   }
 
   return nextState;
@@ -943,7 +1024,7 @@ export function shouldAiActivateSilentSkill(
   }
   if (n.includes('rollicking totem') || n.includes('royal durian')) {
     return p.manaZone.some(
-      (m) => m.card.type === 'Creature' && !m.card.isEvolution && hasDragonRace(getCardRaces(m.card))
+      (m) => hasDragonRace(getCardRaces(m.card)) && canPutHandCreatureIntoBZ(m.card, p.battleZone)
     );
   }
   return true;

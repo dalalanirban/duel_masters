@@ -580,6 +580,55 @@ function shouldDestroyAfterBattle(
   return false;
 }
 
+function resolveMiracleQuestAfterAttack(
+  state: GameState,
+  activeId: PlayerId,
+  attackerId: string
+): GameState {
+  const activeState = state.players[activeId];
+  const brokenByThisAttacker = activeState.tempShieldsBrokenByAttacker?.[attackerId] || 0;
+  const drawPerShield = activeState.tempDrawPerShieldBrokenOnAttack || 0;
+
+  let nextState = state;
+  if (activeState.tempShieldsBrokenByAttacker && attackerId in activeState.tempShieldsBrokenByAttacker) {
+    const restMap = { ...activeState.tempShieldsBrokenByAttacker };
+    delete restMap[attackerId];
+    nextState = {
+      ...state,
+      players: {
+        ...state.players,
+        [activeId]: {
+          ...activeState,
+          tempShieldsBrokenByAttacker: restMap
+        }
+      }
+    };
+  }
+
+  if (brokenByThisAttacker > 0 && drawPerShield > 0) {
+    const drawTotal = brokenByThisAttacker * drawPerShield;
+    if (
+      activeId === 'player' &&
+      nextState.interactiveHuman &&
+      nextState.players[activeId].deck.length > 0
+    ) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'OPTIONAL_CHOICE',
+        player: 'player',
+        sourceCardId: 'miracle-quest',
+        abilityName: 'Miracle Quest',
+        effectType: 'DRAW',
+        drawCount: drawTotal,
+        prompt: `Miracle Quest: ${brokenByThisAttacker} shield(s) broken by attack. Draw ${drawTotal} card(s)?`
+      });
+    } else {
+      nextState = drawCards(nextState, activeId, drawTotal);
+    }
+  }
+
+  return nextState;
+}
+
 /**
  * Resolves active combat once blocking is settled:
  * 1. Direct Attack -> immediate win if 0 unbroken shields.
@@ -664,7 +713,7 @@ export function resolveCombat(state: GameState): GameState {
         defCaps.noBattleOnBlock ||
         defCaps.noBattleWhenBlocked)
     ) {
-      return {
+      const skippedBattleState: GameState = {
         ...state,
         combatState: null,
         actionLog: [
@@ -672,6 +721,7 @@ export function resolveCombat(state: GameState): GameState {
           `${attacker.card.name} vs ${defender.card.name}: no battle happens.`
         ]
       };
+      return resolveMiracleQuestAfterAttack(skippedBattleState, activeId, attacker.instanceId);
     }
 
     const attPower = getCreatureEffectivePower(
@@ -850,7 +900,9 @@ export function resolveCombat(state: GameState): GameState {
       }
     }
 
-    return enforceZeroPowerDestruction(nextState);
+    return enforceZeroPowerDestruction(
+      resolveMiracleQuestAfterAttack(nextState, activeId, attacker.instanceId)
+    );
   }
 
   // Case 3: Shield Break
@@ -859,7 +911,7 @@ export function resolveCombat(state: GameState): GameState {
     const shieldsBefore = defendingPlayer.shields.filter((s) => !s.isBroken).length;
 
     if (shieldsBefore === 0) {
-      return { ...state, combatState: null };
+      return resolveMiracleQuestAfterAttack({ ...state, combatState: null }, activeId, attacker.instanceId);
     }
 
     const breakerCount = getCreatureBreakerCount(
@@ -888,14 +940,8 @@ export function resolveCombat(state: GameState): GameState {
       }
     );
 
-    const shieldsAfter = nextState.players[defendingId].shields.filter((s) => !s.isBroken).length;
-    const brokenCount = shieldsBefore - shieldsAfter;
-
-    // Miracle Quest: draw N cards per shield broken when creature finishes attacking
-    const drawPerShield = nextState.players[activeId].tempDrawPerShieldBrokenOnAttack || 0;
-    if (brokenCount > 0 && drawPerShield > 0) {
-      nextState = drawCards(nextState, activeId, brokenCount * drawPerShield);
-    }
+    // Miracle Quest: draw N cards per actual shield broken (ignores shield burns/saved shields)
+    nextState = resolveMiracleQuestAfterAttack(nextState, activeId, attacker.instanceId);
 
     // Marrow Ooze, the Twister: "When this creature attacks a player, destroy it after the attack."
     if (

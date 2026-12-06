@@ -114,6 +114,9 @@ export interface PlayerState {
   tempUnblockableCivsThisTurn?: Civilization[];
   spellsCastThisTurn?: number;
   cardsDrawnThisTurn?: number;
+  tempBrutalChargeStacks?: number;
+  actualShieldsBrokenCountThisTurn?: number;
+  tempShieldsBrokenByAttacker?: Record<string, number>;
 }
 
 export type CombatStage =
@@ -194,9 +197,11 @@ export interface OptionalChoiceInteraction {
     | 'PEEK_OPP_HAND_AND_DECK'
     | 'CAST_FREE_SPELL'
     | 'GIGABEROS_SACRIFICE_TWO'
+    | 'SNORK_LA_RETURN'
     | 'CUSTOM';
   drawCount?: number;
   validTargetIds?: string[];
+  returnedManaIds?: string[];
   freeSpellCard?: CardDefinition;
   freeSpellShieldId?: string;
   /** Optional contextual ids for interactive Saver / replacement / custom follow-ups */

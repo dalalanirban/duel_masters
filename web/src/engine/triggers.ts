@@ -31,13 +31,16 @@ import {
   discardRandomHandCards,
   drawCards,
   makeShieldId,
+  moveManaCardsToGraveyard,
   moveOwnShieldsToHand,
+  promptOrSearchDeckForCard,
   rampTopDeckToManaZone,
   salvageFromGraveyard,
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToTopOfDeck,
   sendOwnShieldToGraveyard,
+  shuffleDeckForPlayer,
   wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import {
@@ -210,26 +213,15 @@ export function triggerCIP(
         (isSurvivorCard(c.card) && /take a spell from your deck/i.test(c.card.rulesText || ''))
     );
     if (hasForbos) {
-      if (player === 'player' && !survivorState.pendingInteraction) {
-        const matchingIds = survivorState.players.player.deck
-          .filter((ci) => ci.card.type === 'Spell')
-          .map((ci) => ci.instanceId);
-        if (matchingIds.length > 0) {
-          survivorState = {
-            ...survivorState,
-            pendingInteraction: {
-              type: 'DECK_SEARCH',
-              player: 'player',
-              sourceCardName: 'Forbos, Sanctum Guardian Q',
-              filterDescription: 'Spell',
-              validCardInstanceIds: matchingIds,
-              destination: 'hand'
-            }
-          };
-        }
-      } else if (player !== 'player') {
-        survivorState = searchDeckForCard(survivorState, player, (c) => c.type === 'Spell', 'hand', { shuffleAfter: true });
-      }
+      survivorState = promptOrSearchDeckForCard(
+        survivorState,
+        player,
+        'Forbos, Sanctum Guardian Q',
+        'Spell',
+        (c) => c.type === 'Spell',
+        'hand',
+        { interactiveWhenUnset: true }
+      );
     }
 
     // Grave Worm Q: salvage a Survivor from graveyard to hand
@@ -266,26 +258,15 @@ export function triggerCIP(
         (isSurvivorCard(c.card) && /take a survivor from your deck/i.test(c.card.rulesText || ''))
     );
     if (hasFactoryShell) {
-      if (player === 'player' && !survivorState.pendingInteraction) {
-        const matchingIds = survivorState.players.player.deck
-          .filter((ci) => isSurvivorCard(ci.card))
-          .map((ci) => ci.instanceId);
-        if (matchingIds.length > 0) {
-          survivorState = {
-            ...survivorState,
-            pendingInteraction: {
-              type: 'DECK_SEARCH',
-              player: 'player',
-              sourceCardName: 'Factory Shell Q',
-              filterDescription: 'Survivor',
-              validCardInstanceIds: matchingIds,
-              destination: 'hand'
-            }
-          };
-        }
-      } else if (player !== 'player') {
-        survivorState = searchDeckForCard(survivorState, player, (c) => isSurvivorCard(c), 'hand', { shuffleAfter: true });
-      }
+      survivorState = promptOrSearchDeckForCard(
+        survivorState,
+        player,
+        'Factory Shell Q',
+        'Survivor',
+        (c) => isSurvivorCard(c),
+        'hand',
+        { interactiveWhenUnset: true }
+      );
     }
 
     if (
@@ -612,34 +593,20 @@ export function triggerCIP(
         prompt: `${card.name}: Choose up to 2 cards in your opponent's mana zone to put into his graveyard.`,
         options: oppManaOpts,
         minSelections: 0,
-        maxSelections: Math.min(2, oppManaOpts.length)
+        maxSelections: Math.min(2, oppManaOpts.length),
+        contextData: { causedByPlayer: player }
       });
     }
     const oppState = nextState.players[opponent];
     const targetIds =
       targets && targets.length > 0
-        ? new Set(targets.slice(0, 2))
-        : new Set(oppState.manaZone.slice(0, 2).map((m) => m.instanceId));
-    const burned = oppState.manaZone.filter((m) => targetIds.has(m.instanceId));
-    if (burned.length === 0) return nextState;
-    return {
-      ...nextState,
-      players: {
-        ...nextState.players,
-        [opponent]: {
-          ...oppState,
-          manaZone: oppState.manaZone.filter((m) => !targetIds.has(m.instanceId)),
-          graveyard: [
-            ...oppState.graveyard,
-            ...burned.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))
-          ]
-        }
-      },
-      actionLog: [
-        ...nextState.actionLog,
-        `${card.name}: ${opponent} put ${burned.length} card(s) from mana zone into graveyard.`
-      ]
-    };
+        ? targets.slice(0, 2)
+        : oppState.manaZone.slice(0, 2).map((m) => m.instanceId);
+    return moveManaCardsToGraveyard(nextState, opponent, targetIds, {
+      causedByPlayer: player,
+      sourceCardId: card.id,
+      sourceCardName: card.name
+    });
   }
 
   // 3b. Shield Burn CIP Effects (Gajirabute, Vile Centurion / Core-Crash Lizard / multi-shield burn)
@@ -763,10 +730,12 @@ export function triggerCIP(
     return addShieldFromDeck(nextState, player, 1);
   }
 
-  // 4. Mana Ramp CIP Effect (Bronze-Arm Tribe, Torcon)
-  const rampCountMatch = rules.match(
-    /when you put this creature into the battle zone.*put the top (?:(\d+) cards?|card) of your deck into your mana zone/i
-  );
+  // 4. Mana Ramp CIP Effect (Bronze-Arm Tribe, Torcon — exclude Wave Striker cards like Uncanny Turnip)
+  const rampCountMatch = !isWaveStriker(creature.card)
+    ? rules.match(
+        /when you put this creature into the battle zone.*put the top (?:(\d+) cards?|card) of your deck into your mana zone/i
+      )
+    : null;
   if (
     cardName.includes('bronze-arm tribe') ||
     cardName.includes('torcon') ||
@@ -784,12 +753,13 @@ export function triggerCIP(
         c.instanceId !== creature.instanceId &&
         getCreatureRaces(c).some((r) => normalizeRace(r) === 'cyberlord')
     );
-    return drawCards(nextState, player, hasOtherCyberLord ? 3 : 1);
+    if (!hasOtherCyberLord) return nextState;
+    return drawCards(nextState, player, 3);
   }
 
-  const drawCIPMatch = rules.match(
-    /when you put this creature into the battle zone.*draw (?:up to )?(?:a|1|(\d+)) cards?/i
-  );
+  const drawCIPMatch = !isWaveStriker(creature.card)
+    ? rules.match(/when you put this creature into the battle zone.*draw (?:up to )?(?:a|1|(\d+)) cards?/i)
+    : null;
   if (
     !cardName.includes('wily carpenter') &&
     !/then discard \d+ cards? from your hand/i.test(rules) &&
@@ -1123,7 +1093,10 @@ export function triggerCIP(
         maxSelections: gyOpts.length
       });
     }
-    return nextState;
+    return salvageFromGraveyard(nextState, player, isDragon, 'hand', {
+      pickMostRecent: true,
+      specificInstanceId: targets?.[0]
+    });
   }
 
   if (cardName.includes('stratosphere giant')) {
@@ -1186,18 +1159,11 @@ export function triggerCIP(
     }
     const pSelfAfter = nextState.players[player];
     if (pSelfAfter.manaZone.length > 0) {
-      const m0 = pSelfAfter.manaZone[0];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [player]: {
-            ...pSelfAfter,
-            manaZone: pSelfAfter.manaZone.slice(1),
-            graveyard: [...pSelfAfter.graveyard, { instanceId: m0.instanceId, card: m0.card, owner: player }]
-          }
-        }
-      };
+      nextState = moveManaCardsToGraveyard(nextState, player, [pSelfAfter.manaZone[0].instanceId], {
+        causedByPlayer: player,
+        sourceCardId: card.id,
+        sourceCardName: card.name
+      });
     }
     const pOpp = nextState.players[opponent];
     if (pOpp.battleZone.length > 0) {
@@ -1230,21 +1196,15 @@ export function triggerCIP(
           prompt: `${card.name}: Choose 1 card in your mana zone to put into your graveyard.`,
           options: buildZoneOptions(nextState, 'player', ['manaZone']),
           minSelections: 1,
-          maxSelections: 1
+          maxSelections: 1,
+          contextData: { causedByPlayer: player }
         });
       } else {
-        const m0 = pOppAfter.manaZone[0];
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [opponent]: {
-              ...pOppAfter,
-              manaZone: pOppAfter.manaZone.slice(1),
-              graveyard: [...pOppAfter.graveyard, { instanceId: m0.instanceId, card: m0.card, owner: opponent }]
-            }
-          }
-        };
+        nextState = moveManaCardsToGraveyard(nextState, opponent, [pOppAfter.manaZone[0].instanceId], {
+          causedByPlayer: player,
+          sourceCardId: card.id,
+          sourceCardName: card.name
+        });
       }
     }
     return nextState;
@@ -1314,28 +1274,17 @@ export function triggerAttack(
           prompt: `${attacker.card.name}: Choose up to ${burnCount} card(s) in opponent's mana zone to put into their graveyard.`,
           options: buildZoneOptions(nextState, opponent, ['manaZone']),
           minSelections: 0,
-          maxSelections: burnCount
+          maxSelections: burnCount,
+          contextData: { causedByPlayer: player }
         });
       } else {
-        const lostMana = oppState.manaZone.slice(0, burnCount);
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [opponent]: {
-              ...oppState,
-              manaZone: oppState.manaZone.slice(burnCount),
-              graveyard: [
-                ...oppState.graveyard,
-                ...lostMana.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))
-              ]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `Überdragon Bajula destroyed ${burnCount} card(s) in ${opponent}'s mana zone!`
-          ]
-        };
+        const lostIds = oppState.manaZone.slice(0, burnCount).map((m) => m.instanceId);
+        nextState = moveManaCardsToGraveyard(nextState, opponent, lostIds, {
+          causedByPlayer: player,
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          reasonLog: `Überdragon Bajula destroyed ${burnCount} card(s) in ${opponent}'s mana zone!`
+        });
       }
     }
   }
@@ -1371,39 +1320,80 @@ export function triggerAttack(
             prompt: 'Armored Warrior Quelos: Choose 1 non-Fire card in your mana zone to put into your graveyard.',
             options: nonFireOpts,
             minSelections: 1,
-            maxSelections: 1
+            maxSelections: 1,
+            contextData: { causedByPlayer: player }
           });
         } else {
-          const idx = ps.manaZone.findIndex((m) => !getCardCivilizations(m.card).includes('Fire'));
-          if (idx !== -1) {
-            const lost = ps.manaZone[idx];
-            nextState = {
-              ...nextState,
-              players: {
-                ...nextState.players,
-                [pid]: {
-                  ...ps,
-                  manaZone: ps.manaZone.filter((_, i) => i !== idx),
-                  graveyard: [...ps.graveyard, { instanceId: lost.instanceId, card: lost.card, owner: pid }]
-                }
-              },
-              actionLog: [...nextState.actionLog, `Quelos sent ${lost.card.name} from ${pid}'s mana zone to graveyard.`]
-            };
+          const lost = ps.manaZone.find((m) => !getCardCivilizations(m.card).includes('Fire'));
+          if (lost) {
+            nextState = moveManaCardsToGraveyard(nextState, pid, [lost.instanceId], {
+              causedByPlayer: player,
+              sourceCardId: attacker.card.id,
+              sourceCardName: attacker.card.name,
+              reasonLog: `Quelos sent ${lost.card.name} from ${pid}'s mana zone to graveyard.`
+            });
           }
         }
       }
     }
   }
 
-  // 1. On-Attack Card Draw
-  const drawMatch = rules.match(
-    /whenever this creature attacks.*(?:you may )?draw (?:up to )?(?:a|1|(\d+)) cards?/i
-  );
+  // 1. On-Attack Card Draw (Chaos Fish, Aqua Grappler, then standard draw triggers)
+  if (nameLower.includes('chaos fish')) {
+    const otherWaterCount = nextState.players[player].battleZone.filter(
+      (c) => c.instanceId !== attacker.instanceId && getCardCivilizations(c.card).includes('Water')
+    ).length;
+    if (otherWaterCount > 0) {
+      if (player === 'player' && nextState.interactiveHuman && nextState.players[player].deck.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceInstanceId: attacker.instanceId,
+          abilityName: attacker.card.name,
+          effectType: 'DRAW',
+          drawCount: otherWaterCount,
+          prompt: `${attacker.card.name}: Draw ${otherWaterCount} card(s) for your other Water creatures?`
+        });
+      } else {
+        nextState = drawCards(nextState, player, otherWaterCount);
+      }
+    }
+  } else if (nameLower.includes('aqua grappler')) {
+    const otherTappedCount = nextState.players[player].battleZone.filter(
+      (c) => c.instanceId !== attacker.instanceId && c.isTapped
+    ).length;
+    if (otherTappedCount > 0) {
+      if (player === 'player' && nextState.interactiveHuman && nextState.players[player].deck.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceInstanceId: attacker.instanceId,
+          abilityName: attacker.card.name,
+          effectType: 'DRAW',
+          drawCount: otherTappedCount,
+          prompt: `${attacker.card.name}: Draw ${otherTappedCount} card(s) for your other tapped creatures?`
+        });
+      } else {
+        nextState = drawCards(nextState, player, otherTappedCount);
+      }
+    }
+  }
+
+  const drawMatch =
+    !nameLower.includes('chaos fish') && !nameLower.includes('aqua grappler')
+      ? rules.match(
+          /whenever this creature attacks.*(?:you may )?draw (?:up to )?(?:a|1|(\d+)) cards?/i
+        )
+      : null;
   if (
-    nameLower.includes('snarling net') ||
-    (nameLower.includes('galiac') && /draw/i.test(rules)) ||
-    nameLower.includes('hypersquid walter') ||
-    Boolean(drawMatch)
+    !nameLower.includes('chaos fish') &&
+    !nameLower.includes('aqua grappler') &&
+    (nameLower.includes('snarling net') ||
+      (nameLower.includes('galiac') && /draw/i.test(rules)) ||
+      nameLower.includes('hypersquid walter') ||
+      Boolean(drawMatch))
   ) {
     const drawCount = drawMatch?.[1] ? parseInt(drawMatch[1], 10) : 1;
     if (player === 'player' && nextState.interactiveHuman && /you may/i.test(rules) && nextState.players[player].deck.length > 0) {
@@ -1445,7 +1435,7 @@ export function triggerAttack(
         nameLower.includes('hypersquid walter') ||
         (nameLower.includes('galiac') && /draw/i.test(rules));
       if (!alreadyDrawn) {
-        if (player === 'player' && nextState.players[player].deck.length > 0 && !nextState.pendingInteraction) {
+        if (player === 'player' && nextState.interactiveHuman !== false && nextState.players[player].deck.length > 0 && !nextState.pendingInteraction) {
           nextState = {
             ...nextState,
             pendingInteraction: {
@@ -1793,21 +1783,73 @@ export function triggerAttack(
     }
   }
 
+  // 8c. Flametropus (DM03-039): may put 1 mana into GY to gain Double Breaker and +4000 power until EOT
+  if (nameLower.includes('flametropus')) {
+    const pMana = nextState.players[player].manaZone;
+    if (pMana.length > 0) {
+      if (player === 'player' && nextState.interactiveHuman) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'PLAYER_MANA_TO_GY',
+          prompt: `${attacker.card.name}: Put 1 card from your mana zone into your graveyard to gain Double Breaker and +4000 power until end of turn?`,
+          options: buildZoneOptions(nextState, 'player', ['manaZone']),
+          minSelections: 0,
+          maxSelections: 1,
+          contextData: { causedByPlayer: player, flametropusAttackerId: attacker.instanceId }
+        });
+      } else {
+        nextState = moveManaCardsToGraveyard(nextState, player, [pMana[0].instanceId], {
+          causedByPlayer: player,
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name
+        });
+        const curP = nextState.players[player];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...curP,
+              battleZone: curP.battleZone.map((c) =>
+                c.instanceId === attacker.instanceId
+                  ? { ...c, powerModifier: c.powerModifier + 4000, tempDoubleBreaker: true }
+                  : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${attacker.card.name} gained +4000 power and Double Breaker until the end of the turn!`
+          ]
+        };
+      }
+    }
+  }
+
   // 9. Amber Piercer, Wyn / Stinger Ball / Curious Eye, and DM-02..DM-10 On-Attack Effects
-  if (nameLower.includes('amber piercer') && player === 'player' && nextState.interactiveHuman) {
-    const gyOpts = buildZoneOptions(nextState, 'player', ['graveyard'], (o) => o.card.type.includes('Creature'));
+  if (nameLower.includes('amber piercer')) {
+    const gyOpts = buildZoneOptions(nextState, player, ['graveyard'], (o) => o.card.type.includes('Creature'));
     if (gyOpts.length > 0) {
-      nextState = enqueueInteraction(nextState, {
-        type: 'ZONE_SELECTION',
-        player: 'player',
-        sourceCardId: attacker.card.id,
-        sourceCardName: attacker.card.name,
-        actionKind: 'PLAYER_SALVAGE_GY',
-        prompt: `${attacker.card.name}: Return a creature from your graveyard to your hand? (Optional)`,
-        options: gyOpts,
-        minSelections: 0,
-        maxSelections: 1
-      });
+      if (player === 'player' && nextState.interactiveHuman) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'PLAYER_SALVAGE_GY',
+          prompt: `${attacker.card.name}: Return a creature from your graveyard to your hand? (Optional)`,
+          options: gyOpts,
+          minSelections: 0,
+          maxSelections: 1
+        });
+      } else {
+        nextState = salvageFromGraveyard(nextState, player, (c) => c.type.includes('Creature'), 'hand', {
+          pickMostRecent: true
+        });
+      }
     }
   }
   if (nameLower.includes('wyn') || nameLower.includes('stinger ball') || nameLower.includes('curious eye')) {
@@ -1956,29 +1998,16 @@ export function triggerAttack(
           prompt: `${attacker.card.name}: Choose 1 card in opponent's mana zone to put into their graveyard.`,
           options: buildZoneOptions(nextState, opponent, ['manaZone']),
           minSelections: 1,
-          maxSelections: 1
+          maxSelections: 1,
+          contextData: { causedByPlayer: player }
         });
       } else {
-        const lost = oppMana[0];
-        const oppS = nextState.players[opponent];
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [opponent]: {
-              ...oppS,
-              manaZone: oppMana.slice(1),
-              graveyard: [
-                ...oppS.graveyard,
-                { instanceId: lost.instanceId, card: lost.card, owner: opponent }
-              ]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `${attacker.card.name} put ${lost.card.name} from ${opponent}'s mana zone into graveyard.`
-          ]
-        };
+        nextState = moveManaCardsToGraveyard(nextState, opponent, [oppMana[0].instanceId], {
+          causedByPlayer: player,
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          reasonLog: `${attacker.card.name} put ${oppMana[0].card.name} from ${opponent}'s mana zone into graveyard.`
+        });
       }
     }
   }
@@ -2602,33 +2631,21 @@ export function triggerUnblocked(
             type: 'ZONE_SELECTION',
             player: 'player',
             sourceCardId: attacker.card.id,
-            sourceCardName: 'Nemonex, Bajula\'s Robomantis',
+            sourceCardName: attacker.card.name,
             actionKind: 'PLAYER_MANA_TO_GY',
             prompt: 'Nemonex: Choose 1 card in your mana zone to put into your graveyard.',
             options: manaOpts,
             minSelections: 1,
-            maxSelections: 1
+            maxSelections: 1,
+            contextData: { causedByPlayer: attackingPlayer }
           });
         } else {
-          const lostMana = defState.manaZone[0];
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [defendingPlayer]: {
-                ...defState,
-                manaZone: defState.manaZone.slice(1),
-                graveyard: [
-                  ...defState.graveyard,
-                  { instanceId: lostMana.instanceId, card: lostMana.card, owner: defendingPlayer }
-                ]
-              }
-            },
-            actionLog: [
-              ...nextState.actionLog,
-              `Nemonex triggered: ${defendingPlayer} put ${lostMana.card.name} from mana zone into graveyard.`
-            ]
-          };
+          nextState = moveManaCardsToGraveyard(nextState, defendingPlayer, [defState.manaZone[0].instanceId], {
+            causedByPlayer: attackingPlayer,
+            sourceCardId: attacker.card.id,
+            sourceCardName: attacker.card.name,
+            reasonLog: `Nemonex triggered: ${defendingPlayer} put ${defState.manaZone[0].card.name} from mana zone into graveyard.`
+          });
         }
       }
     }
@@ -2692,22 +2709,16 @@ export function triggerUnblocked(
           prompt: `${attacker.card.name}: Choose 1 card in your mana zone to put into your graveyard.`,
           options: manaOpts,
           minSelections: 1,
-          maxSelections: 1
+          maxSelections: 1,
+          contextData: { causedByPlayer: attackingPlayer }
         });
       } else {
         const defS = nextState.players[defendingPlayer];
-        const m0 = defS.manaZone[0];
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [defendingPlayer]: {
-              ...defS,
-              manaZone: defS.manaZone.slice(1),
-              graveyard: [...defS.graveyard, { instanceId: m0.instanceId, card: m0.card, owner: defendingPlayer }]
-            }
-          }
-        };
+        nextState = moveManaCardsToGraveyard(nextState, defendingPlayer, [defS.manaZone[0].instanceId], {
+          causedByPlayer: attackingPlayer,
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name
+        });
       }
     }
     if (attName.includes('shock trooper mykee')) {
@@ -3002,6 +3013,9 @@ export function triggerEndTurn(state: GameState, activePlayer: PlayerId): GameSt
   const oppState = nextState.players[opponentId];
   const resetOppBZ = oppState.battleZone.map(clearTurnCreatureFields);
 
+  const brutalStacks = curActiveState.tempBrutalChargeStacks || 0;
+  const brokenShieldsTotal = curActiveState.actualShieldsBrokenCountThisTurn || 0;
+
   let finalState: GameState = {
     ...nextState,
     players: {
@@ -3010,6 +3024,9 @@ export function triggerEndTurn(state: GameState, activePlayer: PlayerId): GameSt
         ...curActiveState,
         battleZone: updatedActiveBZ,
         shieldsBrokenThisTurn: [],
+        actualShieldsBrokenCountThisTurn: undefined,
+        tempShieldsBrokenByAttacker: undefined,
+        tempBrutalChargeStacks: undefined,
         tempIgnoreAttackPrevention: undefined,
         tempAllUnblockableThisTurn: undefined,
         tempUnblockableRacesThisTurn: undefined,
@@ -3036,11 +3053,66 @@ export function triggerEndTurn(state: GameState, activePlayer: PlayerId): GameSt
         ...oppState,
         battleZone: resetOppBZ,
         shieldsBrokenThisTurn: [],
+        actualShieldsBrokenCountThisTurn: undefined,
+        tempShieldsBrokenByAttacker: undefined,
+        tempBrutalChargeStacks: undefined,
         tempAttackableUntappedIds: undefined
       }
     },
     actionLog: [...nextState.actionLog, ...untapLogs]
   };
+
+  if (brutalStacks > 0) {
+    const searchLimit = brutalStacks * brokenShieldsTotal;
+    const pDeck = finalState.players[activePlayer].deck;
+    const creatureOpts = buildZoneOptions(finalState, activePlayer, ['deck'], (o) =>
+      o.card.type.includes('Creature')
+    );
+    if (searchLimit > 0 && creatureOpts.length > 0) {
+      if (activePlayer === 'player' && finalState.interactiveHuman) {
+        finalState = enqueueInteraction(finalState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: 'brutal-charge',
+          sourceCardName: 'Brutal Charge',
+          actionKind: 'PLAYER_DECK_TO_HAND_MULTI',
+          prompt: `Brutal Charge: Choose up to ${Math.min(
+            searchLimit,
+            creatureOpts.length
+          )} creature(s) from your deck to put into your hand (then shuffle deck).`,
+          options: creatureOpts,
+          minSelections: 0,
+          maxSelections: Math.min(searchLimit, creatureOpts.length)
+        });
+      } else {
+        const picked = pDeck.filter((d) => d.card.type.includes('Creature')).slice(0, searchLimit);
+        const pickedSet = new Set(picked.map((d) => d.instanceId));
+        const remDeck = pDeck.filter((d) => !pickedSet.has(d.instanceId));
+        finalState = {
+          ...finalState,
+          players: {
+            ...finalState.players,
+            [activePlayer]: {
+              ...finalState.players[activePlayer],
+              deck: remDeck,
+              hand: [...finalState.players[activePlayer].hand, ...picked]
+            }
+          },
+          actionLog: [
+            ...finalState.actionLog,
+            `Brutal Charge: ${activePlayer} searched deck and put ${picked.length} creature(s) into hand.`
+          ]
+        };
+        finalState = shuffleDeckForPlayer(finalState, activePlayer);
+      }
+    } else {
+      finalState = shuffleDeckForPlayer(
+        finalState,
+        activePlayer,
+        `Brutal Charge: ${activePlayer} searched deck and took 0 creature(s) (shuffled).`
+      );
+    }
+  }
 
   // DM12-010 Gigavrand: "At the end of each turn, if your opponent drew 2 or more cards that turn, he discards his hand."
   for (const gOwner of ['player', 'opponent'] as const) {

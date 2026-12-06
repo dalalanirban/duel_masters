@@ -1,7 +1,7 @@
 import type { GameState, PlayerId } from './types.ts';
 import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
 import { getCreatureEffectivePower } from './continuous.ts';
-import { destroyCreature } from './zones.ts';
+import { destroyCreature, drawCards } from './zones.ts';
 import { autoResolveAiSilentSkillsDetailed, hasSilentSkill } from './advancedMechanics.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { triggerEndTurn } from './triggers.ts';
@@ -177,7 +177,106 @@ function performStartTurnUntapAndDraw(
     },
     actionLog: actionLogs
   };
-  return resolveStartOfTurnEvilIncarnate(postState, activeId);
+  const afterEvilState = resolveStartOfTurnEvilIncarnate(postState, activeId);
+  return resolveStartOfTurnDrawAndUntapWatchers(
+    afterEvilState,
+    activeId,
+    !isTurn1StartingPlayer,
+    hasWarpedLunatron
+  );
+}
+
+/**
+ * Resolves start-of-turn watchers after untap & draw:
+ * - Cosmic Nebula: whenever you draw the card at the start of your turn, may draw an extra card (skipped on Turn 1 starting player).
+ * - Wingeye Moth: at the start of your turn, if this creature has more power than each opponent creature in BZ, draw 1.
+ * - Warped Lunatron: allows active human player to tap 2 mana cards per creature they wish to untap.
+ */
+function resolveStartOfTurnDrawAndUntapWatchers(
+  state: GameState,
+  activeId: PlayerId,
+  didNormalTurnDraw: boolean,
+  hasWarpedLunatron: boolean
+): GameState {
+  if (Boolean(state.winner)) return state;
+  let nextState = state;
+  const oppId = getOpponentId(activeId);
+
+  // 1. Cosmic Nebula: whenever you draw the card at the start of your turn
+  if (didNormalTurnDraw) {
+    const nebulas = nextState.players[activeId].battleZone.filter((c) => {
+      const caps = getCardCapabilities(c.card);
+      const r = c.card.rulesText || '';
+      return (
+        caps.nameLower.includes('cosmic nebula') ||
+        /whenever you draw the card at the start of your turn,\s*you may draw an extra card/i.test(r)
+      );
+    });
+    for (const neb of nebulas) {
+      if (activeId === 'player' && nextState.interactiveHuman && nextState.players[activeId].deck.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: 'player',
+          sourceCardId: neb.card.id,
+          sourceInstanceId: neb.instanceId,
+          abilityName: neb.card.name,
+          effectType: 'DRAW',
+          drawCount: 1,
+          prompt: `${neb.card.name}: Draw an extra card?`
+        });
+      } else {
+        nextState = drawCards(nextState, activeId, 1);
+      }
+    }
+  }
+
+  // 2. Wingeye Moth: at the start of your turn, strictly higher power than each opponent creature in BZ -> draw 1
+  const moths = nextState.players[activeId].battleZone.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    const r = c.card.rulesText || '';
+    return (
+      caps.nameLower.includes('wingeye moth') ||
+      /at the start of your turn,\s*if this creature has more power than each of your opponent's creatures/i.test(
+        r
+      )
+    );
+  });
+  for (const moth of moths) {
+    const pNow = nextState.players[activeId];
+    const oNow = nextState.players[oppId];
+    const mothPower = getCreatureEffectivePower(moth, false, pNow, oNow, false, nextState);
+    const strongerThanAll = oNow.battleZone.every(
+      (oc) => mothPower > getCreatureEffectivePower(oc, false, oNow, pNow, true, nextState)
+    );
+    if (strongerThanAll) {
+      nextState = drawCards(nextState, activeId, 1);
+    }
+  }
+
+  // 3. Warped Lunatron: at the start of each player's turn, may untap any number of BZ creatures by tapping 2 mana each
+  if (hasWarpedLunatron) {
+    const curS = nextState.players[activeId];
+    const tappedBZ = curS.battleZone.filter((c) => c.isTapped);
+    const untappedMana = curS.manaZone.filter((m) => !m.isTapped);
+    const maxUntaps = Math.min(tappedBZ.length, Math.floor(untappedMana.length / 2));
+    if (maxUntaps > 0 && activeId === 'player' && nextState.interactiveHuman) {
+      nextState = enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: 'warped-lunatron',
+        sourceCardName: 'Warped Lunatron',
+        actionKind: 'WARPED_LUNATRON_TAP_MANA',
+        prompt: `Warped Lunatron: Tap pairs of untapped mana cards (2 per creature, up to ${
+          maxUntaps * 2
+        }) to untap that many of your battle zone creatures.`,
+        options: buildZoneOptions(nextState, 'player', ['manaZone'], (o) => !o.isTapped),
+        minSelections: 0,
+        maxSelections: maxUntaps * 2
+      });
+    }
+  }
+
+  return nextState;
 }
 
 /**

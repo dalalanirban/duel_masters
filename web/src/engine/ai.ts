@@ -50,9 +50,10 @@ function shouldAiSkipSpell(
   req: ReturnType<typeof getSpellTargetRequirement>
 ): boolean {
   const rulesLower = (card.rulesText || '').toLowerCase();
+  const rulesWithoutReminders = rulesLower.replace(/\([^)]*\)/g, ' ');
   const hasNonTargetBenefit =
-    /\bdraw\b|put the top|add the top|tap all|destroy all|return .* from your graveyard|search your deck|during your opponent's next turn|each of your opponent's creatures attacks/i.test(
-      rulesLower
+    /\bdraw\b|put the top|add the top|tap all|destroy all|return .* from your graveyard|search your deck|during your opponent's next turn|each of your opponent's creatures attacks|mana zone|graveyard|look at the top|reveal the top|for each shield|whenever any of your creatures|at the end of this turn|your shields|of his shields|of your opponent's shields/i.test(
+      rulesWithoutReminders
     );
 
   if (req.minTargets > req.validTargetIds.length) {

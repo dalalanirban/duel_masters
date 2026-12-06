@@ -34,11 +34,13 @@ import {
   drawCards,
   findCreature,
   makeShieldId,
+  moveManaCardsToGraveyard,
   moveOwnShieldsToHand,
   salvageFromGraveyard,
   sendOwnShieldToGraveyard
 } from './zoneOps.ts';
-import { runRegisteredCipHook } from './cardEffectRegistry.ts';
+import { putCardFromZoneIntoBZWithBait, runRegisteredCipHook } from './cardEffectRegistry.ts';
+import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 
 function isMultiCiv(c: CardDefinition): boolean {
   return isMultiCivilization(c);
@@ -157,7 +159,7 @@ export function resolveAuraPegasusTopDeckReveal(state: GameState, player: Player
       summonedTurn: state.turn,
       powerModifier: 0
     };
-    return {
+    const afterPutState: GameState = {
       ...state,
       players: {
         ...state.players,
@@ -172,6 +174,7 @@ export function resolveAuraPegasusTopDeckReveal(state: GameState, player: Player
         `Aura Pegasus revealed ${topCard.card.name} (non-evolution creature) and put it into the battle zone!`
       ]
     };
+    return runRegisteredCipHook(afterPutState, player, newCreature);
   }
 
   return {
@@ -409,31 +412,16 @@ export function triggerDestroyed(
             prompt: `${creature.card.name}: Choose ${pickCount} card(s) in your mana zone to put into your graveyard.`,
             options: manaOpts,
             minSelections: pickCount,
-            maxSelections: pickCount
+            maxSelections: pickCount,
+            contextData: { causedByPlayer: owner }
           });
         } else {
-          const removed = pState.manaZone.slice(0, manaCount);
-          const remaining = pState.manaZone.slice(manaCount);
-          const toGrave: CardInstance[] = removed.map((m) => ({
-            instanceId: m.instanceId,
-            card: m.card,
-            owner: pid
-          }));
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [pid]: {
-                ...pState,
-                manaZone: remaining,
-                graveyard: [...pState.graveyard, ...toGrave]
-              }
-            },
-            actionLog: [
-              ...nextState.actionLog,
-              `${creature.card.name}'s destruction put ${removed.length} mana card(s) of ${pid} into the graveyard.`
-            ]
-          };
+          const removedIds = pState.manaZone.slice(0, manaCount).map((m) => m.instanceId);
+          nextState = moveManaCardsToGraveyard(nextState, pid, removedIds, {
+            causedByPlayer: owner,
+            sourceCardId: creature.card.id,
+            sourceCardName: creature.card.name
+          });
         }
       }
     }
@@ -469,12 +457,17 @@ export function triggerDestroyed(
         });
       }
     } else {
+      const mustExcludeSelf =
+        cardName.includes('bat doctor') || /return another creature/i.test(rules);
       nextState = salvageFromGraveyard(
         nextState,
         owner,
         (c) => (c.type === 'Creature' || c.type === 'Evolution Creature'),
         'hand',
-        { pickMostRecent: true }
+        {
+          pickMostRecent: true,
+          ...(mustExcludeSelf ? { excludeInstanceIds: [creature.instanceId] } : {})
+        }
       );
     }
   } else if (
@@ -650,8 +643,10 @@ export function triggerDestroyed(
   if (cardName.includes('obsidian scarab') || cardName.includes('ambush scorpion')) {
     const matchTarget = cardName.includes('obsidian scarab') ? 'obsidian scarab' : 'ambush scorpion';
     const pS = nextState.players[owner];
-    const manaCopies = pS.manaZone.filter((m) =>
-      getCardCapabilities(m.card).nameLower.includes(matchTarget)
+    const manaCopies = pS.manaZone.filter(
+      (m) =>
+        getCardCapabilities(m.card).nameLower.includes(matchTarget) &&
+        canPutHandCreatureIntoBZ(m.card, pS.battleZone)
     );
     if (manaCopies.length > 0) {
       if (owner === 'player' && nextState.interactiveHuman) {
@@ -668,30 +663,14 @@ export function triggerDestroyed(
           maxSelections: 1
         });
       } else {
-        const picked = manaCopies[0];
-        const placed: CreatureInstance = {
-          instanceId: picked.instanceId,
-          card: picked.card,
+        nextState = putCardFromZoneIntoBZWithBait(
+          nextState,
           owner,
-          isTapped: false,
-          summonedTurn: nextState.turn,
-          powerModifier: 0
-        };
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [owner]: {
-              ...pS,
-              manaZone: pS.manaZone.filter((m) => m.instanceId !== picked.instanceId),
-              battleZone: [...pS.battleZone, placed]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `${creature.card.name}: ${owner} put ${picked.card.name} from mana zone into the battle zone!`
-          ]
-        };
+          manaCopies[0],
+          'manaZone',
+          creature.card.id,
+          creature.card.name
+        );
       }
     }
   }
@@ -769,28 +748,16 @@ export function triggerDestroyed(
             prompt: `Simian Warrior Grash: Choose ${countToKill} card(s) in your mana zone to put into your graveyard.`,
             options: manaOpts,
             minSelections: countToKill,
-            maxSelections: countToKill
+            maxSelections: countToKill,
+            contextData: { causedByPlayer: owner }
           });
         } else {
-          const lostMana = oppState.manaZone.slice(0, countToKill);
-          nextState = {
-            ...nextState,
-            players: {
-              ...nextState.players,
-              [opponent]: {
-                ...oppState,
-                manaZone: oppState.manaZone.slice(countToKill),
-                graveyard: [
-                  ...oppState.graveyard,
-                  ...lostMana.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))
-                ]
-              }
-            },
-            actionLog: [
-              ...nextState.actionLog,
-              `Simian Warrior Grash forced ${opponent} to put ${countToKill} mana card(s) into the graveyard.`
-            ]
-          };
+          const lostIds = oppState.manaZone.slice(0, countToKill).map((m) => m.instanceId);
+          nextState = moveManaCardsToGraveyard(nextState, opponent, lostIds, {
+            causedByPlayer: owner,
+            sourceCardId: 'simian-warrior-grash',
+            sourceCardName: 'Simian Warrior Grash'
+          });
         }
       }
     }
@@ -815,7 +782,7 @@ export function triggerDestroyed(
             options: manaOpts,
             minSelections: 1,
             maxSelections: 1,
-            contextData: { followedByShieldGY: shieldOpts.length > 0 }
+            contextData: { followedByShieldGY: shieldOpts.length > 0, causedByPlayer: opponent }
           });
         } else if (shieldOpts.length > 0) {
           nextState = enqueueInteraction(nextState, {
@@ -833,15 +800,17 @@ export function triggerDestroyed(
       }
     } else {
       for (let s = 0; s < sbStacks; s++) {
+        const curMana = nextState.players[owner].manaZone;
+        if (curMana.length > 0) {
+          nextState = moveManaCardsToGraveyard(nextState, owner, [curMana[0].instanceId], {
+            causedByPlayer: opponent,
+            sourceCardId: 'slash-and-burn',
+            sourceCardName: 'Slash and Burn'
+          });
+        }
         const targetState = nextState.players[owner];
-        let nextMana = targetState.manaZone;
         let nextShields = targetState.shields;
         const newGrave = [...targetState.graveyard];
-        if (nextMana.length > 0) {
-          const [m0, ...restM] = nextMana;
-          nextMana = restM;
-          newGrave.push({ instanceId: m0.instanceId, card: m0.card, owner });
-        }
         const unbroken = nextShields.filter((sh) => !sh.isBroken);
         if (unbroken.length > 0) {
           const s0 = unbroken[0];
@@ -854,7 +823,6 @@ export function triggerDestroyed(
             ...nextState.players,
             [owner]: {
               ...targetState,
-              manaZone: nextMana,
               shields: nextShields,
               graveyard: newGrave
             }
