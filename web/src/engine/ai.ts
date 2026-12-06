@@ -28,6 +28,7 @@ import { shouldAiActivateSilentSkill } from './advancedMechanics.ts';
 import {
   getActiveForcedLureTargets,
   getCardCapabilities,
+  getCardCivilizations,
   getCreatureRaces,
   isCreatureForcedBlocker,
   isCreatureMandatoryAttacker,
@@ -520,10 +521,24 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
   // 2. Turn Lifecycle Phases
   switch (state.phase) {
     case 'MANA_CHARGE': {
-      if (!aiState.manaChargedThisTurn && aiState.hand.length > 0) {
-        const sortedHand = [...aiState.hand].sort(
-          (a, b) => b.card.manaCost - a.card.manaCost
-        );
+      // Never charge the final card in hand (leaves 0 cards) or sacrifice playable cards when mana already covers full hand (#39)
+      if (!aiState.manaChargedThisTurn && aiState.hand.length > 1) {
+        const currentMana = aiState.manaZone.length;
+        const manaCivs = new Set(aiState.manaZone.flatMap((m) => getCardCivilizations(m.card)));
+        const allCivsMet = aiState.hand.every((c) => {
+          const cardCivs = getCardCivilizations(c.card);
+          return cardCivs.length === 0 || cardCivs.some((civ) => manaCivs.has(civ));
+        });
+        const totalHandCost = aiState.hand.reduce((sum, c) => sum + Math.max(0, c.card.manaCost), 0);
+        if (aiState.hand.length <= 2 && allCivsMet && currentMana >= totalHandCost) {
+          return { type: 'PASS_PHASE', player: aiPlayer };
+        }
+        const sortedHand = [...aiState.hand].sort((a, b) => {
+          const aExcess = a.card.manaCost > currentMana + 1 ? 1 : 0;
+          const bExcess = b.card.manaCost > currentMana + 1 ? 1 : 0;
+          if (aExcess !== bExcess) return bExcess - aExcess;
+          return b.card.manaCost - a.card.manaCost;
+        });
         return {
           type: 'CHARGE_MANA',
           player: aiPlayer,
@@ -746,18 +761,20 @@ export function getAiAction(state: GameState, aiPlayer: PlayerId = 'opponent'): 
           }
         }
 
-        // Strategy 4: Fallback legal creature target (e.g. mandatory attacker forced into stronger tapped creature)
-        if (legalCreatureTargets.length > 0) {
-          const sortedWeakest = [...legalCreatureTargets].sort(
-            (a, b) =>
-              getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state) -
-              getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state)
-          );
+        // Strategy 4: Forced attackers or Slayer trades ONLY — non-mandatory Blockers/weaklings never suicide (#39)
+        const attackerForced = isForcedAttacker(attacker);
+        const attackerSlayer = hasCreatureSlayer(attacker, aiState.battleZone, oppState.battleZone, aiState);
+        if (legalCreatureTargets.length > 0 && (attackerForced || attackerSlayer)) {
+          const sortedTargets = [...legalCreatureTargets].sort((a, b) => {
+            const pA = getCreatureEffectivePower(a, false, oppState, aiState, state.activePlayer !== a.owner, state);
+            const pB = getCreatureEffectivePower(b, false, oppState, aiState, state.activePlayer !== b.owner, state);
+            return attackerForced ? pA - pB : pB - pA;
+          });
           return {
             type: 'DECLARE_ATTACK',
             player: aiPlayer,
             attackerInstanceId: attacker.instanceId,
-            target: { type: 'creature', instanceId: sortedWeakest[0].instanceId }
+            target: { type: 'creature', instanceId: sortedTargets[0].instanceId }
           };
         }
       }

@@ -208,7 +208,8 @@ function appendRemovalAndWinBeats(
   }
 
   const stCheck = hasNewShieldTrigger(prevState, nextState);
-  if (stCheck.active && stCheck.card && stCheck.player) {
+  // Only reveal pre-decision Shield Trigger for the human player's own shields; opponent ST remains secret until activated (#55)
+  if (stCheck.active && stCheck.card && stCheck.player === 'player') {
     beats.push(
       buildBeat(
         {
@@ -224,7 +225,8 @@ function appendRemovalAndWinBeats(
             title: 'SHIELD TRIGGER!',
             subtitle: stCheck.card.name,
             card: stCheck.card,
-            civilizations: getCardCivilizations(stCheck.card)
+            civilizations: getCardCivilizations(stCheck.card),
+            actor: stCheck.player
           }
         }
       )
@@ -399,7 +401,8 @@ export function compilePresentationBeats(
                 title: isVortex ? 'VORTEX FUSION!' : 'EVOLUTION UNLEASHED!',
                 subtitle: arrived.card.name,
                 card: arrived.card,
-                civilizations: civs
+                civilizations: civs,
+                actor
               }
             }
           )
@@ -441,18 +444,31 @@ export function compilePresentationBeats(
             summonSnapshot,
             isBoss
               ? {
+                  liteDurationOverride: actor === 'opponent' ? 540 : 400,
                   dramaDurationOverride: 780,
                   hitStopOverride: 70,
                   traumaOverride: 0.45,
                   cutIn: {
                     kind: 'BOSS_SUMMON',
-                    title: 'CREATURE SUMMONED!',
+                    title: actor === 'opponent' ? 'OPPONENT SUMMONS!' : 'CREATURE SUMMONED!',
                     subtitle: arrived.card.name,
                     card: arrived.card,
-                    civilizations: civs
+                    civilizations: civs,
+                    actor
                   }
                 }
-              : undefined
+              : {
+                  liteDurationOverride: actor === 'opponent' ? 480 : 320,
+                  dramaDurationOverride: 540,
+                  cutIn: {
+                    kind: 'SUMMON',
+                    title: actor === 'opponent' ? 'OPPONENT SUMMONS' : 'CREATURE SUMMONED',
+                    subtitle: arrived.card.name,
+                    card: arrived.card,
+                    civilizations: civs,
+                    actor
+                  }
+                }
           )
         );
         appendRemovalAndWinBeats(
@@ -508,17 +524,32 @@ export function compilePresentationBeats(
       };
     });
 
+    const spellCivs = spellDef ? getCardCivilizations(spellDef) : [];
     beats.push(
       buildBeat(
         {
           type: 'CAST_SPELL',
           actor,
           card: spellDef,
-          civilizations: spellDef ? getCardCivilizations(spellDef) : undefined,
+          civilizations: spellCivs,
           source: { player: actor, zone: 'hand', instanceId: castAction.cardInstanceId },
           targets
         },
-        preEffectBoardState
+        preEffectBoardState,
+        spellDef
+          ? {
+              liteDurationOverride: actor === 'opponent' ? 560 : 400,
+              dramaDurationOverride: 620,
+              cutIn: {
+                kind: 'SPELL_CAST',
+                title: actor === 'opponent' ? 'OPPONENT CASTS SPELL!' : 'SPELL CAST!',
+                subtitle: spellDef.name,
+                card: spellDef,
+                civilizations: spellCivs,
+                actor
+              }
+            }
+          : undefined
       )
     );
 
@@ -560,15 +591,26 @@ export function compilePresentationBeats(
           }
         };
         const isSpell = matched.card.type === 'Spell';
+        const civs = getCardCivilizations(matched.card);
         beats.push(
           buildBeat(
             {
               type: isSpell ? 'CAST_SPELL' : 'SUMMON_CREATURE',
               actor: trigOwner,
               card: matched.card,
-              civilizations: getCardCivilizations(matched.card)
+              civilizations: civs
             },
-            isSpell ? preEffectState : nextState
+            isSpell ? preEffectState : nextState,
+            {
+              cutIn: {
+                kind: 'SHIELD_TRIGGER',
+                title: 'SHIELD TRIGGER!',
+                subtitle: matched.card.name,
+                card: matched.card,
+                civilizations: civs,
+                actor: trigOwner
+              }
+            }
           )
         );
         appendRemovalAndWinBeats(

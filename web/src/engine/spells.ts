@@ -405,7 +405,7 @@ export function resolveSpellEffect(
     };
   }
 
-  // 2a. Laser Whip: Tap 1 opp creature, then 1 friendly creature can't be blocked this turn
+  // 2a. Laser Whip: Tap 1 opp creature, then you may choose 1 friendly creature that can't be blocked this turn
   if (cardName === 'laser whip') {
     let nextState = state;
     const resolved = resolveSingleCreatureTarget(state, player, card, 'opponent', targets, {
@@ -423,13 +423,46 @@ export function resolveSpellEffect(
               c.instanceId === tapId ? { ...c, isTapped: true } : c
             )
           }
-        }
+        },
+        actionLog: [...nextState.actionLog, `${player} tapped ${resolved.target.card.name} with Laser Whip.`]
       };
     } else {
       nextState = resolved.state;
     }
     const friendlyBZ = nextState.players[player].battleZone;
-    const unblockId = targets?.[1] || friendlyBZ.find((c) => !c.isTapped)?.instanceId || friendlyBZ[0]?.instanceId;
+    if (friendlyBZ.length === 0) return nextState;
+
+    if (targets?.[1]) {
+      const chosen = friendlyBZ.find((c) => c.instanceId === targets[1]);
+      if (!chosen) return nextState;
+      return {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [player]: {
+            ...nextState.players[player],
+            battleZone: friendlyBZ.map((c) => (c.instanceId === chosen.instanceId ? { ...c, tempUnblockable: true } : c))
+          }
+        },
+        actionLog: [...nextState.actionLog, `${chosen.card.name} can't be blocked this turn (Laser Whip).`]
+      };
+    }
+
+    if (player === 'player' && nextState.interactiveHuman) {
+      return enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'GRANT_UNBLOCKABLE_BZ',
+        prompt: `${card.name}: You may choose 1 of your creatures that can't be blocked this turn.`,
+        options: buildZoneOptions(nextState, player, ['battleZone']),
+        minSelections: 0,
+        maxSelections: 1
+      });
+    }
+
+    const unblockId = friendlyBZ.find((c) => !c.isTapped)?.instanceId || friendlyBZ[0]?.instanceId;
     if (unblockId) {
       nextState = {
         ...nextState,
@@ -443,6 +476,49 @@ export function resolveSpellEffect(
       };
     }
     return nextState;
+  }
+
+  // 2b. Thunder Net (DM05-015): For each Water creature in BZ, tap up to 1 opponent creature
+  if (cardName === 'thunder net') {
+    const waterCount = casterState.battleZone.filter((c) =>
+      getCardCivilizations(c.card).includes('Water')
+    ).length;
+    if (waterCount === 0) {
+      return {
+        ...state,
+        actionLog: [...state.actionLog, `${player} cast Thunder Net with 0 Water creatures (no targets tapped).`]
+      };
+    }
+    const choosable = getChoosableOpponentCreatures(state, player, (c) => !c.isTapped);
+    const tapIds =
+      targets !== undefined
+        ? Array.from(new Set(targets))
+            .filter((id) => choosable.some((c) => c.instanceId === id))
+            .slice(0, waterCount)
+        : choosable.slice(0, waterCount).map((c) => c.instanceId);
+    if (tapIds.length === 0) {
+      return {
+        ...state,
+        actionLog: [...state.actionLog, `${player} tapped 0 creatures with Thunder Net.`]
+      };
+    }
+    const tapSet = new Set(tapIds);
+    return {
+      ...state,
+      players: {
+        ...state.players,
+        [opponent]: {
+          ...opponentState,
+          battleZone: opponentState.battleZone.map((c) =>
+            tapSet.has(c.instanceId) ? { ...c, isTapped: true } : c
+          )
+        }
+      },
+      actionLog: [
+        ...state.actionLog,
+        `${player} tapped ${tapIds.length} opponent creature(s) with Thunder Net.`
+      ]
+    };
   }
 
   // 2. Solar Ray / Lightning Charger / Virtual Tripwire / Solar Trap / Dracobarrier: Tap 1 opponent creature

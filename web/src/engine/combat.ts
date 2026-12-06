@@ -339,12 +339,24 @@ export function declareAttack(
     c.instanceId === attackerId ? { ...c, isTapped: true } : c
   );
 
-  // Bodacious Giant tracking: record creature-targeted attack on defending creature immediately
+  // Bodacious Giant & Scalpel Spider tracking: record creature-targeted attack immediately on declaration
+  let scalpelSpiderTriggered = false;
   const updatedDefBattleZone =
     target.type === 'creature'
-      ? defendingPlayer.battleZone.map((c) =>
-          c.instanceId === target.instanceId ? { ...c, wasAttackedThisTurn: true } : c
-        )
+      ? defendingPlayer.battleZone.map((c) => {
+          if (c.instanceId !== target.instanceId) return c;
+          const isScalpelSpider =
+            getCardCapabilities(c.card).nameLower.includes('scalpel spider') ||
+            /whenever this creature is attacked,\s*it gets "?slayer"? until the end of the turn/i.test(
+              c.card.rulesText || ''
+            );
+          if (isScalpelSpider) scalpelSpiderTriggered = true;
+          return {
+            ...c,
+            wasAttackedThisTurn: true,
+            ...(isScalpelSpider ? { tempSlayer: true } : {})
+          };
+        })
       : defendingPlayer.battleZone;
 
   const stateWithTappedAttacker: GameState = {
@@ -367,7 +379,8 @@ export function declareAttack(
     },
     actionLog: [
       ...state.actionLog,
-      `${activeId} declared attack with ${attacker.card.name}.`
+      `${activeId} declared attack with ${attacker.card.name}.`,
+      ...(scalpelSpiderTriggered ? [`Scalpel Spider gained Slayer until end of turn when attacked!`] : [])
     ]
   };
 
@@ -546,23 +559,14 @@ export function declareBlock(
     throw new Error(`Invalid blocker ${blockerId}.`);
   }
 
-  // Official multi-forced-blocker ruling: tap any other legal forced blockers alongside the chosen defender
-  const otherForcedIds = state.players[defendingId].battleZone
-    .filter(
-      (c) =>
-        c.instanceId !== blockerId &&
-        isCreatureForcedBlocker(c, attackerId) &&
-        canBeBlockedBy(attacker, c, origTarget, state)
-    )
-    .map((c) => c.instanceId);
-
+  // Only the declared blocker taps and battles; other legal forced blockers remain untapped (#40)
   return executeDeclaredBlock(
     state,
     activeId,
     defendingId,
     attacker,
     blocker,
-    otherForcedIds,
+    [],
     false
   );
 }
@@ -1159,14 +1163,14 @@ export function resolveShieldTrigger(
         }
       : null;
 
-  // Case A: Player chooses not to use shield trigger
+  // Case A: Player chooses not to use shield trigger (keep declined card name secret)
   if (!playTrigger) {
     return {
       ...state,
       pendingInteraction: nextPending,
       actionLog: [
         ...state.actionLog,
-        `${player} chose not to use Shield Trigger for ${trigger.card.name}.`
+        `${player} declined to use a Shield Trigger.`
       ]
     };
   }

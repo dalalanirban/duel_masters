@@ -193,7 +193,7 @@ describe('Sprint 2 Contract Tests', () => {
       }
     });
 
-    it('emits mandatory BLOCK_DECLARATION when 2+ forced blockers are legal and taps remaining forced blockers', () => {
+    it('emits mandatory BLOCK_DECLARATION when 2+ forced blockers are legal and taps ONLY the chosen blocker (#40)', () => {
       const pierr = findCard('Pierr, Psycho Doll');
       const lunatron = findCard('Ardent Lunatron');
       const diaNork = findCard('Dia Nork, Moonlight Guardian');
@@ -223,11 +223,11 @@ describe('Sprint 2 Contract Tests', () => {
       assert.throws(() => declareBlock(afterAttack, null), /forced blocker/i);
       assert.throws(() => declareBlock(afterAttack, 'p-dianork'), /invalid blocker/i);
 
-      // Choosing Pierr battles Bolshack (Pierr Slayer kills Bolshack too) and taps Ardent Lunatron as well
+      // Choosing Pierr battles Bolshack (Pierr Slayer kills Bolshack too) while Ardent Lunatron remains untapped
       const afterBlock = declareBlock(afterAttack, 'p-pierr');
       assert.equal(afterBlock.pendingInteraction, null);
       const lunaAfter = afterBlock.players.player.battleZone.find((c) => c.instanceId === 'p-luna');
-      assert.equal(lunaAfter?.isTapped, true, 'All other legal forced blockers must tap alongside chosen blocker');
+      assert.equal(lunaAfter?.isTapped, false, 'Unchosen forced blockers must remain untapped');
     });
 
     it('enforces unblockable precedence over blocksIfAble (Crystal Lancer cannot be forced-blocked)', () => {

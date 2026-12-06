@@ -19,11 +19,12 @@ import {
   hasCreatureBlocker,
   hasCreatureSlayer,
   hasCreatureSpeedAttacker,
+  canCreatureAttack,
   canCreatureAttackUntapped,
   canCreatureBeAttackedBy,
   isCreatureSummoningSick
 } from '../../engine/combat';
-import { hasTapAbility } from '../../engine/tapAbilities';
+import { canActivateTapAbility, hasTapAbility } from '../../engine/tapAbilities';
 
 interface BattleZoneViewProps {
   battleZone: CreatureInstance[];
@@ -45,6 +46,7 @@ interface BattleZoneViewProps {
   onSelectBait?: (creatureId: string) => void;
   spellTargetMode?: boolean;
   validSpellTargetIds?: string[];
+  selectedSpellTargetIds?: string[];
   onSelectSpellTarget?: (creatureId: string) => void;
   blockerSelectionMode?: boolean;
   validBlockerIds?: string[];
@@ -74,6 +76,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
   onSelectBait,
   spellTargetMode = false,
   validSpellTargetIds = [],
+  selectedSpellTargetIds = [],
   onSelectSpellTarget,
   blockerSelectionMode = false,
   validBlockerIds = [],
@@ -163,26 +166,36 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
         const underlyingCount = countStack(creature.evolvedOn);
 
         const rulesLower = (card.rulesText || '').toLowerCase();
-        const cantAttack = /this creature can't attack(?!\s+players)/i.test(rulesLower) || Boolean(creature.tempCantAttack);
-        const narielBlocks = [...battleZone, ...oppBZ].some((c) => c.card.name.toLowerCase().includes('nariel')) && effectivePower >= 3000;
+        const cantAttackFallback =
+          /^\s*this creature can't attack(?!\s+players)/im.test(rulesLower) ||
+          Boolean(creature.tempCantAttack);
+        const narielBlocks =
+          [...battleZone, ...oppBZ].some((c) => c.card.name.toLowerCase().includes('nariel')) &&
+          effectivePower >= 3000;
+        const tapAbilityCheck = gameState
+          ? canActivateTapAbility(gameState, creature, owner, { ignorePhase: true })
+          : null;
         const canTapAbility =
           !disableAttackSelection &&
           !isOpponent &&
           isPlayerTurn &&
           (phase === 'MAIN' || phase === 'ATTACK') &&
-          !isTapped &&
-          (!sick || Boolean(friendlyState.tempIgnoreAttackPrevention)) &&
-          !cantAttack &&
-          hasTapAbility(card);
+          hasTapAbility(card) &&
+          (tapAbilityCheck
+            ? tapAbilityCheck.valid
+            : !isTapped && (!sick || Boolean(friendlyState.tempIgnoreAttackPrevention)) && !cantAttackFallback);
+        const attackCheck = gameState ? canCreatureAttack(gameState, creature, undefined, owner) : null;
         const canAttack =
           !disableAttackSelection &&
           !isOpponent &&
           isPlayerTurn &&
           (phase === 'MAIN' || phase === 'ATTACK') &&
-          !isTapped &&
-          (!sick || Boolean(friendlyState.tempIgnoreAttackPrevention)) &&
-          !cantAttack &&
-          !narielBlocks;
+          (attackCheck
+            ? attackCheck.valid
+            : !isTapped &&
+              (!sick || Boolean(friendlyState.tempIgnoreAttackPrevention)) &&
+              !cantAttackFallback &&
+              !narielBlocks);
         const canActivateAction = canAttack || canTapAbility;
 
         const currentAttacker =
@@ -213,6 +226,9 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
         const isSpellTargetCandidate =
           spellTargetMode &&
           validSpellTargetIds.includes(creature.instanceId);
+        const isSelectedSpellTarget =
+          spellTargetMode &&
+          selectedSpellTargetIds.includes(creature.instanceId);
 
         const isBlockerCandidate =
           blockerSelectionMode &&
@@ -321,6 +337,8 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                   ? 'opacity-35 grayscale border border-slate-800 cursor-not-allowed pointer-events-none'
                   : isBaitCandidate
                   ? 'ring-2 ring-cyan-400 shadow-cyan-500/40 z-10 hover:brightness-110'
+                  : isSelectedSpellTarget
+                  ? 'ring-2 ring-amber-400 shadow-amber-500/70 z-20 brightness-110'
                   : isSpellTargetCandidate
                   ? 'ring-2 ring-purple-400 shadow-purple-500/50 z-20 animate-pulse hover:brightness-110'
                   : canAttack

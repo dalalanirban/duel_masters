@@ -4,10 +4,20 @@ import { CARD_LIST } from '../../data/cardLoader.ts';
 import { initializeGame, createCardInstance } from '../state.ts';
 import { step } from '../reducer.ts';
 import { getAiAction } from '../ai.ts';
-import { canCastSpell } from '../spells.ts';
-import { getCreatureEffectivePower } from '../continuous.ts';
+import { canCastSpell, resolveSpellEffect } from '../spells.ts';
+import {
+  getCreatureBreakerCount,
+  getCreatureEffectivePower,
+  hasCreatureBlocker,
+  hasCreatureSlayer,
+  hasCreatureSpeedAttacker,
+  isCreatureSummoningSick,
+  isCreatureUnblockable
+} from '../continuous.ts';
+import { canDeclareAttack } from '../combat.ts';
+import { getSpellTargetRequirement } from '../targeting.ts';
 import { breakOpponentShields, destroyCreature } from '../zones.ts';
-import { triggerCIP } from '../triggers.ts';
+import { triggerCIP, triggerEndTurn } from '../triggers.ts';
 
 function findCard(name) {
   const found = CARD_LIST.find((c) => c.name.toLowerCase() === name.toLowerCase());
@@ -413,5 +423,754 @@ describe('GitHub Issues Regression Suite (#18, #24, #25, #26, #27)', () => {
     assert.equal(afterPick.pendingInteraction, null);
     assert.equal(afterPick.players.opponent.shields[1].isFaceUp, true);
     assert.equal(Boolean(afterPick.players.opponent.shields[0].isFaceUp), false);
+  });
+
+  it('#40 multi-forced-blocker defense taps only the chosen blocker and leaves other forced blockers untapped', () => {
+    const belmol = findCard('Belmol, the Explorer');
+    const lunatron = findCard('Ardent Lunatron');
+    const striker = findCard('Rothus, the Traveler');
+
+    const pBelmol = makeCreature(belmol, 'player', 'p-belmol');
+    const pLuna = makeCreature(lunatron, 'player', 'p-luna');
+    const oAtk = makeCreature(striker, 'opponent', 'o-atk', { summonedTurn: 1 });
+
+    const base = makeBaseState(true);
+    const state = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pBelmol, pLuna] },
+        opponent: { ...base.players.opponent, battleZone: [oAtk] }
+      }
+    };
+
+    const afterAtk = step(state, {
+      type: 'DECLARE_ATTACK',
+      player: 'opponent',
+      attackerId: 'o-atk',
+      target: { type: 'shield', index: 0 }
+    });
+    assert.equal(afterAtk.pendingInteraction?.type, 'BLOCK_DECLARATION');
+    assert.equal(afterAtk.pendingInteraction?.isMandatory, true);
+
+    const afterBlock = step(afterAtk, {
+      type: 'DECLARE_BLOCK',
+      player: 'player',
+      blockerId: 'p-luna'
+    });
+    const belmolAfter = afterBlock.players.player.battleZone.find((c) => c.instanceId === 'p-belmol');
+    const lunaAfter = afterBlock.players.player.battleZone.find((c) => c.instanceId === 'p-luna');
+    assert.equal(belmolAfter?.isTapped, false, 'Unchosen Belmol must stay untapped');
+    assert.equal(lunaAfter?.isTapped, true, 'Chosen Ardent Lunatron taps to block');
+    assert.equal(afterBlock.players.opponent.battleZone.length, 0, 'Rothus loses battle to Ardent Lunatron (5500 > 4000)');
+  });
+
+  it('#52 tied combat with Mongrel Man prompt destroys BOTH tied creatures whether draw is accepted or declined', () => {
+    const bronze = findCard('Bronze-Arm Tribe'); // 1000
+    const hulcus = findCard('Aqua Hulcus'); // 2000
+    const mongrel = findCard('Mongrel Man'); // 2000
+
+    const pAtt = makeCreature(hulcus, 'player', 'p-att', { summonedTurn: 1 });
+    const pMongrel = makeCreature(mongrel, 'player', 'p-mongrel', { summonedTurn: 1 });
+    const oppDef = makeCreature(hulcus, 'opponent', 'opp-def', { isTapped: true, summonedTurn: 1 });
+
+    const base = makeBaseState(true);
+    const handBefore = base.players.player.hand.length;
+    const state = {
+      ...base,
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pAtt, pMongrel] },
+        opponent: { ...base.players.opponent, battleZone: [oppDef, makeCreature(bronze, 'opponent', 'opp-other')] }
+      }
+    };
+
+    const afterAtk = step(state, {
+      type: 'DECLARE_ATTACK',
+      player: 'player',
+      attackerId: 'p-att',
+      target: { type: 'creature', instanceId: 'opp-def' }
+    });
+
+    // Defender dies first, triggering Mongrel Man prompt
+    assert.equal(afterAtk.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterAtk.pendingInteraction?.abilityName, 'Mongrel Man');
+
+    // Accept Mongrel Man draw -> attacker ALSO completes destruction & Mongrel Man prompts a 2nd time for attacker
+    const afterAccept1 = step(afterAtk, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: true
+    });
+    assert.equal(afterAccept1.players.player.battleZone.some((c) => c.instanceId === 'p-att'), false, 'Tied attacker must be destroyed after Mongrel Man draw');
+    assert.equal(afterAccept1.players.opponent.battleZone.some((c) => c.instanceId === 'opp-def'), false, 'Tied defender must be destroyed');
+    assert.equal(afterAccept1.players.player.hand.length, handBefore + 1);
+    assert.equal(afterAccept1.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterAccept1.pendingInteraction?.abilityName, 'Mongrel Man');
+
+    const afterAccept2 = step(afterAccept1, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: true
+    });
+    assert.equal(afterAccept2.pendingInteraction, null);
+    assert.equal(afterAccept2.players.player.hand.length, handBefore + 2);
+
+    // Also verify declining Mongrel Man STILL destroys the tied attacker
+    const afterDecline1 = step(afterAtk, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: false
+    });
+    assert.equal(afterDecline1.players.player.battleZone.some((c) => c.instanceId === 'p-att'), false, 'Tied attacker must be destroyed even if draw declined');
+    assert.equal(afterDecline1.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    const afterDecline2 = step(afterDecline1, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: false
+    });
+    assert.equal(afterDecline2.pendingInteraction, null);
+    assert.equal(afterDecline2.players.player.hand.length, handBefore);
+  });
+
+  it('#46 Gachack, Mechanical Doll Turbo Rush prompts interactive human instead of auto-destroying opponent creature', () => {
+    const gachack = findCard('Gachack, Mechanical Doll');
+    const rothus = findCard('Rothus, the Traveler');
+    const bronze = findCard('Bronze-Arm Tribe');
+
+    const pGachack = makeCreature(gachack, 'player', 'p-gachack', { summonedTurn: 1 });
+    const oppTargetA = makeCreature(rothus, 'opponent', 'opp-a', { isTapped: true });
+    const oppTargetB = makeCreature(bronze, 'opponent', 'opp-b', { isTapped: true });
+
+    const base = makeBaseState(true);
+    const state = {
+      ...base,
+      phase: 'ATTACK',
+      players: {
+        player: {
+          ...base.players.player,
+          battleZone: [pGachack],
+          shieldsBrokenThisTurn: ['other-ally']
+        },
+        opponent: {
+          ...base.players.opponent,
+          battleZone: [oppTargetA, oppTargetB]
+        }
+      }
+    };
+
+    const afterAtk = step(state, {
+      type: 'DECLARE_ATTACK',
+      player: 'player',
+      attackerId: 'p-gachack',
+      target: { type: 'shield', index: 0 }
+    });
+
+    assert.equal(afterAtk.pendingInteraction?.type, 'ZONE_SELECTION', 'Gachack Turbo Rush must prompt in interactiveHuman mode');
+    assert.equal(afterAtk.pendingInteraction?.minSelections, 0);
+    assert.equal(afterAtk.pendingInteraction?.maxSelections, 1);
+    assert.equal(afterAtk.players.opponent.battleZone.length, 2, 'Must NOT auto-destroy before human chooses');
+    assert.equal(afterAtk.players.opponent.shields.filter((s) => !s.isBroken).length, 5, 'Shield break waits until Gachack choice resolves');
+
+    const afterPick = step(afterAtk, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'player',
+      selectedIds: ['opp-b']
+    });
+    assert.equal(afterPick.players.opponent.battleZone.map((c) => c.instanceId).join(','), 'opp-a');
+    assert.equal(afterPick.players.opponent.graveyard.some((g) => g.instanceId === 'opp-b'), true);
+    assert.equal(afterPick.players.opponent.shields.filter((s) => !s.isBroken).length, 4, 'Combat resumes to break target shield');
+  });
+
+  it('#43 Petrova race selection covers non-board races (mana/graveyard/shields/deck/all DM races) and excludes Mecha del Sol', () => {
+    const petrova = findCard('Petrova, Channeler of Suns');
+    const snowFaerie = findCard('Milieus, the Daystretcher'); // Light/Snow Faerie? Let's pick an actual Snow Faerie or Mystery Totem
+    const mysteryTotem = findCard('Whispering Totem'); // Mystery Totem
+    const wildVeggies = findCard('Macho Melon'); // Wild Veggies
+    const earthEater = findCard('Spiral Grass'); // Earth Eater? Let's verify in data via filter
+
+    const pPetrova = makeCreature(petrova, 'player', 'p-petrova');
+    const base = makeBaseState(true);
+    const state = {
+      ...base,
+      players: {
+        player: {
+          ...base.players.player,
+          battleZone: [pPetrova],
+          manaZone: [{ instanceId: 'm-totem', card: mysteryTotem, isTapped: false }],
+          graveyard: [createCardInstance(wildVeggies, 'player', 'gy-veggie')],
+          deck: [createCardInstance(earthEater, 'player', 'dk-ee')]
+        },
+        opponent: {
+          ...base.players.opponent,
+          battleZone: []
+        }
+      }
+    };
+
+    const prompt = triggerCIP(state, 'player', pPetrova);
+    assert.equal(prompt.pendingInteraction?.actionKind, 'CIP_CHOOSE_RACE');
+    const opts = prompt.pendingInteraction?.raceOptions || [];
+    assert.equal(opts.some((r) => /mecha del sol/i.test(r)), false, 'Must exclude Mecha del Sol');
+    assert.equal(opts.includes('Mystery Totem'), true, 'Must include Mystery Totem from mana/DM catalog');
+    assert.equal(opts.includes('Wild Veggies'), true, 'Must include Wild Veggies from graveyard/DM catalog');
+    assert.equal(opts.includes('Snow Faerie'), true, 'Must include non-default DM races like Snow Faerie');
+    assert.equal(opts.includes('Xenoparts'), true, 'Must include non-default DM races like Xenoparts');
+    assert.ok(opts.length >= 60, `Expected full DM race catalog (got ${opts.length})`);
+  });
+
+  it('#55 broken face-down shields, un-activated Shield Triggers, and declined STs must not leak card names in actionLog', () => {
+    const holyAwe = findCard('Holy Awe');
+    const spiralGate = findCard('Spiral Gate');
+    const alcadeias = findCard('Alcadeias, Lord of Spirits');
+    const bronze = findCard('Bronze-Arm Tribe');
+
+    const base = makeBaseState(true);
+    const pAtt = makeCreature(bronze, 'player', 'p-att', { summonedTurn: 1 });
+    const state = {
+      ...base,
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pAtt] },
+        opponent: {
+          ...base.players.opponent,
+          shields: [
+            { id: 'opp-sh-0', shieldId: 'opp-sh-0', card: holyAwe, isBroken: false },
+            { id: 'opp-sh-1', shieldId: 'opp-sh-1', card: spiralGate, isBroken: false }
+          ]
+        }
+      }
+    };
+
+    const afterAttack = step(state, {
+      type: 'DECLARE_ATTACK',
+      player: 'player',
+      attackerId: 'p-att',
+      target: { type: 'shield', index: 0 }
+    });
+    assert.equal(afterAttack.pendingInteraction?.type, 'SHIELD_TRIGGER_RESOLUTION');
+    assert.equal(
+      afterAttack.actionLog.some((l) => l.includes('Holy Awe')),
+      false,
+      'Normal shield break & queued ST must NOT leak Holy Awe before opponent activates it'
+    );
+
+    const afterDecline = step(afterAttack, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-0',
+      activate: false
+    });
+    assert.equal(
+      afterDecline.actionLog.some((l) => l.includes('Holy Awe')),
+      false,
+      'Declined opponent Shield Trigger must NOT reveal Holy Awe in actionLog'
+    );
+
+    // Also verify Alcadeias blocking non-Light ST doesn't reveal the hidden spell name
+    const withAlcadeias = {
+      ...state,
+      players: {
+        ...state.players,
+        player: {
+          ...state.players.player,
+          battleZone: [makeCreature(alcadeias, 'player', 'p-alc', { summonedTurn: 1 })]
+        }
+      }
+    };
+    const afterBlockedBreak = breakOpponentShields(withAlcadeias, 'player', 1, {
+      targetIndices: [1]
+    });
+    assert.equal(
+      afterBlockedBreak.actionLog.some((l) => l.includes('Spiral Gate')),
+      false,
+      'Alcadeias ST block log must NOT leak hidden Spiral Gate name'
+    );
+  });
+
+  it('#41 DM02-017 King Nautilus makes all Liquid People unblockable while non-Liquid-People remain blockable', () => {
+    const nautilus = findCard('King Nautilus');
+    const hulcus = findCard('Aqua Hulcus'); // Liquid People
+    const vorg = findCard('Immortal Baron, Vorg'); // Human
+    const base = makeBaseState(false);
+
+    const pNaut = makeCreature(nautilus, 'player', 'p-naut');
+    const pHulcus = makeCreature(hulcus, 'player', 'p-hulcus');
+    const pVorg = makeCreature(vorg, 'player', 'p-vorg');
+    const oppHulcus = makeCreature(hulcus, 'opponent', 'o-hulcus');
+
+    assert.equal(
+      isCreatureUnblockable(pHulcus, { type: 'shield', index: 0 }, [], [pNaut, pHulcus], [], base.players.player, base.players.opponent, base),
+      true,
+      'Friendly Liquid People cannot be blocked with King Nautilus'
+    );
+    assert.equal(
+      isCreatureUnblockable(oppHulcus, { type: 'shield', index: 0 }, [], [oppHulcus], [pNaut], base.players.opponent, base.players.player, base),
+      true,
+      'Opponent Liquid People cannot be blocked either under King Nautilus ("Liquid People can\'t be blocked")'
+    );
+    assert.equal(
+      isCreatureUnblockable(pVorg, { type: 'shield', index: 0 }, [], [pNaut, pVorg], [], base.players.player, base.players.opponent, base),
+      false,
+      'Non-Liquid People remain blockable'
+    );
+  });
+
+  it('#41 DM03-008 Sieg Balicula grants Blocker to your other Light creatures only', () => {
+    const sieg = findCard('Sieg Balicula, the Intense');
+    const urth = findCard('Urth, Purifying Elemental'); // Light, no base Blocker
+    const vorg = findCard('Immortal Baron, Vorg'); // Fire
+    const base = makeBaseState(false);
+
+    const pSieg = makeCreature(sieg, 'player', 'p-sieg');
+    const pUrth = makeCreature(urth, 'player', 'p-urth');
+    const pVorg = makeCreature(vorg, 'player', 'p-vorg');
+    const oppUrth = makeCreature(urth, 'opponent', 'o-urth');
+    const bz = [pSieg, pUrth, pVorg];
+
+    assert.equal(hasCreatureBlocker(pUrth, bz, [], base.players.player), true, 'Other Light creature gains Blocker');
+    assert.equal(hasCreatureBlocker(pSieg, bz, [], base.players.player), false, 'Sieg Balicula itself does NOT gain Blocker');
+    assert.equal(hasCreatureBlocker(pVorg, bz, [], base.players.player), false, 'Non-Light creature does NOT gain Blocker');
+    assert.equal(hasCreatureBlocker(oppUrth, [oppUrth], bz, base.players.opponent), false, 'Opponent Light creature does NOT gain Blocker');
+  });
+
+  it('#41 DM03-018 Legendary Bynor makes your other Water creatures unblockable (but not Bynor or opponent Water)', () => {
+    const bynor = findCard('Legendary Bynor');
+    const hulcus = findCard('Aqua Hulcus');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const base = makeBaseState(false);
+
+    const pBynor = makeCreature(bynor, 'player', 'p-bynor');
+    const pHulcus = makeCreature(hulcus, 'player', 'p-hulcus');
+    const pVorg = makeCreature(vorg, 'player', 'p-vorg');
+    const oppHulcus = makeCreature(hulcus, 'opponent', 'o-hulcus');
+    const bz = [pBynor, pHulcus, pVorg];
+
+    assert.equal(isCreatureUnblockable(pHulcus, { type: 'shield', index: 0 }, [], bz, [], base.players.player, base.players.opponent, base), true);
+    assert.equal(isCreatureUnblockable(pBynor, { type: 'shield', index: 0 }, [], bz, [], base.players.player, base.players.opponent, base), false, 'Bynor itself does NOT become unblockable');
+    assert.equal(isCreatureUnblockable(pVorg, { type: 'shield', index: 0 }, [], bz, [], base.players.player, base.players.opponent, base), false);
+    assert.equal(isCreatureUnblockable(oppHulcus, { type: 'shield', index: 0 }, [], [oppHulcus], bz, base.players.opponent, base.players.player, base), false);
+  });
+
+  it('#41 DM03-009 Sparkle Flower has Blocker only while mana zone is non-empty and all Light cards', () => {
+    const sparkle = findCard('Sparkle Flower');
+    const holyAwe = findCard('Holy Awe');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const pSparkle = makeCreature(sparkle, 'player', 'p-sparkle');
+    const base = makeBaseState(false);
+
+    const emptyManaState = { ...base.players.player, manaZone: [] };
+    assert.equal(hasCreatureBlocker(pSparkle, [pSparkle], [], emptyManaState), false, 'Empty mana zone must NOT grant Sparkle Flower Blocker');
+
+    const mixedManaState = {
+      ...base.players.player,
+      manaZone: [
+        { instanceId: 'm1', card: holyAwe, isTapped: false },
+        { instanceId: 'm2', card: vorg, isTapped: false }
+      ]
+    };
+    assert.equal(hasCreatureBlocker(pSparkle, [pSparkle], [], mixedManaState), false, 'Non-Light mana disables Sparkle Flower Blocker');
+
+    const allLightState = {
+      ...base.players.player,
+      manaZone: [
+        { instanceId: 'm1', card: holyAwe, isTapped: false },
+        { instanceId: 'm2', card: sparkle, isTapped: false }
+      ]
+    };
+    assert.equal(hasCreatureBlocker(pSparkle, [pSparkle], [], allLightState), true, 'All-Light mana grants Sparkle Flower Blocker');
+  });
+
+  it('#41 DM05-015 Thunder Net taps up to N opponent creatures matching friendly Water creature count', () => {
+    const thunderNet = findCard('Thunder Net');
+    const hulcus = findCard('Aqua Hulcus');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const base = makeBaseState(false);
+
+    const o1 = makeCreature(vorg, 'opponent', 'o-1');
+    const o2 = makeCreature(vorg, 'opponent', 'o-2');
+    const o3 = makeCreature(vorg, 'opponent', 'o-3');
+
+    // 0 Water creatures -> 0 targets, taps nothing
+    const zeroWaterState = {
+      ...base,
+      players: {
+        player: { ...base.players.player, battleZone: [makeCreature(vorg, 'player', 'p-vorg')] },
+        opponent: { ...base.players.opponent, battleZone: [o1, o2, o3] }
+      }
+    };
+    const req0 = getSpellTargetRequirement(thunderNet, zeroWaterState, 'player');
+    assert.equal(req0.maxTargets, 0);
+    const after0 = resolveSpellEffect(zeroWaterState, 'player', thunderNet);
+    assert.equal(after0.players.opponent.battleZone.some((c) => c.isTapped), false);
+
+    // 2 Water creatures -> up to 2 opponent creatures tapped
+    const twoWaterState = {
+      ...base,
+      players: {
+        player: {
+          ...base.players.player,
+          battleZone: [makeCreature(hulcus, 'player', 'pw-1'), makeCreature(hulcus, 'player', 'pw-2')]
+        },
+        opponent: { ...base.players.opponent, battleZone: [o1, o2, o3] }
+      }
+    };
+    const req2 = getSpellTargetRequirement(thunderNet, twoWaterState, 'player');
+    assert.equal(req2.minTargets, 0);
+    assert.equal(req2.maxTargets, 2);
+    const after2 = resolveSpellEffect(twoWaterState, 'player', thunderNet, ['o-1', 'o-3']);
+    assert.deepEqual(
+      after2.players.opponent.battleZone.filter((c) => c.isTapped).map((c) => c.instanceId),
+      ['o-1', 'o-3']
+    );
+  });
+
+  it('#41 DM04-002 Astral Warper lets interactive human choose up to 3 cards to draw', () => {
+    const warper = findCard('Astral Warper');
+    const base = makeBaseState(true);
+    const handBefore = base.players.player.hand.length;
+    const pWarper = makeCreature(warper, 'player', 'p-warper');
+    const state = {
+      ...base,
+      players: {
+        ...base.players,
+        player: { ...base.players.player, battleZone: [pWarper] }
+      }
+    };
+
+    const prompt = triggerCIP(state, 'player', pWarper);
+    assert.equal(prompt.pendingInteraction?.type, 'ZONE_SELECTION');
+    assert.equal(prompt.pendingInteraction?.actionKind, 'CHOOSE_NUMBER');
+    assert.deepEqual(prompt.pendingInteraction?.raceOptions, ['3', '2', '1', '0']);
+
+    const afterDraw2 = step(prompt, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'player',
+      selectedIds: [],
+      selectedRace: '2'
+    });
+    assert.equal(afterDraw2.pendingInteraction, null);
+    assert.equal(afterDraw2.players.player.hand.length, handBefore + 2);
+  });
+
+  it('#51 DM07-032 Scalpel Spider gains Slayer until EOT when attacked and destroys stronger attacker', () => {
+    const spider = findCard('Scalpel Spider');
+    const dragon = findCard('Bolshack Dragon'); // 6000
+    const pSpider = makeCreature(spider, 'player', 'p-spider', { isTapped: true, summonedTurn: 1 });
+    const oppDragon = makeCreature(dragon, 'opponent', 'o-dragon', { summonedTurn: 1 });
+    const base = makeBaseState(false);
+
+    const state = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pSpider] },
+        opponent: { ...base.players.opponent, battleZone: [oppDragon] }
+      }
+    };
+
+    assert.equal(hasCreatureSlayer(pSpider, [pSpider], [oppDragon], state.players.player), false, 'Scalpel Spider does NOT have Slayer before being attacked');
+
+    const afterAttack = step(state, {
+      type: 'DECLARE_ATTACK',
+      player: 'opponent',
+      attackerId: 'o-dragon',
+      target: { type: 'creature', instanceId: 'p-spider' }
+    });
+    assert.equal(afterAttack.players.player.battleZone.length, 0, 'Spider loses battle to 6000 Dragon');
+    assert.equal(afterAttack.players.opponent.battleZone.length, 0, 'Spider gained Slayer on attack & destroyed 6000 Dragon');
+
+    // Also verify EOT clears tempSlayer if another blocker intercepted so Spider survived
+    const diaNork = findCard('Dia Nork, Moonlight Guardian');
+    const bigBlocker = makeCreature(findCard('Gran Gure, Space Guardian'), 'player', 'p-gg', { summonedTurn: 1 }); // 9000 Blocker!
+    const safeSpider = makeCreature(spider, 'player', 'p-spider2', { isTapped: true, summonedTurn: 1 });
+    const stateIntercept = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [safeSpider, bigBlocker] },
+        opponent: { ...base.players.opponent, battleZone: [oppDragon] }
+      }
+    };
+    const mid = step(stateIntercept, {
+      type: 'DECLARE_ATTACK',
+      player: 'opponent',
+      attackerId: 'o-dragon',
+      target: { type: 'creature', instanceId: 'p-spider2' }
+    });
+    const spiderAfterDeclared = mid.players.player.battleZone.find((c) => c.instanceId === 'p-spider2');
+    assert.equal(hasCreatureSlayer(spiderAfterDeclared, mid.players.player.battleZone, mid.players.opponent.battleZone, mid.players.player), true, 'Gained Slayer immediately upon being attacked');
+    const afterIntercept = step(mid, { type: 'DECLARE_BLOCK', player: 'player', blockerId: 'p-gg' });
+    const afterEot = triggerEndTurn(afterIntercept, 'opponent');
+    const spiderAfterEot = afterEot.players.player.battleZone.find((c) => c.instanceId === 'p-spider2');
+    assert.equal(hasCreatureSlayer(spiderAfterEot, afterEot.players.player.battleZone, afterEot.players.opponent.battleZone, afterEot.players.player), false, 'Slayer clears at EOT');
+  });
+
+  it('#53 DM08-051 Quixotic Hero Swine Snout gets +3000 until EOT per other creature entering BZ', () => {
+    const snout = findCard('Quixotic Hero Swine Snout');
+    const bronze = findCard('Bronze-Arm Tribe');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const pSnout = makeCreature(snout, 'player', 'p-snout');
+    const base = makeBaseState(false);
+
+    // Self CIP does NOT trigger own +3000
+    let state = triggerCIP(
+      {
+        ...base,
+        players: {
+          player: { ...base.players.player, battleZone: [pSnout] },
+          opponent: base.players.opponent
+        }
+      },
+      'player',
+      pSnout
+    );
+    assert.equal(getCreatureEffectivePower(state.players.player.battleZone[0], false, state.players.player, state.players.opponent, false, state), snout.power);
+
+    // Another friendly creature enters BZ -> +3000
+    const pVorg = makeCreature(vorg, 'player', 'p-vorg');
+    state = {
+      ...state,
+      players: {
+        ...state.players,
+        player: { ...state.players.player, battleZone: [...state.players.player.battleZone, pVorg] }
+      }
+    };
+    state = triggerCIP(state, 'player', pVorg);
+    assert.equal(getCreatureEffectivePower(state.players.player.battleZone[0], false, state.players.player, state.players.opponent, false, state), snout.power + 3000);
+
+    // Opponent creature enters BZ -> another +3000
+    const oBronze = makeCreature(bronze, 'opponent', 'o-bronze');
+    state = {
+      ...state,
+      players: {
+        ...state.players,
+        opponent: { ...state.players.opponent, battleZone: [...state.players.opponent.battleZone, oBronze] }
+      }
+    };
+    state = triggerCIP(state, 'opponent', oBronze);
+    assert.equal(getCreatureEffectivePower(state.players.player.battleZone[0], false, state.players.player, state.players.opponent, false, state), snout.power + 6000);
+
+    // Resets cleanly at End of Turn
+    const afterEot = triggerEndTurn(state, 'player');
+    assert.equal(getCreatureEffectivePower(afterEot.players.player.battleZone[0], false, afterEot.players.player, afterEot.players.opponent, false, afterEot), snout.power);
+  });
+
+  it('#53 DM08-044 Totto Pipicchi grants Speed Attacker to BOTH friendly and opponent Dragons', () => {
+    const pipicchi = findCard('Totto Pipicchi');
+    const bolshack = findCard('Bolshack Dragon');
+    const bronze = findCard('Bronze-Arm Tribe');
+    const base = makeBaseState(false);
+
+    const pPip = makeCreature(pipicchi, 'player', 'p-pip', { summonedTurn: base.turn });
+    const pDragon = makeCreature(bolshack, 'player', 'p-dragon', { summonedTurn: base.turn });
+    const oppDragon = makeCreature(bolshack, 'opponent', 'o-dragon', { summonedTurn: base.turn });
+    const oppNonDragon = makeCreature(bronze, 'opponent', 'o-bronze', { summonedTurn: base.turn });
+
+    const state = {
+      ...base,
+      players: {
+        player: { ...base.players.player, battleZone: [pPip, pDragon] },
+        opponent: { ...base.players.opponent, battleZone: [oppDragon, oppNonDragon] }
+      }
+    };
+
+    assert.equal(isCreatureSummoningSick(pDragon, base.turn, state.players.player.battleZone, state, 'player'), false, 'Friendly Dragon gets Speed Attacker');
+    assert.equal(isCreatureSummoningSick(oppDragon, base.turn, state.players.opponent.battleZone, state, 'opponent'), false, 'Opponent Dragon ALSO gets Speed Attacker from Totto Pipicchi');
+    assert.equal(isCreatureSummoningSick(oppNonDragon, base.turn, state.players.opponent.battleZone, state, 'opponent'), true, 'Non-Dragon stays summoning sick');
+  });
+
+  it('#53 DM08-053 Senia does NOT get Double Breaker while Turbo Rush is inactive', () => {
+    const senia = findCard('Senia, Orchard Avenger');
+    const pSenia = makeCreature(senia, 'player', 'p-senia');
+    const base = makeBaseState(false);
+
+    const inactiveState = {
+      ...base,
+      players: {
+        ...base.players,
+        player: { ...base.players.player, battleZone: [pSenia], shieldsBrokenThisTurn: [] }
+      }
+    };
+    assert.equal(getCreatureBreakerCount(pSenia, [pSenia], [], inactiveState, 'player', true), 1, 'Senia must have 1 breaker without Turbo Rush');
+
+    const activeState = {
+      ...inactiveState,
+      players: {
+        ...inactiveState.players,
+        player: { ...inactiveState.players.player, shieldsBrokenThisTurn: ['other-ally'] }
+      }
+    };
+    assert.equal(getCreatureBreakerCount(pSenia, [pSenia], [], activeState, 'player', true), 2, 'Senia gains Double Breaker once Turbo Rush is active');
+  });
+
+  it('#53 DM08-028 Dimension Splitter salvages ALL Dragons (excluding Dragonoid) in non-interactive mode', () => {
+    const splitter = findCard('Dimension Splitter');
+    const bolshack = findCard('Bolshack Dragon');
+    const earthDragon = findCard('Terradragon Gamiratar');
+    const dragonoid = findCard('Deadly Fighter Braid Claw');
+    const pSplit = makeCreature(splitter, 'player', 'p-split');
+    const base = makeBaseState(false);
+
+    const state = {
+      ...base,
+      players: {
+        ...base.players,
+        player: {
+          ...base.players.player,
+          battleZone: [pSplit],
+          hand: [],
+          graveyard: [
+            createCardInstance(bolshack, 'player', 'gy-d1'),
+            createCardInstance(dragonoid, 'player', 'gy-noid'),
+            createCardInstance(earthDragon, 'player', 'gy-d2')
+          ]
+        }
+      }
+    };
+    const afterCip = triggerCIP(state, 'player', pSplit);
+    assert.deepEqual(
+      afterCip.players.player.hand.map((h) => h.instanceId).sort(),
+      ['gy-d1', 'gy-d2'],
+      'Must return BOTH Dragons and keep Dragonoid in graveyard'
+    );
+    assert.deepEqual(afterCip.players.player.graveyard.map((g) => g.instanceId), ['gy-noid']);
+  });
+
+  it('#53 DM08-007 Laser Whip prompts interactive human to optionally choose friendly creature for unblockable', () => {
+    const laserWhip = findCard('Laser Whip');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const hulcus = findCard('Aqua Hulcus');
+    const holyAwe = findCard('Holy Awe');
+    const base = makeBaseState(true);
+
+    const lwHand = createCardInstance(laserWhip, 'player', 'h-lw');
+    const state = {
+      ...base,
+      phase: 'MAIN',
+      players: {
+        player: {
+          ...base.players.player,
+          hand: [lwHand],
+          battleZone: [makeCreature(vorg, 'player', 'p-v1'), makeCreature(hulcus, 'player', 'p-h1')],
+          manaZone: Array.from({ length: 4 }, (_, i) => ({ instanceId: `lm-${i}`, card: holyAwe, isTapped: false }))
+        },
+        opponent: {
+          ...base.players.opponent,
+          battleZone: [makeCreature(vorg, 'opponent', 'o-v1')]
+        }
+      }
+    };
+
+    const afterCast = step(state, { type: 'CAST_SPELL', player: 'player', cardInstanceId: 'h-lw', targets: ['o-v1'] });
+    assert.equal(afterCast.players.opponent.battleZone[0].isTapped, true);
+    assert.equal(afterCast.pendingInteraction?.type, 'ZONE_SELECTION');
+    assert.equal(afterCast.pendingInteraction?.minSelections, 0);
+    assert.equal(afterCast.pendingInteraction?.maxSelections, 1);
+
+    const afterChoose = step(afterCast, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'player',
+      selectedIds: ['p-h1']
+    });
+    assert.equal(afterChoose.players.player.battleZone.find((c) => c.instanceId === 'p-h1')?.tempUnblockable, true);
+    assert.equal(Boolean(afterChoose.players.player.battleZone.find((c) => c.instanceId === 'p-v1')?.tempUnblockable), false);
+  });
+
+  it('#53 Kuukai (DM08-001), Ultimo (DM08-040), and Terradragon Gamiratar (DM08-054) fulfill dedicated contracts', () => {
+    const kuukai = findCard('Kuukai, Finder of Karma');
+    const ultimo = findCard('Missile Soldier Ultimo');
+    const gamiratar = findCard('Terradragon Gamiratar');
+    const vorg = findCard('Immortal Baron, Vorg');
+    const rothus = findCard('Rothus, the Traveler');
+    const base = makeBaseState(false);
+
+    // 1. Kuukai blocks & untaps after battle, cannot attack players
+    const pKuukai = makeCreature(kuukai, 'player', 'p-kuukai', { summonedTurn: 1 });
+    const oVorg = makeCreature(vorg, 'opponent', 'o-vorg', { summonedTurn: 1 });
+    assert.equal(canDeclareAttack({ ...base, players: { ...base.players, player: { ...base.players.player, battleZone: [pKuukai] } } }, 'p-kuukai', { type: 'shield', index: 0 }).valid, false, 'Kuukai cannot attack players');
+    const kState = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pKuukai] },
+        opponent: { ...base.players.opponent, battleZone: [oVorg] }
+      }
+    };
+    const kAtk = step(kState, { type: 'DECLARE_ATTACK', player: 'opponent', attackerId: 'o-vorg', target: { type: 'shield', index: 0 } });
+    const kBlk = step(kAtk, { type: 'DECLARE_BLOCK', player: 'player', blockerId: 'p-kuukai' });
+    assert.equal(kBlk.players.player.battleZone[0]?.isTapped, false, 'Kuukai untaps after blocking and surviving');
+
+    // 2. Missile Soldier Ultimo gates untapped attack & +4000 behind Turbo Rush
+    const pUltimo = makeCreature(ultimo, 'player', 'p-ultimo', { summonedTurn: 1 });
+    const oppUntapped = makeCreature(rothus, 'opponent', 'o-rothus', { isTapped: false });
+    const uInactive = {
+      ...base,
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pUltimo], shieldsBrokenThisTurn: [] },
+        opponent: { ...base.players.opponent, battleZone: [oppUntapped] }
+      }
+    };
+    assert.equal(canDeclareAttack(uInactive, 'p-ultimo', { type: 'creature', instanceId: 'o-rothus' }).valid, false, 'Ultimo cannot attack untapped without Turbo Rush');
+    const uActive = {
+      ...uInactive,
+      players: { ...uInactive.players, player: { ...uInactive.players.player, shieldsBrokenThisTurn: ['other-ally'] } }
+    };
+    assert.equal(canDeclareAttack(uActive, 'p-ultimo', { type: 'creature', instanceId: 'o-rothus' }).valid, true, 'Ultimo attacks untapped with Turbo Rush');
+    assert.equal(getCreatureEffectivePower(pUltimo, true, uActive.players.player, uActive.players.opponent, false, uActive), ultimo.power + 4000, 'Ultimo gets +4000 while attacking with Turbo Rush');
+
+    // 3. Terradragon Gamiratar drops opponent creature with normal summoning sickness in AI/non-interactive mode
+    const hulcus = findCard('Aqua Hulcus');
+    const pGami = makeCreature(gamiratar, 'player', 'p-gami');
+    const gState = {
+      ...base,
+      turn: 3,
+      players: {
+        player: { ...base.players.player, battleZone: [pGami] },
+        opponent: { ...base.players.opponent, hand: [createCardInstance(hulcus, 'opponent', 'oh-hulcus')], battleZone: [] }
+      }
+    };
+    const afterGami = triggerCIP(gState, 'player', pGami);
+    assert.equal(afterGami.players.opponent.battleZone.length, 1);
+    assert.equal(afterGami.players.opponent.battleZone[0].summonedTurn, 3, 'Gamiratar dropped creature must have current turn summoning sickness');
+  });
+
+  it('#49 Gigazoul can declare attacks while opponent has unbroken shields and cannot attack when opponent has 0 shields', () => {
+    const gigazoul = findCard('Gigazoul');
+    const pGiga = makeCreature(gigazoul, 'player', 'p-giga', { summonedTurn: 1 });
+    const base = makeBaseState(false);
+
+    const withShields = {
+      ...base,
+      turn: 3,
+      phase: 'ATTACK',
+      players: {
+        player: { ...base.players.player, battleZone: [pGiga] },
+        opponent: base.players.opponent
+      }
+    };
+    assert.equal(
+      canDeclareAttack(withShields, 'p-giga', { type: 'shield', index: 0 }).valid,
+      true,
+      'Gigazoul must be allowed to attack while opponent has shields'
+    );
+
+    const noShields = {
+      ...withShields,
+      players: {
+        ...withShields.players,
+        opponent: { ...withShields.players.opponent, shields: [] }
+      }
+    };
+    assert.equal(
+      canDeclareAttack(noShields, 'p-giga', { type: 'player' }).valid,
+      false,
+      'Gigazoul cannot attack once opponent has 0 shields'
+    );
   });
 });

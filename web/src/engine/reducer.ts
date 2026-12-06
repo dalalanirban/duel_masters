@@ -19,7 +19,7 @@ import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneS
 import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
-import { enforceZeroPowerDestruction, shuffleDeckForPlayer } from './zones.ts';
+import { enforceZeroPowerDestruction, shuffleDeckForPlayer, destroyCreaturesBatch } from './zones.ts';
 import {
   applySpellWatcherBuffs,
   collectSpellCastWatcherBuffs,
@@ -131,6 +131,32 @@ function advancePendingState(state: GameState): GameState {
     if (curState.pendingInteraction) {
       return curState;
     }
+  }
+
+  while (
+    !curState.winner &&
+    !curState.pendingInteraction &&
+    !(curState.pendingInteractionQueue && curState.pendingInteractionQueue.length > 0) &&
+    curState.pendingBatchDestroyIds &&
+    curState.pendingBatchDestroyIds.length > 0
+  ) {
+    const batchIds = curState.pendingBatchDestroyIds;
+    curState = destroyCreaturesBatch(
+      { ...curState, pendingBatchDestroyIds: undefined },
+      batchIds
+    );
+  }
+
+  if (curState.winner || curState.pendingInteraction) {
+    return curState;
+  }
+  if (curState.pendingInteractionQueue && curState.pendingInteractionQueue.length > 0) {
+    const [nextInteraction, ...restQueue] = curState.pendingInteractionQueue;
+    return {
+      ...curState,
+      pendingInteraction: nextInteraction,
+      pendingInteractionQueue: restQueue.length > 0 ? restQueue : undefined
+    };
   }
 
   if (curState.pendingTriggerQueue && curState.pendingTriggerQueue.length > 0) {

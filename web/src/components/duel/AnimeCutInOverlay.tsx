@@ -21,8 +21,6 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
 }) => {
   const prefersReducedMotion = useReducedMotion();
 
-  if (visualMode !== 'drama') return null;
-
   const palette = cutIn ? getCivPalette(cutIn.civilizations) : null;
   const imageSrc = cutIn
     ? cutIn.card.imageAssetPath
@@ -30,11 +28,20 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
       : cutIn.card.imageUrl
     : undefined;
 
+  const isMajorCutIn =
+    visualMode === 'drama' &&
+    cutIn !== null &&
+    (cutIn.kind === 'EVOLUTION' ||
+      cutIn.kind === 'VORTEX_EVOLUTION' ||
+      cutIn.kind === 'BOSS_SUMMON' ||
+      cutIn.kind === 'SHIELD_TRIGGER' ||
+      cutIn.kind === 'FINAL_BLOW');
+
   return (
     <AnimatePresence>
-      {cutIn && beatId && palette && (
+      {cutIn && beatId && palette && isMajorCutIn && (
         <m.div
-          key={beatId}
+          key={`major-${beatId}`}
           data-testid="anime-cutin-overlay"
           data-cutin-kind={cutIn.kind}
           initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.05 }}
@@ -136,6 +143,84 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
               </div>
             </div>
           </m.div>
+        </m.div>
+      )}
+
+      {cutIn && beatId && palette && !isMajorCutIn && (
+        <m.div
+          key={`banner-${beatId}`}
+          data-testid="card-reveal-banner"
+          data-cutin-kind={cutIn.kind}
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          transition={{ duration: 0.14, ease: 'easeOut' }}
+          className="pointer-events-none absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-[34] w-[min(92vw,440px)]"
+        >
+          <div
+            className={`relative rounded-xl border p-2.5 sm:p-3 bg-slate-950/92 backdrop-blur-md shadow-2xl flex items-center gap-3 overflow-hidden ${
+              cutIn.actor === 'opponent'
+                ? 'border-rose-400/75 shadow-rose-900/50'
+                : 'border-amber-400/75 shadow-amber-900/40'
+            }`}
+          >
+            <div
+              className={`w-12 h-[67px] sm:w-14 sm:h-[78px] aspect-[491/682] rounded-md overflow-hidden border shrink-0 bg-slate-900 ${
+                cutIn.actor === 'opponent' ? 'border-rose-300/80' : 'border-amber-300/80'
+              }`}
+            >
+              {imageSrc && (
+                <img
+                  src={imageSrc}
+                  alt={cutIn.card.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    if (cutIn.card.imageUrl && target.src !== cutIn.card.imageUrl) {
+                      target.src = cutIn.card.imageUrl;
+                    }
+                  }}
+                />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 text-left">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                {cutIn.civilizations.map((civ) => (
+                  <CivilizationIcon key={civ} civilization={civ} className="w-3.5 h-3.5 shrink-0" />
+                ))}
+                <span
+                  className={`text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                    cutIn.actor === 'opponent'
+                      ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
+                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+                  }`}
+                >
+                  {cutIn.title}
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-2">
+                <span className="font-cinzel font-bold text-sm sm:text-base text-white truncate">
+                  {cutIn.card.name}
+                </span>
+                <span className="text-[10px] font-mono text-cyan-300 shrink-0">
+                  Cost {cutIn.card.manaCost}
+                </span>
+                {typeof cutIn.card.power === 'number' && (
+                  <span className="text-[10px] font-mono text-amber-300 shrink-0">
+                    {cutIn.card.power}
+                  </span>
+                )}
+              </div>
+
+              {cutIn.card.rulesText && (
+                <p className="mt-0.5 text-[10px] sm:text-[11px] text-slate-300 line-clamp-2 leading-snug">
+                  {cutIn.card.rulesText}
+                </p>
+              )}
+            </div>
+          </div>
         </m.div>
       )}
     </AnimatePresence>

@@ -5,6 +5,7 @@ import type {
   PlayerId
 } from './types.ts';
 import {
+  collectSelectableRaces,
   getCardCapabilities,
   getCardCivilizations,
   getCreatureRaces,
@@ -36,26 +37,6 @@ import {
   sendCreatureToShields,
   shuffleDeckForPlayer
 } from './zones.ts';
-
-const FALLBACK_RACES = [
-  'Liquid People',
-  'Cyber Lord',
-  'Beast Folk',
-  'Giant Insect',
-  'Armored Dragon',
-  'Fire Bird',
-  'Human',
-  'Initiate',
-  'Light Bringer',
-  'Guardian',
-  'Demon Command',
-  'Living Dead',
-  'Dark Lord',
-  'Dragonoid',
-  'Gel Fish',
-  'Armorloid',
-  'Survivor'
-];
 
 function isPhantasmalHorrorGigazald(card: CardDefinition): boolean {
   const nameLower = getCardCapabilities(card).nameLower;
@@ -181,22 +162,7 @@ export function canActivateTapAbility(
 }
 
 function collectAvailableRaces(state: GameState, preferOwner: PlayerId): string[] {
-  const seen = new Map<string, string>();
-  const addFrom = (list: CreatureInstance[]) => {
-    for (const c of list) {
-      for (const r of getCreatureRaces(c)) {
-        const norm = normalizeRace(r);
-        if (norm && !seen.has(norm)) seen.set(norm, r);
-      }
-    }
-  };
-  addFrom(state.players[preferOwner].battleZone);
-  addFrom(state.players[getOpponentId(preferOwner)].battleZone);
-  for (const r of FALLBACK_RACES) {
-    const norm = normalizeRace(r);
-    if (!seen.has(norm)) seen.set(norm, r);
-  }
-  return Array.from(seen.values());
+  return collectSelectableRaces(state, preferOwner);
 }
 
 function pickBestDefaultRace(state: GameState, player: PlayerId): string {

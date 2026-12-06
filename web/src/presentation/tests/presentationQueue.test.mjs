@@ -135,12 +135,13 @@ describe('Async Presentation Beat Compiler', () => {
     assert.equal(step2Beats[0].displayState.players.opponent.shields.length, 5);
   });
 
-  it('queues SHIELD_BROKEN before SHIELD_TRIGGER and holds pendingInteraction null during SHIELD_BROKEN', () => {
+  it('keeps opponent SHIELD_TRIGGER secret on DECLARE_ATTACK and reveals it only when activated; emits SHIELD_TRIGGER for player own shield (#55)', () => {
     const base = makeBaseState();
     const attacker = { ...createCardInstance(CARD_MAP.get('DM01-091'), 'player', 'p-atk-st'), isTapped: false, summonedTurn: 0, powerModifier: 0 };
     const holyAwe = CARD_MAP.get('DM01-006'); // Shield Trigger spell
 
-    const prev = {
+    // 1. Player attacks opponent's face-down Shield Trigger -> NO cutIn/SHIELD_TRIGGER beat leaked before opponent activates!
+    const prevOppShield = {
       ...base,
       phase: 'ATTACK',
       players: {
@@ -157,19 +158,55 @@ describe('Async Presentation Beat Compiler', () => {
     };
 
     const action = { type: 'DECLARE_ATTACK', player: 'player', attackerInstanceId: attacker.instanceId, target: { type: 'shield', index: 0 } };
-    const next = step(prev, action);
+    const next = step(prevOppShield, action);
     assert.equal(next.pendingInteraction?.type, 'SHIELD_TRIGGER_RESOLUTION');
 
-    const beats = compilePresentationBeats(prev, action, next);
+    const beats = compilePresentationBeats(prevOppShield, action, next);
     assert.deepEqual(
       beats.map((b) => b.event.type),
-      ['DECLARE_ATTACK', 'SHIELD_BROKEN', 'SHIELD_TRIGGER']
+      ['DECLARE_ATTACK', 'SHIELD_BROKEN']
     );
-    // Shield Trigger modal suppressed during attack & shield shatter beats
     assert.equal(beats[0].displayState.pendingInteraction, null);
     assert.equal(beats[1].displayState.pendingInteraction, null);
-    assert.equal(beats[2].displayState.pendingInteraction, null);
-    assert.equal(beats[2].cutIn?.kind, 'SHIELD_TRIGGER');
+
+    // Declining opponent Shield Trigger leaks nothing
+    const declineAction = { type: 'RESOLVE_SHIELD_TRIGGER', player: 'opponent', shieldId: 'shield-st-0', activate: false };
+    const afterDecline = step(next, declineAction);
+    const declineBeats = compilePresentationBeats(next, declineAction, afterDecline);
+    assert.equal(declineBeats.some((b) => b.cutIn?.kind === 'SHIELD_TRIGGER'), false);
+
+    // Activating opponent Shield Trigger reveals cutIn
+    const activateAction = { type: 'RESOLVE_SHIELD_TRIGGER', player: 'opponent', shieldId: 'shield-st-0', activate: true };
+    const afterActivate = step(next, activateAction);
+    const activateBeats = compilePresentationBeats(next, activateAction, afterActivate);
+    assert.equal(activateBeats[0].cutIn?.kind, 'SHIELD_TRIGGER');
+
+    // 2. Opponent attacks player's own shield -> player sees their own SHIELD_TRIGGER immediately
+    const oppAttacker = { ...createCardInstance(CARD_MAP.get('DM01-091'), 'opponent', 'o-atk-st'), isTapped: false, summonedTurn: 0, powerModifier: 0 };
+    const prevPlayerShield = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'ATTACK',
+      players: {
+        ...base.players,
+        opponent: { ...base.players.opponent, battleZone: [oppAttacker] },
+        player: {
+          ...base.players.player,
+          battleZone: [],
+          shields: [
+            { id: 'p-shield-st-0', shieldId: 'p-shield-st-0', card: holyAwe, isBroken: false }
+          ]
+        }
+      }
+    };
+    const oppAtkAction = { type: 'DECLARE_ATTACK', player: 'opponent', attackerInstanceId: oppAttacker.instanceId, target: { type: 'shield', index: 0 } };
+    const nextPlayerShield = step(prevPlayerShield, oppAtkAction);
+    const playerShieldBeats = compilePresentationBeats(prevPlayerShield, oppAtkAction, nextPlayerShield);
+    assert.deepEqual(
+      playerShieldBeats.map((b) => b.event.type),
+      ['DECLARE_ATTACK', 'SHIELD_BROKEN', 'SHIELD_TRIGGER']
+    );
+    assert.equal(playerShieldBeats[2].cutIn?.kind, 'SHIELD_TRIGGER');
   });
 
   it('compiles EVOLVE beat holding bait visible and triggers BOSS_SUMMON cutIn for >= 6000 power summons', () => {
@@ -235,5 +272,68 @@ describe('Async Presentation Beat Compiler', () => {
     assert.equal(evoBeats[0].event.type, 'EVOLVE');
     assert.equal(evoBeats[0].cutIn?.kind, 'EVOLUTION');
     assert.equal(evoBeats[0].displayState.players.player.battleZone[0].instanceId, baitInst.instanceId);
+  });
+
+  it('#42 #54 emits SUMMON cutIn for non-boss creatures (<6000 power) and SPELL_CAST cutIn for spells on both sides', () => {
+    const base = makeBaseState();
+    const hulcus = CARD_MAP.get('DM01-023'); // Aqua Hulcus (2000 power Water creature)
+    const spiralGate = CARD_MAP.get('DM01-040'); // Spiral Gate (Spell)
+    const waterMana = CARD_MAP.get('DM01-023');
+
+    // 1. Opponent summons non-boss (<6000 power) creature -> emits SUMMON cutIn with actor: 'opponent'
+    const hulcusInst = createCardInstance(hulcus, 'opponent', 'o-hulcus');
+    const oppPrev = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'MAIN',
+      players: {
+        ...base.players,
+        opponent: {
+          ...base.players.opponent,
+          hand: [hulcusInst],
+          manaZone: Array.from({ length: 4 }, (_, i) => ({
+            instanceId: `om-${i}`,
+            card: waterMana,
+            isTapped: false
+          }))
+        }
+      }
+    };
+    const summonAction = { type: 'SUMMON_CREATURE', player: 'opponent', cardInstanceId: hulcusInst.instanceId };
+    const oppNext = step(oppPrev, summonAction);
+    const summonBeats = compilePresentationBeats(oppPrev, summonAction, oppNext);
+    assert.equal(summonBeats[0].event.type, 'SUMMON_CREATURE');
+    assert.equal(summonBeats[0].cutIn?.kind, 'SUMMON');
+    assert.equal(summonBeats[0].cutIn?.actor, 'opponent');
+    assert.equal(summonBeats[0].cutIn?.card.id, hulcus.id);
+
+    // 2. Opponent casts Spell -> emits SPELL_CAST cutIn with actor: 'opponent'
+    const sgInst = createCardInstance(spiralGate, 'opponent', 'o-sg');
+    const dummy = { ...createCardInstance(CARD_MAP.get('DM01-091'), 'player', 'p-dummy'), isTapped: false, summonedTurn: 0, powerModifier: 0 };
+    const spellPrev = {
+      ...base,
+      activePlayer: 'opponent',
+      phase: 'MAIN',
+      players: {
+        ...base.players,
+        player: { ...base.players.player, battleZone: [dummy] },
+        opponent: {
+          ...base.players.opponent,
+          hand: [sgInst],
+          manaZone: Array.from({ length: 4 }, (_, i) => ({
+            instanceId: `oms-${i}`,
+            card: waterMana,
+            isTapped: false
+          }))
+        }
+      }
+    };
+    const castAction = { type: 'CAST_SPELL', player: 'opponent', cardInstanceId: sgInst.instanceId, targets: [dummy.instanceId] };
+    const spellNext = step(spellPrev, castAction);
+    const spellBeats = compilePresentationBeats(spellPrev, castAction, spellNext);
+    assert.equal(spellBeats[0].event.type, 'CAST_SPELL');
+    assert.equal(spellBeats[0].cutIn?.kind, 'SPELL_CAST');
+    assert.equal(spellBeats[0].cutIn?.actor, 'opponent');
+    assert.equal(spellBeats[0].cutIn?.card.id, spiralGate.id);
   });
 });

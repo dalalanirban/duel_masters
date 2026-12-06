@@ -1,5 +1,6 @@
 import type { CardDefinition, Civilization } from '../types/card.ts';
 import type { CreatureInstance, GameState, PlayerId } from './types.ts';
+import { getRegisteredCardCatalog } from '../data/cardCatalogCore.ts';
 
 export interface CardCapabilities {
   nameLower: string;
@@ -426,7 +427,7 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
 
   const hasConditionalBlocker =
     !blockerFromSentence &&
-    /\b(?:turbo rush|wave striker|silent skill|while you have no shields|each of your|other creatures)\b/i.test(cleanRules) &&
+    /\b(?:turbo rush|wave striker|silent skill|while you have no shields|while all the cards in your mana zone|each of your|other creatures)\b/i.test(cleanRules) &&
     /\bblocker\b/i.test(cleanRules);
   const hasConditionalSlayer =
     !slayerFromSentence &&
@@ -687,4 +688,79 @@ export function isCreatureMandatoryAttacker(
  */
 export function getOpponentId(player: PlayerId): PlayerId {
   return player === 'player' ? 'opponent' : 'player';
+}
+
+export const CANONICAL_DM_RACES: readonly string[] = [
+  'Angel Command', 'Armored Dragon', 'Armored Wyvern',
+  'Armorloid', 'Balloon Mushroom', 'Beast Folk',
+  'Berserker', 'Brain Jacker', 'Chimera',
+  'Colony Beetle', 'Cyber Cluster', 'Cyber Lord',
+  'Cyber Moon', 'Cyber Virus', 'Dark Lord',
+  'Death Puppet', 'Demon Command', 'Devil Mask',
+  'Dragonoid', 'Dune Gecko', 'Earth Dragon',
+  'Earth Eater', 'Fire Bird', 'Fish',
+  'Gel Fish', 'Ghost', 'Giant',
+  'Giant Insect', 'Gladiator', 'Guardian',
+  'Hedrian', 'Horned Beast', 'Human',
+  'Initiate', 'Leviathan', 'Light Bringer',
+  'Liquid People', 'Living Dead', 'Machine Eater',
+  'Mecha Del Sol', 'Mecha Thunder', 'Melt Warrior',
+  'Merfolk', 'Mystery Totem', 'Naga',
+  "Pandora's Box", 'Parasite Worm', 'Pegasus',
+  'Phoenix', 'Rainbow Phantom', 'Rock Beast',
+  'Sea Hacker', 'Snow Faerie', 'Soltrooper',
+  'Spirit Quartz', 'Starlight Tree', 'Starnoid',
+  'Survivor', 'Tree Folk', 'Volcano Dragon',
+  'Wild Veggies', 'Xenoparts', 'Zombie Dragon'
+];
+
+/**
+ * Collects selectable creature races across visible/public zones first,
+ * followed by remaining catalog + hidden-zone races sorted alphabetically
+ * so hidden deck/shield contents never leak while covering all DM races.
+ */
+export function collectSelectableRaces(
+  state: GameState,
+  preferOwner: PlayerId = 'player',
+  excludeRaceNormalized?: string
+): string[] {
+  const seen = new Map<string, string>();
+  const addRace = (raw: string) => {
+    const trimmed = raw.trim();
+    const norm = normalizeRace(trimmed);
+    if (!norm || norm === excludeRaceNormalized) return;
+    if (!seen.has(norm)) seen.set(norm, trimmed);
+  };
+
+  const opp = getOpponentId(preferOwner);
+  for (const pid of [preferOwner, opp] as const) {
+    const p = state.players[pid];
+    for (const c of p.battleZone) getCreatureRaces(c).forEach(addRace);
+    for (const m of p.manaZone) (m.card.races || []).forEach(addRace);
+    for (const g of p.graveyard) (g.card.races || []).forEach(addRace);
+    if (pid === preferOwner) {
+      for (const h of p.hand) (h.card.races || []).forEach(addRace);
+    }
+  }
+
+  const catalogRaces = getRegisteredCardCatalog()?.allRaces ?? CANONICAL_DM_RACES;
+  const hiddenPool = new Map<string, string>();
+  const addHidden = (raw: string) => {
+    const trimmed = raw.trim();
+    const norm = normalizeRace(trimmed);
+    if (!norm || norm === excludeRaceNormalized || seen.has(norm)) return;
+    if (!hiddenPool.has(norm)) hiddenPool.set(norm, trimmed);
+  };
+  for (const r of catalogRaces) addHidden(r);
+  for (const pid of [preferOwner, opp] as const) {
+    const p = state.players[pid];
+    for (const s of p.shields) (s.card.races || []).forEach(addHidden);
+    for (const d of p.deck) (d.card.races || []).forEach(addHidden);
+    if (pid !== preferOwner) {
+      for (const h of p.hand) (h.card.races || []).forEach(addHidden);
+    }
+  }
+
+  const sortedRemaining = Array.from(hiddenPool.values()).sort((a, b) => a.localeCompare(b));
+  return [...seen.values(), ...sortedRemaining];
 }

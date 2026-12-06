@@ -126,4 +126,70 @@ test('AI Player Step Engine', async (t) => {
     assert.equal(typeof engine.hasCreatureBlocker, 'function');
     assert.equal(typeof engine.getSurvivorSharedAbilities, 'function');
   });
+
+  await t.test('#39 AI does not charge away its last card in hand when passing mana phase is legal', () => {
+    const vorgCard = findCard('Immortal Baron, Vorg');
+    let state = initializeGame(deck1, deck2, 'opponent', { shuffle: false });
+    state.players.opponent.hand = [
+      { instanceId: 'opp-only-1', card: vorgCard, owner: 'opponent' }
+    ];
+    state.players.opponent.manaZone = [
+      { instanceId: 'opp-m1', card: vorgCard, isTapped: false },
+      { instanceId: 'opp-m2', card: vorgCard, isTapped: false }
+    ];
+
+    const action = getAiAction(state, 'opponent');
+    assert.equal(action?.type, 'PASS_PHASE', 'AI with 1 card in hand must not throw it into mana');
+  });
+
+  await t.test('#39 AI does not suicide non-mandatory Blocker into stronger tapped creature', () => {
+    const laUra = findCard('La Ura Giga, Sky Guardian'); // 2000 Blocker, cantAttackPlayers
+    const bolshack = findCard('Bolshack Dragon'); // 6000
+    const braidClaw = findCard('Deadly Fighter Braid Claw'); // 1000 mandatory attacker
+    let state = initializeGame(deck1, deck2, 'opponent', { shuffle: false });
+    state.phase = 'ATTACK';
+    state.players.opponent.battleZone = [
+      {
+        instanceId: 'ai-blocker',
+        card: laUra,
+        owner: 'opponent',
+        isTapped: false,
+        summonedTurn: 0,
+        powerModifier: 0
+      }
+    ];
+    state.players.player.battleZone = [
+      {
+        instanceId: 'opp-dragon',
+        card: bolshack,
+        owner: 'player',
+        isTapped: true,
+        summonedTurn: 0,
+        powerModifier: 0
+      }
+    ];
+
+    const blockerAction = getAiAction(state, 'opponent');
+    assert.equal(
+      blockerAction?.type,
+      'END_TURN',
+      'Non-mandatory Blocker must not suicide into stronger tapped creature'
+    );
+
+    // Forced blocker (e.g., Slime Veil / Infernal Command) still attacks tapped creature when legally forced
+    state.players.opponent.battleZone = [
+      {
+        instanceId: 'ai-blocker-forced',
+        card: laUra,
+        owner: 'opponent',
+        isTapped: false,
+        summonedTurn: 0,
+        powerModifier: 0,
+        tempAttacksIfAble: true
+      }
+    ];
+    const mandatoryAction = getAiAction(state, 'opponent');
+    assert.equal(mandatoryAction?.type, 'DECLARE_ATTACK');
+    assert.equal(mandatoryAction?.target?.type, 'creature');
+  });
 });

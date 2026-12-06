@@ -435,7 +435,7 @@ export function triggerCIP(
         card: chosen.card,
         owner: opponent,
         isTapped: false,
-        summonedTurn: nextState.turn - 1,
+        summonedTurn: nextState.turn,
         powerModifier: 0
       };
       nextState = {
@@ -771,12 +771,28 @@ export function triggerCIP(
     let count = 1;
     if (cardName.includes('king ripped-hide')) count = 2;
     else if (drawCIPMatch?.[1]) count = parseInt(drawCIPMatch[1], 10);
+    const isUpToDraw = /\bdraw up to (\d+)\b/i.test(rules);
     if (
       player === 'player' &&
       nextState.interactiveHuman &&
-      (/you may/i.test(rules) || cardName.includes('aqua hulcus') || cardName.includes('magris')) &&
+      (/you may/i.test(rules) || isUpToDraw || cardName.includes('aqua hulcus') || cardName.includes('magris')) &&
       nextState.players[player].deck.length > 0
     ) {
+      if (isUpToDraw) {
+        const maxDraw = Math.min(count, nextState.players[player].deck.length);
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: card.id,
+          sourceCardName: card.name,
+          actionKind: 'CHOOSE_NUMBER',
+          prompt: `${card.name}: Draw up to ${maxDraw} card(s). Choose how many to draw:`,
+          options: [],
+          raceOptions: Array.from({ length: maxDraw + 1 }, (_, i) => String(maxDraw - i)),
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
       return enqueueInteraction(nextState, {
         type: 'OPTIONAL_CHOICE',
         player: 'player',
@@ -1093,10 +1109,32 @@ export function triggerCIP(
         maxSelections: gyOpts.length
       });
     }
-    return salvageFromGraveyard(nextState, player, isDragon, 'hand', {
-      pickMostRecent: true,
-      specificInstanceId: targets?.[0]
-    });
+    if (targets && targets.length > 0) {
+      return salvageFromGraveyard(nextState, player, isDragon, 'hand', {
+        pickMostRecent: true,
+        specificInstanceId: targets[0]
+      });
+    }
+    // Return ALL Dragons (excluding Dragonoid) from graveyard to hand
+    const pS = nextState.players[player];
+    const returned = pS.graveyard.filter((g) => isDragon(g.card));
+    if (returned.length === 0) return nextState;
+    const retSet = new Set(returned.map((g) => g.instanceId));
+    return {
+      ...nextState,
+      players: {
+        ...nextState.players,
+        [player]: {
+          ...pS,
+          graveyard: pS.graveyard.filter((g) => !retSet.has(g.instanceId)),
+          hand: [...pS.hand, ...returned]
+        }
+      },
+      actionLog: [
+        ...nextState.actionLog,
+        `${card.name} returned ${returned.length} Dragon creature(s) from graveyard to hand.`
+      ]
+    };
   }
 
   if (cardName.includes('stratosphere giant')) {
