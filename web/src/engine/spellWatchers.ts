@@ -5,6 +5,14 @@ import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 let discardByIndicesHook:
   | ((state: GameState, player: PlayerId, indices: number[], reason: string) => GameState)
   | null = null;
+let manaToGyHook:
+  | ((
+      state: GameState,
+      targetPlayer: PlayerId,
+      manaInstanceIds: string[],
+      options?: { causedByPlayer?: PlayerId; sourceCardId?: string; sourceCardName?: string }
+    ) => GameState)
+  | null = null;
 
 /**
  * Registers `discardHandCardsByIndices` from `zoneOps.ts` so `applySpellWatcherBuffs`
@@ -14,6 +22,21 @@ export function registerSpellWatcherDiscardHook(
   fn: (state: GameState, player: PlayerId, indices: number[], reason: string) => GameState
 ): void {
   discardByIndicesHook = fn;
+}
+
+/**
+ * Registers `moveManaCardsToGraveyard` from `zoneOps.ts` so `applySpellWatcherBuffs`
+ * can resolve Ice Vapor mana destruction (including Snork La watchers) without circular imports.
+ */
+export function registerSpellWatcherManaToGyHook(
+  fn: (
+    state: GameState,
+    targetPlayer: PlayerId,
+    manaInstanceIds: string[],
+    options?: { causedByPlayer?: PlayerId; sourceCardId?: string; sourceCardName?: string }
+  ) => GameState
+): void {
+  manaToGyHook = fn;
 }
 
 function isSpellCastPowerBuffWatcher(nameLower: string, rulesText: string): number {
@@ -160,7 +183,8 @@ export function applySpellWatcherBuffs(
           prompt: `${sourceName}: Choose 1 card in your mana zone to put into your graveyard.`,
           options: buildZoneOptions(nextState, 'player', ['manaZone']),
           minSelections: 1,
-          maxSelections: 1
+          maxSelections: 1,
+          contextData: { causedByPlayer: getOpponentId(caster) }
         });
       }
       continue;
@@ -189,24 +213,32 @@ export function applySpellWatcherBuffs(
     const postDiscardState = nextState.players[caster];
     if (postDiscardState.manaZone.length > 0) {
       const lostMana = postDiscardState.manaZone[0];
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [caster]: {
-            ...postDiscardState,
-            manaZone: postDiscardState.manaZone.slice(1),
-            graveyard: [
-              ...postDiscardState.graveyard,
-              { instanceId: lostMana.instanceId, card: lostMana.card, owner: caster }
-            ]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${caster} put ${lostMana.card.name} from mana zone into graveyard (${sourceName}).`
-        ]
-      };
+      if (manaToGyHook) {
+        nextState = manaToGyHook(nextState, caster, [lostMana.instanceId], {
+          causedByPlayer: getOpponentId(caster),
+          sourceCardId: sourceId,
+          sourceCardName: sourceName
+        });
+      } else {
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [caster]: {
+              ...postDiscardState,
+              manaZone: postDiscardState.manaZone.slice(1),
+              graveyard: [
+                ...postDiscardState.graveyard,
+                { instanceId: lostMana.instanceId, card: lostMana.card, owner: caster }
+              ]
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${caster} put ${lostMana.card.name} from mana zone into graveyard (${sourceName}).`
+          ]
+        };
+      }
     }
   }
 

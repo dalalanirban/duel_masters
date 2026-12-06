@@ -451,8 +451,17 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
     isTurboRush,
     hasSilentSkill,
     hasTapAbility:
-      /\$tap\b|tap ability|each of your darkness creatures may tap instead of attacking/i.test(rules),
-    isCharger: Boolean(card.isCharger || /charger/i.test(nameLower) || /\bcharger\b/i.test(cleanRules)),
+      /\$tap\b|tap ability|each of your (?:light|water|darkness|fire|nature) creatures may tap instead of attacking/i.test(
+        rules
+      ),
+    isCharger: Boolean(
+      card.isCharger ||
+        /charger/i.test(nameLower) ||
+        /\bcharger\b/i.test(cleanRules) ||
+        /after you cast this spell,\s*put it into your mana zone instead of your graveyard/i.test(
+          cleanRules
+        )
+    ),
     isShieldTrigger: Boolean(card.isShieldTrigger),
     isBlocker: blockerFromSentence || (Boolean(card.isBlocker) && !hasConditionalBlocker),
     blocksIfAble,

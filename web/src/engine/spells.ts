@@ -44,12 +44,14 @@ import {
   drawCards,
   enforceZeroPowerDestruction,
   makeShieldId,
+  moveManaCardsToGraveyard,
+  promptOrSearchDeckForCard,
   rampTopDeckToManaZone,
   registerShieldBreakSpellCastHook,
-  searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToShields,
   sendOwnShieldToGraveyard,
+  shuffleDeckForPlayer,
   wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import { shuffleCards } from './state.ts';
@@ -970,6 +972,12 @@ export function resolveSpellEffect(
         }
       };
       nextState = triggerCIP(nextState, player, newC);
+    } else if (nextState.players[player].deck.length > 0) {
+      nextState = shuffleDeckForPlayer(
+        nextState,
+        player,
+        `${player} searched deck with ${card.name} and found no cost-${targetCost} non-evolution creature (shuffled).`
+      );
     }
     return nextState;
   }
@@ -1226,8 +1234,10 @@ export function resolveSpellEffect(
   }
 
   if (
-    cardName === 'ultimate force' ||
-    /put the top 2 cards of (?:your )?deck into (?:your )?mana zone/i.test(rules)
+    !cardName.includes('glory snow') &&
+    !/opponent has more cards in his mana zone/i.test(rules) &&
+    (cardName === 'ultimate force' ||
+      /put the top 2 cards of (?:your )?deck into (?:your )?mana zone/i.test(rules))
   ) {
     return rampTopDeckToManaZone(state, player, 2);
   }
@@ -1400,13 +1410,34 @@ export function resolveSpellEffect(
     cardName === 'roar of the earth'
   ) {
     const maxCount = cardName === 'mystic dreamscape' ? 3 : cardName === 'clone factory' ? 2 : 1;
+    const isUpTo = cardName === 'clone factory' || cardName === 'mystic dreamscape';
     const pMana = casterState.manaZone;
     const filterMana = (m: ManaCardInstance) => {
       if (cardName === 'logic sphere') return m.card.type === 'Spell';
       if (cardName === 'roar of the earth') return m.card.type.includes('Creature') && m.card.manaCost >= 6;
       return true;
     };
-    const matching = pMana.filter(filterMana).slice(0, maxCount);
+    const allMatching = pMana.filter(filterMana);
+    if (allMatching.length === 0) return state;
+    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+      const mSet = new Set(allMatching.map((m) => m.instanceId));
+      const pickMax = Math.min(maxCount, allMatching.length);
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'PLAYER_MANA_RECOVERY',
+        prompt: `${card.name}: Return ${isUpTo ? `up to ${pickMax}` : '1'} card(s) from your mana zone to your hand.`,
+        options: buildZoneOptions(state, 'player', ['manaZone'], (o) => mSet.has(o.instanceId)),
+        minSelections: isUpTo ? 0 : 1,
+        maxSelections: pickMax
+      });
+    }
+    const matching =
+      targets !== undefined
+        ? allMatching.filter((m) => targets.includes(m.instanceId)).slice(0, maxCount)
+        : allMatching.slice(0, maxCount);
     if (matching.length === 0) return state;
     const ids = new Set(matching.map((m) => m.instanceId));
     return {
@@ -1456,7 +1487,26 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'enchanted soil') {
-    const graveCreatures = casterState.graveyard.filter((c) => c.card.type.includes('Creature')).slice(0, 2);
+    const allGraveCreatures = casterState.graveyard.filter((c) => c.card.type.includes('Creature'));
+    if (allGraveCreatures.length === 0) return state;
+    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+      const gSet = new Set(allGraveCreatures.map((c) => c.instanceId));
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'PLAYER_GRAVEYARD_TO_MANA',
+        prompt: `${card.name}: Put up to ${Math.min(2, allGraveCreatures.length)} creature(s) from your graveyard into your mana zone.`,
+        options: buildZoneOptions(state, 'player', ['graveyard'], (o) => gSet.has(o.instanceId)),
+        minSelections: 0,
+        maxSelections: Math.min(2, allGraveCreatures.length)
+      });
+    }
+    const graveCreatures =
+      targets !== undefined
+        ? allGraveCreatures.filter((c) => targets.includes(c.instanceId)).slice(0, 2)
+        : allGraveCreatures.slice(0, 2);
     if (graveCreatures.length === 0) return state;
     const ids = new Set(graveCreatures.map((c) => c.instanceId));
     return {
@@ -1695,7 +1745,7 @@ export function resolveSpellEffect(
           options: buildZoneOptions(state, opponent, ['manaZone']),
           minSelections: 1,
           maxSelections: 1,
-          contextData: { rampCaster: 'player' }
+          contextData: { rampCaster: 'player', causedByPlayer: player }
         });
       }
       let targetIndex = 0;
@@ -1704,21 +1754,12 @@ export function resolveSpellEffect(
         if (idx !== -1) targetIndex = idx;
       }
       const destroyedMana = oppMana[targetIndex];
-      nextState = {
-        ...state,
-        players: {
-          ...state.players,
-          [opponent]: {
-            ...opponentState,
-            manaZone: oppMana.filter((_, idx) => idx !== targetIndex),
-            graveyard: [...opponentState.graveyard, { instanceId: destroyedMana.instanceId, card: destroyedMana.card, owner: opponent }]
-          }
-        },
-        actionLog: [
-          ...state.actionLog,
-          `${player} put ${destroyedMana.card.name} from ${opponent}'s mana zone into the graveyard with ${card.name}.`
-        ]
-      };
+      nextState = moveManaCardsToGraveyard(nextState, opponent, [destroyedMana.instanceId], {
+        causedByPlayer: player,
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        reasonLog: `${player} put ${destroyedMana.card.name} from ${opponent}'s mana zone into the graveyard with ${card.name}.`
+      });
     }
     return rampTopDeckToManaZone(nextState, player, 1);
   }
@@ -1744,7 +1785,8 @@ export function resolveSpellEffect(
         prompt: `${card.name}: Choose 1 card in opponent's mana zone to put into their graveyard.`,
         options: buildZoneOptions(state, opponent, ['manaZone']),
         minSelections: 1,
-        maxSelections: 1
+        maxSelections: 1,
+        contextData: { causedByPlayer: player }
       });
     }
     let targetIndex = 0;
@@ -1753,21 +1795,12 @@ export function resolveSpellEffect(
       if (idx !== -1) targetIndex = idx;
     }
     const destroyedMana = oppMana[targetIndex];
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [opponent]: {
-          ...opponentState,
-          manaZone: oppMana.filter((_, idx) => idx !== targetIndex),
-          graveyard: [...opponentState.graveyard, { instanceId: destroyedMana.instanceId, card: destroyedMana.card, owner: opponent }]
-        }
-      },
-      actionLog: [
-        ...state.actionLog,
-        `${player} put ${destroyedMana.card.name} from ${opponent}'s mana zone into the graveyard with ${card.name}.`
-      ]
-    };
+    return moveManaCardsToGraveyard(state, opponent, [destroyedMana.instanceId], {
+      causedByPlayer: player,
+      sourceCardId: card.id,
+      sourceCardName: card.name,
+      reasonLog: `${player} put ${destroyedMana.card.name} from ${opponent}'s mana zone into the graveyard with ${card.name}.`
+    });
   }
 
   if (cardName === 'cataclysmic eruption') {
@@ -1784,22 +1817,17 @@ export function resolveSpellEffect(
         prompt: `${card.name}: Choose ${countToKill} card(s) in opponent's mana zone to put into their graveyard.`,
         options: buildZoneOptions(state, opponent, ['manaZone']),
         minSelections: countToKill,
-        maxSelections: countToKill
+        maxSelections: countToKill,
+        contextData: { causedByPlayer: player }
       });
     }
-    const lost = opponentState.manaZone.slice(0, countToKill);
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [opponent]: {
-          ...opponentState,
-          manaZone: opponentState.manaZone.slice(countToKill),
-          graveyard: [...opponentState.graveyard, ...lost.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: opponent }))]
-        }
-      },
-      actionLog: [...state.actionLog, `${player} destroyed ${countToKill} mana card(s) with Cataclysmic Eruption.`]
-    };
+    const lostIds = opponentState.manaZone.slice(0, countToKill).map((m) => m.instanceId);
+    return moveManaCardsToGraveyard(state, opponent, lostIds, {
+      causedByPlayer: player,
+      sourceCardId: card.id,
+      sourceCardName: card.name,
+      reasonLog: `${player} destroyed ${countToKill} mana card(s) with Cataclysmic Eruption.`
+    });
   }
 
   // Draw / Filter Spells
@@ -1880,9 +1908,31 @@ export function resolveSpellEffect(
     };
   }
   if (cardName === 'submarine project' && casterState.deck.length > 0) {
-    const top4 = casterState.deck.slice(0, 4);
-    const restDeck = casterState.deck.slice(4);
-    const [pick, ...others] = top4;
+    const topCount = Math.min(4, casterState.deck.length);
+    const top4 = casterState.deck.slice(0, topCount);
+    const restDeck = casterState.deck.slice(topCount);
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'LOOK_TOP_N_PICK_HAND_REST_BOTTOM',
+        prompt: `${card.name}: Look at top ${topCount} card(s). Put 1 into hand; rest go to bottom of deck.`,
+        options: top4.map((c) => ({
+          instanceId: c.instanceId,
+          zone: 'deck' as const,
+          owner: 'player' as const,
+          card: c.card,
+          label: c.card.name
+        })),
+        minSelections: 1,
+        maxSelections: 1,
+        contextData: { count: topCount }
+      });
+    }
+    const pick = (targets?.[0] && top4.find((c) => c.instanceId === targets[0])) || top4[0];
+    const others = top4.filter((c) => c.instanceId !== pick.instanceId);
     return {
       ...state,
       players: {
@@ -1893,21 +1943,49 @@ export function resolveSpellEffect(
           hand: [...casterState.hand, pick]
         }
       },
-      actionLog: [...state.actionLog, `${player} looked at top 4 cards with Submarine Project and kept 1.`]
+      actionLog: [...state.actionLog, `${player} looked at top ${topCount} cards with Submarine Project and kept 1.`]
     };
   }
   if (cardName === 'rise and shine' && casterState.deck.length > 0) {
-    const top4 = casterState.deck.slice(0, 4);
-    const restDeck = casterState.deck.slice(4);
-    const blockerIdx = top4.findIndex((c) => getCardCapabilities(c.card).isBlocker);
-    if (blockerIdx === -1) {
+    const topCount = Math.min(4, casterState.deck.length);
+    const top4 = casterState.deck.slice(0, topCount);
+    const restDeck = casterState.deck.slice(topCount);
+    const blockerOpts = top4.filter((c) => getCardCapabilities(c.card).isBlocker);
+    if (blockerOpts.length === 0) {
+      return {
+        ...state,
+        players: { ...state.players, [player]: { ...casterState, deck: [...restDeck, ...top4] } },
+        actionLog: [...state.actionLog, `${player} looked at top ${topCount} cards with Rise and Shine (no blocker found).`]
+      };
+    }
+    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'LOOK_TOP_N_PICK_HAND_REST_BOTTOM',
+        prompt: `${card.name}: You may put 1 blocker from top ${topCount} card(s) into hand; rest go to bottom of deck.`,
+        options: blockerOpts.map((c) => ({
+          instanceId: c.instanceId,
+          zone: 'deck' as const,
+          owner: 'player' as const,
+          card: c.card,
+          label: c.card.name
+        })),
+        minSelections: 0,
+        maxSelections: 1,
+        contextData: { count: topCount }
+      });
+    }
+    if (targets && targets.length === 0) {
       return {
         ...state,
         players: { ...state.players, [player]: { ...casterState, deck: [...restDeck, ...top4] } }
       };
     }
-    const picked = top4[blockerIdx];
-    const others = top4.filter((_, i) => i !== blockerIdx);
+    const picked = (targets?.[0] && blockerOpts.find((c) => c.instanceId === targets[0])) || blockerOpts[0];
+    const others = top4.filter((c) => c.instanceId !== picked.instanceId);
     return {
       ...state,
       players: {
@@ -2446,56 +2524,84 @@ export function resolveSpellEffect(
     };
   }
 
+  if (cardName === 'brutal charge') {
+    return {
+      ...state,
+      players: {
+        ...state.players,
+        [player]: {
+          ...casterState,
+          tempBrutalChargeStacks: (casterState.tempBrutalChargeStacks || 0) + 1
+        }
+      },
+      actionLog: [
+        ...state.actionLog,
+        `${player} cast Brutal Charge (search deck for 1 creature per shield broken at end of turn).`
+      ]
+    };
+  }
+
   // Search Deck Spells (Dimension Gate, Crystal Memory, Logic Cube, Rainbow Stone, Rainbow Gate, Mystic Treasure Chest)
   if (
     cardName === 'dimension gate' ||
     /search your deck.*take a creature from your deck.*put it into your hand/i.test(rules)
   ) {
-    return searchDeckForCard(state, player, (c) => c.type.includes('Creature'), 'hand', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0],
-      preferHighestPower: true
-    });
+    return promptOrSearchDeckForCard(
+      state,
+      player,
+      card.name,
+      'Creature',
+      (c) => c.type.includes('Creature'),
+      'hand',
+      { targets, preferHighestPower: true }
+    );
   }
 
   if (cardName === 'crystal memory') {
-    return searchDeckForCard(state, player, () => true, 'hand', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0]
+    return promptOrSearchDeckForCard(state, player, card.name, 'Any card', () => true, 'hand', {
+      targets
     });
   }
 
   if (cardName === 'logic cube') {
-    return searchDeckForCard(state, player, (c) => c.type === 'Spell', 'hand', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0]
-    });
+    return promptOrSearchDeckForCard(
+      state,
+      player,
+      card.name,
+      'Spell',
+      (c) => c.type === 'Spell',
+      'hand',
+      { targets }
+    );
   }
 
   if (cardName === 'rainbow gate') {
-    return searchDeckForCard(
+    return promptOrSearchDeckForCard(
       state,
       player,
+      card.name,
+      'Multicolored Creature',
       (c) => c.type.includes('Creature') && isMultiCivilization(c),
       'hand',
-      { shuffleAfter: true, specificInstanceId: targets?.[0], preferHighestPower: true }
+      { targets, preferHighestPower: true }
     );
   }
 
   if (cardName === 'rainbow stone') {
-    return searchDeckForCard(state, player, () => true, 'manaZone', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0]
+    return promptOrSearchDeckForCard(state, player, card.name, 'Any card', () => true, 'manaZone', {
+      targets
     });
   }
 
   if (cardName === 'mystic treasure chest') {
-    return searchDeckForCard(
+    return promptOrSearchDeckForCard(
       state,
       player,
+      card.name,
+      'Non-Nature card',
       (c) => !getCardCivilizations(c).includes('Nature'),
       'manaZone',
-      { shuffleAfter: true, specificInstanceId: targets?.[0] }
+      { targets }
     );
   }
 

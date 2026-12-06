@@ -14,12 +14,12 @@ import {
 } from './combat.ts';
 import { passToMainPhase, endTurn, startTurn, completeHumanSilentSkills, finalizeEndTurn } from './turn.ts';
 import { resolveSilentSkill } from './advancedMechanics.ts';
-import { triggerCIP } from './triggers.ts';
 import { canActivateTapAbility, resolveTapAbility } from './tapAbilities.ts';
 import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneSelection.ts';
+import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
-import { enforceZeroPowerDestruction } from './zones.ts';
+import { enforceZeroPowerDestruction, shuffleDeckForPlayer } from './zones.ts';
 import {
   applySpellWatcherBuffs,
   collectSpellCastWatcherBuffs,
@@ -460,29 +460,34 @@ function stepAction(state: GameState, action: GameAction): GameState {
         };
 
         if (!action.selectedCardInstanceId) {
-          return advancePendingState({
-            ...stateWithoutPending,
-            actionLog: [
-              ...stateWithoutPending.actionLog,
-              `${player} searched deck (${interaction.sourceCardName}) but chose not to take a card.`
-            ]
-          });
+          const shuffledState = shuffleDeckForPlayer(
+            stateWithoutPending,
+            player,
+            `${player} searched deck (${interaction.sourceCardName}) but chose not to take a card.`
+          );
+          return advancePendingState(shuffledState);
         }
 
         const cardIndex = pState.deck.findIndex((c) => c.instanceId === action.selectedCardInstanceId);
         if (cardIndex === -1) {
-          return advancePendingState(stateWithoutPending);
+          return advancePendingState(shuffleDeckForPlayer(stateWithoutPending, player));
         }
 
         const chosenCard = pState.deck[cardIndex];
         const nextDeck = pState.deck.filter((_, idx) => idx !== cardIndex);
-
-        // Shuffle deck after searching
-        const shuffledDeck = [...nextDeck];
-        for (let i = shuffledDeck.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffledDeck[i], shuffledDeck[j]] = [shuffledDeck[j], shuffledDeck[i]];
-        }
+        const shuffledDeck = shuffleDeckForPlayer(
+          {
+            ...stateWithoutPending,
+            players: {
+              ...stateWithoutPending.players,
+              [player]: {
+                ...pState,
+                deck: nextDeck
+              }
+            }
+          },
+          player
+        ).players[player].deck;
 
         const dest = interaction.destination;
         if (dest === 'manaZone') {
@@ -508,31 +513,37 @@ function stepAction(state: GameState, action: GameAction): GameState {
 
         if (dest === 'battleZone') {
           const isKachua = interaction.sourceCardName.toLowerCase().includes('kachua');
-          const summonedCreature = {
-            instanceId: chosenCard.instanceId,
-            card: chosenCard.card,
-            owner: player,
-            isTapped: false,
-            powerModifier: 0,
-            summonedTurn: state.turn,
-            ...(isKachua ? { tempSpeedAttacker: true, tempDestroyAtEndTurn: true } : {})
-          };
-          const stateWithBZ: GameState = {
-            ...stateWithoutPending,
-            players: {
-              ...stateWithoutPending.players,
-              [player]: {
-                ...pState,
-                deck: shuffledDeck,
-                battleZone: [...pState.battleZone, summonedCreature]
-              }
-            },
-            actionLog: [
-              ...stateWithoutPending.actionLog,
-              `${player} searched deck (${interaction.sourceCardName}) and put ${chosenCard.card.name} into battle zone.`
-            ]
-          };
-          return advancePendingState(triggerCIP(stateWithBZ, player, summonedCreature));
+          const afterPut = putCardFromZoneIntoBZWithBait(
+            stateWithoutPending,
+            player,
+            chosenCard,
+            'deck',
+            interaction.sourceCardName,
+            interaction.sourceCardName,
+            undefined,
+            {
+              shuffleDeckAfter: true,
+              ...(isKachua
+                ? {
+                    extraCreatureFields: {
+                      tempSpeedAttacker: true,
+                      tempDestroyAtEndTurn: true
+                    }
+                  }
+                : {})
+            }
+          );
+          if (afterPut.pendingInteraction) {
+            return advancePendingState(afterPut);
+          }
+          // If Evo lacked bait and stayed in deck, still persist remaining shuffled deck cleanly
+          const stillInDeck = afterPut.players[player].battleZone.every(
+            (c) => c.instanceId !== chosenCard.instanceId
+          );
+          if (stillInDeck) {
+            return advancePendingState(shuffleDeckForPlayer(afterPut, player));
+          }
+          return advancePendingState(afterPut);
         }
 
         return advancePendingState({

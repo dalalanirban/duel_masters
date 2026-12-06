@@ -19,6 +19,8 @@ import {
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
 import { toManaCard } from './mana.ts';
+import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
+import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
 import {
   bounceCreature,
   destroyCreature,
@@ -27,12 +29,13 @@ import {
   discardRandomHandCards,
   drawCards,
   findCreature,
+  moveManaCardsToGraveyard,
+  promptOrSearchDeckForCard,
   rampTopDeckToManaZone,
   salvageFromGraveyard,
-  searchDeckForCard,
-  sendCreatureToShields
+  sendCreatureToShields,
+  shuffleDeckForPlayer
 } from './zones.ts';
-import { triggerCIP } from './triggers.ts';
 
 const FALLBACK_RACES = [
   'Liquid People',
@@ -64,19 +67,55 @@ function isPhantasmalHorrorGigazald(card: CardDefinition): boolean {
   );
 }
 
-function hasGigazaldGrantedTapAbility(battleZone: CreatureInstance[], creature: CreatureInstance): boolean {
+function isFortMegacluster(card: CardDefinition): boolean {
+  const nameLower = getCardCapabilities(card).nameLower;
   return (
-    getCardCivilizations(creature.card).includes('Darkness') &&
-    battleZone.some((c) => isPhantasmalHorrorGigazald(c.card))
+    nameLower.includes('fort megacluster') ||
+    /each of your water creatures may tap instead of attacking to use this creature's ability/i.test(
+      card.rulesText || ''
+    )
   );
+}
+
+function isLivingCitadelVosh(card: CardDefinition): boolean {
+  const nameLower = getCardCapabilities(card).nameLower;
+  return (
+    nameLower.includes('living citadel vosh') ||
+    /each of your nature creatures may tap instead of attacking to use this creature's ability/i.test(
+      card.rulesText || ''
+    )
+  );
+}
+
+type GrantedTapSource = 'GIGAZALD' | 'FORT_MEGACLUSTER' | 'VOSH';
+
+function getGrantedTapAbilities(
+  battleZone: CreatureInstance[],
+  creature: CreatureInstance
+): GrantedTapSource[] {
+  const civs = getCardCivilizations(creature.card);
+  const granted: GrantedTapSource[] = [];
+  if (civs.includes('Darkness') && battleZone.some((c) => isPhantasmalHorrorGigazald(c.card))) {
+    granted.push('GIGAZALD');
+  }
+  if (civs.includes('Water') && battleZone.some((c) => isFortMegacluster(c.card))) {
+    granted.push('FORT_MEGACLUSTER');
+  }
+  if (civs.includes('Nature') && battleZone.some((c) => isLivingCitadelVosh(c.card))) {
+    granted.push('VOSH');
+  }
+  return granted;
+}
+
+function hasGigazaldGrantedTapAbility(battleZone: CreatureInstance[], creature: CreatureInstance): boolean {
+  return getGrantedTapAbilities(battleZone, creature).includes('GIGAZALD');
 }
 
 /**
  * Returns true when `card` possesses a `$tap` ability ("Instead of having this creature attack...").
  */
 export function hasTapAbility(card: CardDefinition): boolean {
-  const rules = card.rulesText || '';
-  return /\$tap\b|tap ability|each of your darkness creatures may tap instead of attacking/i.test(rules);
+  return getCardCapabilities(card).hasTapAbility;
 }
 
 /**
@@ -102,7 +141,7 @@ export function canActivateTapAbility(
     return { valid: false, reason: 'Resolve pending interaction before using a tap ability.' };
   }
   const ownerState = state.players[owner];
-  if (!hasTapAbility(creature.card) && !hasGigazaldGrantedTapAbility(ownerState.battleZone, creature)) {
+  if (!hasTapAbility(creature.card) && getGrantedTapAbilities(ownerState.battleZone, creature).length === 0) {
     return { valid: false, reason: `${creature.card.name} does not have a tap ability.` };
   }
   if (creature.isTapped) {
@@ -1025,58 +1064,42 @@ export function resolveTapAbility(
           prompt: 'Sky Crusher: Choose 1 card in your mana zone to put into your graveyard.',
           options: buildZoneOptions(nextState, 'player', ['manaZone']),
           minSelections: 1,
-          maxSelections: 1
+          maxSelections: 1,
+          contextData: { causedByPlayer: owner }
         });
       } else {
-        const lost = ps.manaZone[0];
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [pid]: {
-              ...ps,
-              manaZone: ps.manaZone.slice(1),
-              graveyard: [...ps.graveyard, { instanceId: lost.instanceId, card: lost.card, owner: pid }]
-            }
-          }
-        };
+        const pickedMana =
+          (targets?.[0] && ps.manaZone.find((m) => m.instanceId === targets[0])) || ps.manaZone[0];
+        nextState = moveManaCardsToGraveyard(nextState, pid, [pickedMana.instanceId], {
+          causedByPlayer: owner,
+          sourceCardId: creature.card.id,
+          sourceCardName: creature.card.name
+        });
       }
     }
     return nextState;
   }
 
   if (nameLower.includes('charmilia')) {
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
-      const validIds = pState.deck
-        .filter((ci) => ci.card.type.includes('Creature'))
-        .map((ci) => ci.instanceId);
-      if (validIds.length > 0) {
-        return enqueueInteraction(nextState, {
-          type: 'DECK_SEARCH',
-          player: 'player',
-          sourceCardName: creature.card.name,
-          filterDescription: 'Creature',
-          validCardInstanceIds: validIds,
-          destination: 'hand'
-        });
-      }
-      return nextState;
-    }
-    return searchDeckForCard(nextState, owner, (c) => c.type.includes('Creature'), 'hand', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0]
-    });
+    return promptOrSearchDeckForCard(
+      nextState,
+      owner,
+      creature.card.name,
+      'Creature',
+      (c) => c.type.includes('Creature'),
+      'hand',
+      { targets }
+    );
   }
 
   if (nameLower.includes('kachua')) {
-    const isDragon = (c: CardDefinition) =>
-      getCardCapabilities({ ...c } as CardDefinition).nameLower !== undefined &&
+    const isPlayableDragon = (c: CardDefinition) =>
       (c.races || []).some((r) => {
         const nr = normalizeRace(r);
         return nr.includes('dragon') && !nr.includes('dragonoid');
-      });
+      }) && canPutHandCreatureIntoBZ(c, nextState.players[owner].battleZone);
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
-      const validIds = pState.deck.filter((ci) => isDragon(ci.card)).map((ci) => ci.instanceId);
+      const validIds = pState.deck.filter((ci) => isPlayableDragon(ci.card)).map((ci) => ci.instanceId);
       if (validIds.length > 0) {
         return enqueueInteraction(nextState, {
           type: 'DECK_SEARCH',
@@ -1087,44 +1110,48 @@ export function resolveTapAbility(
           destination: 'battleZone'
         });
       }
-      return nextState;
-    }
-    const beforeHandIds = new Set(pState.hand.map((h) => h.instanceId));
-    nextState = searchDeckForCard(nextState, owner, isDragon, 'hand', {
-      shuffleAfter: true,
-      specificInstanceId: targets?.[0],
-      preferHighestPower: true
-    });
-    const drawnDragon = nextState.players[owner].hand.find((h) => !beforeHandIds.has(h.instanceId));
-    if (drawnDragon) {
-      const summonedDragon: CreatureInstance = {
-        instanceId: drawnDragon.instanceId,
-        card: drawnDragon.card,
+      return shuffleDeckForPlayer(
+        nextState,
         owner,
-        isTapped: false,
-        summonedTurn: nextState.turn,
-        powerModifier: 0,
-        tempSpeedAttacker: true,
-        tempDestroyAtEndTurn: true
-      };
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [owner]: {
-            ...nextState.players[owner],
-            hand: nextState.players[owner].hand.filter((h) => h.instanceId !== drawnDragon.instanceId),
-            battleZone: [...nextState.players[owner].battleZone, summonedDragon]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `Kachua put ${drawnDragon.card.name} from deck into the battle zone (Speed Attacker, destroys at end of turn).`
-        ]
-      };
-      return triggerCIP(nextState, owner, summonedDragon);
+        `Kachua: ${owner} searched deck and found no playable Dragon (shuffled).`
+      );
     }
-    return nextState;
+    const picked =
+      (targets?.[0] && pState.deck.find((d) => d.instanceId === targets[0] && isPlayableDragon(d.card))) ||
+      [...pState.deck]
+        .filter((d) => isPlayableDragon(d.card))
+        .sort((a, b) => (b.card.power ?? 0) - (a.card.power ?? 0))[0];
+    if (!picked) {
+      return shuffleDeckForPlayer(
+        nextState,
+        owner,
+        `Kachua: ${owner} searched deck and found no playable Dragon (shuffled).`
+      );
+    }
+    return putCardFromZoneIntoBZWithBait(
+      nextState,
+      owner,
+      picked,
+      'deck',
+      creature.card.id,
+      creature.card.name,
+      undefined,
+      {
+        shuffleDeckAfter: true,
+        extraCreatureFields: {
+          tempSpeedAttacker: true,
+          tempDestroyAtEndTurn: true
+        }
+      }
+    );
+  }
+
+  // Granted aura tap abilities from Fort Megacluster (Water -> Draw 1) & Living Citadel Vosh (Nature -> Ramp 1)
+  const grantedTaps = getGrantedTapAbilities(nextState.players[owner].battleZone, creature);
+  if (grantedTaps.includes('FORT_MEGACLUSTER')) {
+    nextState = drawCards(nextState, owner, 1);
+  } else if (grantedTaps.includes('VOSH')) {
+    nextState = rampTopDeckToManaZone(nextState, owner, 1);
   }
 
   return nextState;

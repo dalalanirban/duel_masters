@@ -203,9 +203,9 @@ describe('Duel Masters Engine: CIP Creature Effects & Shield Actions', () => {
       const cardId = state.players.player.hand[0].instanceId;
       const nextState = summonCreature(state, 'player', cardId);
 
-      // Drew 1 card!
-      assert.strictEqual(nextState.players.player.hand.length, 1);
-      assert.strictEqual(nextState.players.player.deck.length, 3);
+      // Without another Cyber Lord, Illusionary Merfolk draws 0 cards
+      assert.strictEqual(nextState.players.player.hand.length, 0);
+      assert.strictEqual(nextState.players.player.deck.length, 4);
     });
   });
 

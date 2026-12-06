@@ -28,12 +28,14 @@ import {
   drawCards,
   findCreature,
   makeShieldId,
+  moveManaCardsToGraveyard,
   moveOwnShieldsToHand,
   rampTopDeckToManaZone,
   searchDeckForCard,
   sendCreatureToManaZone,
   sendCreatureToShields,
   sendCreatureToTopOfDeck,
+  shuffleDeckForPlayer,
   wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import {
@@ -42,6 +44,7 @@ import {
   executeMechadragonsBreath,
   executeRouletteOfRuin,
   executeStaticWarpKeep,
+  putCardFromZoneIntoBZWithBait,
   putRapidReincarnationCreatureIntoBZ,
   resolveTransmogrifyReveal,
   runRegisteredCipHook
@@ -383,26 +386,43 @@ export function resolveZoneSelectionAction(
         };
         break;
       }
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [targetOwner]: {
-            ...pState,
-            manaZone: pState.manaZone.filter((m) => !lostSet.has(m.instanceId)),
-            graveyard: [
-              ...pState.graveyard,
-              ...lostCards.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: targetOwner }))
-            ]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${targetOwner} put ${lostCards.map((m) => m.card.name).join(', ')} from mana zone into graveyard (${interaction.sourceCardName}).`
-        ]
-      };
+      const causedByPlayer =
+        (interaction.contextData?.causedByPlayer as PlayerId | undefined) ??
+        (targetOwner !== player ? player : undefined);
+      nextState = moveManaCardsToGraveyard(
+        nextState,
+        targetOwner,
+        lostCards.map((m) => m.instanceId),
+        {
+          causedByPlayer,
+          sourceCardId: interaction.sourceCardId,
+          sourceCardName: interaction.sourceCardName
+        }
+      );
       if (interaction.contextData?.drawPerSelection && lostCards.length > 0) {
         nextState = drawCards(nextState, targetOwner, lostCards.length);
+      }
+      if (interaction.contextData?.flametropusAttackerId && lostCards.length > 0) {
+        const attId = interaction.contextData.flametropusAttackerId as string;
+        const pCur = nextState.players[targetOwner];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [targetOwner]: {
+              ...pCur,
+              battleZone: pCur.battleZone.map((c) =>
+                c.instanceId === attId
+                  ? { ...c, powerModifier: c.powerModifier + 4000, tempDoubleBreaker: true }
+                  : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${interaction.sourceCardName} gained +4000 power and Double Breaker until the end of the turn!`
+          ]
+        };
       }
       if (interaction.contextData?.rampCaster) {
         const caster = interaction.contextData.rampCaster as PlayerId;
@@ -445,37 +465,46 @@ export function resolveZoneSelectionAction(
 
     case 'OPPONENT_MANA_TO_HAND':
     case 'PLAYER_MANA_RECOVERY': {
-      const targetOwner = interaction.options[0]?.owner ?? player;
-      const pState = nextState.players[targetOwner];
-      const recSet = new Set(selectedIds);
-      const recovered = pState.manaZone.filter((m) => recSet.has(m.instanceId));
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [targetOwner]: {
-            ...pState,
-            manaZone: pState.manaZone.filter((m) => !recSet.has(m.instanceId)),
-            hand: [
-              ...pState.hand,
-              ...recovered.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: targetOwner }))
+      for (const sid of selectedIds) {
+        const opt = optionById.get(sid);
+        if (opt?.zone === 'battleZone') {
+          nextState = bounceCreature(nextState, sid);
+          continue;
+        }
+        const targetOwner = opt?.owner ?? interaction.options[0]?.owner ?? player;
+        const pState = nextState.players[targetOwner];
+        const recovered = pState.manaZone.find((m) => m.instanceId === sid);
+        if (recovered) {
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [targetOwner]: {
+                ...pState,
+                manaZone: pState.manaZone.filter((m) => m.instanceId !== sid),
+                hand: [
+                  ...pState.hand,
+                  { instanceId: recovered.instanceId, card: recovered.card, owner: targetOwner }
+                ]
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${targetOwner} returned ${recovered.card.name} from mana zone to hand (${interaction.sourceCardName}).`
             ]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `${targetOwner} returned ${recovered.map((m) => m.card.name).join(', ')} from mana zone to hand (${interaction.sourceCardName}).`
-        ]
-      };
-      if (interaction.contextData?.thenHandToMana && nextState.players[targetOwner].hand.length > 0) {
+          };
+        }
+      }
+      const fallbackOwner = interaction.options[0]?.owner ?? player;
+      if (interaction.contextData?.thenHandToMana && nextState.players[fallbackOwner].hand.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: targetOwner,
+          player: fallbackOwner,
           sourceCardId: interaction.sourceCardId,
           sourceCardName: interaction.sourceCardName,
           actionKind: 'PLAYER_HAND_TO_MANA',
           prompt: `${interaction.sourceCardName}: Choose 1 card from your hand to put into your mana zone.`,
-          options: buildZoneOptions(nextState, targetOwner, ['hand']),
+          options: buildZoneOptions(nextState, fallbackOwner, ['hand']),
           minSelections: 1,
           maxSelections: 1
         });
@@ -491,22 +520,11 @@ export function resolveZoneSelectionAction(
         if (opt.zone === 'battleZone') {
           nextState = destroyCreature(nextState, sid);
         } else if (opt.zone === 'manaZone') {
-          const pS = nextState.players[opt.owner];
-          const lost = pS.manaZone.find((m) => m.instanceId === sid);
-          if (lost) {
-            nextState = {
-              ...nextState,
-              players: {
-                ...nextState.players,
-                [opt.owner]: {
-                  ...pS,
-                  manaZone: pS.manaZone.filter((m) => m.instanceId !== sid),
-                  graveyard: [...pS.graveyard, { instanceId: lost.instanceId, card: lost.card, owner: opt.owner }]
-                }
-              },
-              actionLog: [...nextState.actionLog, `${opt.owner} put ${lost.card.name} from mana into graveyard.`]
-            };
-          }
+          nextState = moveManaCardsToGraveyard(nextState, opt.owner, [sid], {
+            causedByPlayer: getOpponentId(opt.owner),
+            sourceCardId: interaction.sourceCardId,
+            sourceCardName: interaction.sourceCardName
+          });
         } else if (opt.zone === 'shields') {
           const pS = nextState.players[opt.owner];
           const lostShield = pS.shields.find((s) => s.id === sid);
@@ -828,8 +846,12 @@ export function resolveZoneSelectionAction(
       const pS = nextState.players[player];
       if (interaction.sourceCardName.toLowerCase().includes('zombie carnival') && selectedIds.length > 1) {
         const chosenItems = selectedIds.map((id) => optionById.get(id)!).filter(Boolean);
-        const firstRaces = chosenItems[0].card.races || [];
-        const hasCommon = firstRaces.some((r) => chosenItems.every((ci) => (ci.card.races || []).includes(r)));
+        const normRacesOf = (cd: typeof chosenItems[0]['card']) =>
+          [...(cd.races || []), ...((cd as unknown as { race?: string }).race ? [(cd as unknown as { race?: string }).race!] : [])]
+            .map(normalizeRace)
+            .filter(Boolean);
+        const firstRaces = normRacesOf(chosenItems[0].card);
+        const hasCommon = firstRaces.some((r) => chosenItems.every((ci) => normRacesOf(ci.card).includes(r)));
         if (!hasCommon) {
           throw new Error('Zombie Carnival requires selected creatures to share a common race.');
         }
@@ -1059,36 +1081,17 @@ export function resolveZoneSelectionAction(
 
     case 'PUT_MANA_CREATURE_TO_BZ': {
       const targetOwner = interaction.options[0]?.owner ?? player;
-      const pS = nextState.players[targetOwner];
       const selSet = new Set(selectedIds);
-      const moved = pS.manaZone.filter((m) => selSet.has(m.instanceId));
-      if (moved.length > 0) {
-        const summoned: CreatureInstance[] = moved.map((m) => ({
-          instanceId: m.instanceId,
-          card: m.card,
-          owner: targetOwner,
-          isTapped: false,
-          summonedTurn: nextState.turn,
-          powerModifier: 0
-        }));
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [targetOwner]: {
-              ...pS,
-              manaZone: pS.manaZone.filter((m) => !selSet.has(m.instanceId)),
-              battleZone: [...pS.battleZone, ...summoned]
-            }
-          },
-          actionLog: [
-            ...nextState.actionLog,
-            `${targetOwner} put ${moved.map((m) => m.card.name).join(', ')} from mana zone into the battle zone (${interaction.sourceCardName}).`
-          ]
-        };
-        for (const s of summoned) {
-          nextState = runRegisteredCipHook(nextState, targetOwner, s);
-        }
+      const moved = nextState.players[targetOwner].manaZone.filter((m) => selSet.has(m.instanceId));
+      for (const m of moved) {
+        nextState = putCardFromZoneIntoBZWithBait(
+          nextState,
+          targetOwner,
+          m,
+          'manaZone',
+          interaction.sourceCardId,
+          interaction.sourceCardName
+        );
       }
       break;
     }
@@ -1172,6 +1175,23 @@ export function resolveZoneSelectionAction(
       if (topCount > 0) {
         const topCards = pS.deck.slice(0, topCount);
         const restDeck = pS.deck.slice(topCount);
+        if (selectedIds.length === 0 && interaction.minSelections === 0) {
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [player]: {
+                ...pS,
+                deck: [...restDeck, ...topCards]
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${interaction.sourceCardName}: ${player} looked at top ${topCount} card(s) of deck and put them on the bottom.`
+            ]
+          };
+          break;
+        }
         const picked = topCards.find((c) => selectedIds.includes(c.instanceId)) || topCards[0];
         const remainingTop = topCards.filter((c) => c.instanceId !== picked.instanceId);
         nextState = {
@@ -1552,6 +1572,19 @@ export function resolveZoneSelectionAction(
     }
 
     case 'SEARCH_DECK_TO_GY': {
+      if (selectedIds.length === 0) {
+        const ownersToShuffle = Array.from(
+          new Set(interaction.options.map((o) => o.owner))
+        );
+        for (const deckOwner of ownersToShuffle) {
+          nextState = shuffleDeckForPlayer(
+            nextState,
+            deckOwner,
+            `${interaction.sourceCardName}: ${player} searched ${deckOwner}'s deck and put 0 cards into graveyard (shuffled).`
+          );
+        }
+        break;
+      }
       if (selectedIds.length > 0) {
         const opt = optionById.get(selectedIds[0]);
         if (opt) {
@@ -1643,18 +1676,28 @@ export function resolveZoneSelectionAction(
     }
 
     case 'RAPID_REINCARNATION_EVO_BAIT': {
-      const handCardId = interaction.contextData?.handCardId as string | undefined;
-      const chosen = handCardId
-        ? nextState.players[player].hand.find((h) => h.instanceId === handCardId)
-        : undefined;
+      const sourceZone =
+        (interaction.contextData?.sourceZone as 'hand' | 'manaZone' | 'deck' | undefined) || 'hand';
+      const cardId =
+        (interaction.contextData?.cardId as string | undefined) ||
+        (interaction.contextData?.handCardId as string | undefined);
+      const zoneItems = nextState.players[player][sourceZone];
+      const chosen = cardId ? zoneItems.find((item) => item.instanceId === cardId) : undefined;
       if (chosen && selectedIds.length > 0) {
-        nextState = putRapidReincarnationCreatureIntoBZ(
+        nextState = putCardFromZoneIntoBZWithBait(
           nextState,
           player,
           chosen,
+          sourceZone,
           interaction.sourceCardId,
           interaction.sourceCardName,
-          selectedIds
+          selectedIds,
+          {
+            shuffleDeckAfter: Boolean(interaction.contextData?.shuffleDeckAfter),
+            extraCreatureFields:
+              (interaction.contextData?.extraCreatureFields as Partial<CreatureInstance> | undefined) ||
+              undefined
+          }
         );
       }
       break;
@@ -1774,23 +1817,26 @@ export function resolveZoneSelectionAction(
         const mHand = pOpp.manaZone.find((m) => m.instanceId === toHandId);
         const mGy = pOpp.manaZone.find((m) => m.instanceId === toGyId);
         if (mHand && mGy) {
-          const rem = new Set([toHandId, toGyId]);
           nextState = {
             ...nextState,
             players: {
               ...nextState.players,
               [opp]: {
                 ...pOpp,
-                manaZone: pOpp.manaZone.filter((m) => !rem.has(m.instanceId)),
-                hand: [...pOpp.hand, { instanceId: mHand.instanceId, card: mHand.card, owner: opp }],
-                graveyard: [...pOpp.graveyard, { instanceId: mGy.instanceId, card: mGy.card, owner: opp }]
+                manaZone: pOpp.manaZone.filter((m) => m.instanceId !== toHandId),
+                hand: [...pOpp.hand, { instanceId: mHand.instanceId, card: mHand.card, owner: opp }]
               }
             },
             actionLog: [
               ...nextState.actionLog,
-              `${interaction.sourceCardName}: ${opp} returned ${mHand.card.name} to hand and put ${mGy.card.name} into graveyard.`
+              `${interaction.sourceCardName}: ${opp} returned ${mHand.card.name} from mana zone to hand.`
             ]
           };
+          nextState = moveManaCardsToGraveyard(nextState, opp, [toGyId], {
+            causedByPlayer: player,
+            sourceCardId: interaction.sourceCardId,
+            sourceCardName: interaction.sourceCardName
+          });
         }
       }
       break;
@@ -1936,6 +1982,93 @@ export function resolveZoneSelectionAction(
           };
         }
       }
+      break;
+    }
+
+    case 'WARPED_LUNATRON_TAP_MANA': {
+      if (selectedIds.length === 0) break;
+      if (selectedIds.length % 2 !== 0) {
+        throw new Error('Warped Lunatron requires selecting mana cards in pairs (2 per creature).');
+      }
+      const tapSet = new Set(selectedIds);
+      const pS = nextState.players[player];
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [player]: {
+            ...pS,
+            manaZone: pS.manaZone.map((m) =>
+              tapSet.has(m.instanceId) ? { ...m, isTapped: true, isSpent: true } : m
+            )
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `Warped Lunatron: ${player} tapped ${selectedIds.length} mana card(s).`
+        ]
+      };
+      const untapCount = selectedIds.length / 2;
+      const tappedBZ = nextState.players[player].battleZone.filter((c) => c.isTapped);
+      if (tappedBZ.length <= untapCount) {
+        const uSet = new Set(tappedBZ.map((c) => c.instanceId));
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...nextState.players[player],
+              battleZone: nextState.players[player].battleZone.map((c) =>
+                uSet.has(c.instanceId) ? { ...c, isTapped: false } : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `Warped Lunatron: ${player} untapped ${tappedBZ.length} creature(s).`
+          ]
+        };
+      } else {
+        const tappedOpts = buildZoneOptions(
+          nextState,
+          player,
+          ['battleZone'],
+          (o) => Boolean(o.isTapped)
+        );
+        nextState = enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player,
+          sourceCardId: interaction.sourceCardId,
+          sourceCardName: 'Warped Lunatron',
+          actionKind: 'WARPED_LUNATRON_UNTAP_BZ',
+          prompt: `Warped Lunatron: Choose ${untapCount} creature(s) in battle zone to untap.`,
+          options: tappedOpts,
+          minSelections: untapCount,
+          maxSelections: untapCount
+        });
+      }
+      break;
+    }
+
+    case 'WARPED_LUNATRON_UNTAP_BZ': {
+      const untapSet = new Set(selectedIds);
+      const pS = nextState.players[player];
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [player]: {
+            ...pS,
+            battleZone: pS.battleZone.map((c) =>
+              untapSet.has(c.instanceId) ? { ...c, isTapped: false } : c
+            )
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `Warped Lunatron: ${player} untapped ${untapSet.size} creature(s).`
+        ]
+      };
       break;
     }
 
@@ -2318,6 +2451,30 @@ function resolveOptionalChoiceBody(
         }
       }
       return result;
+    }
+
+    case 'SNORK_LA_RETURN': {
+      const retIds = new Set(interaction.returnedManaIds || []);
+      const pS = result.players[player];
+      const returned = pS.graveyard.filter((g) => retIds.has(g.instanceId));
+      if (returned.length === 0) return result;
+      return {
+        ...result,
+        players: {
+          ...result.players,
+          [player]: {
+            ...pS,
+            graveyard: pS.graveyard.filter((g) => !retIds.has(g.instanceId)),
+            manaZone: [...pS.manaZone, ...returned.map((g) => toManaCard(g))]
+          }
+        },
+        actionLog: [
+          ...result.actionLog,
+          `${interaction.abilityName}: returned ${returned
+            .map((g) => g.card.name)
+            .join(', ')} back into ${player}'s mana zone.`
+        ]
+      };
     }
 
     default:

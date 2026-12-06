@@ -12,7 +12,7 @@ import {
 import { shuffleCards } from './state.ts';
 import { isCreatureSummoningSick } from './continuous.ts';
 import { triggerCIP } from './triggers.ts';
-import { enforceZeroPowerDestruction } from './zones.ts';
+import { enforceZeroPowerDestruction, shuffleDeckForPlayer } from './zones.ts';
 import { enqueueInteraction } from './interactionHelpers.ts';
 
 import {
@@ -325,7 +325,14 @@ export function summonCreature(
           d.card.type === 'Creature' &&
           d.card.name.trim().toLowerCase() === targetNameLower
       );
-      if (matches.length === 0) break;
+      if (matches.length === 0) {
+        postCip = shuffleDeckForPlayer(
+          postCip,
+          player,
+          `Live and Breathe: ${player} searched deck and found no "${handCard.card.name}" (shuffled).`
+        );
+        break;
+      }
 
       if (player === 'player' && postCip.interactiveHuman) {
         postCip = enqueueInteraction(postCip, {

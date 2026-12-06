@@ -48,11 +48,13 @@ import {
   drawCards,
   findCreature,
   makeShieldId,
+  moveManaCardsToGraveyard,
   moveOwnShieldsToHand,
+  promptOrSearchDeckForCard,
   rampTopDeckToManaZone,
   salvageFromGraveyard,
-  searchDeckForCard,
   sendCreatureToManaZone,
+  shuffleDeckForPlayer,
   wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 
@@ -222,26 +224,59 @@ export function castFreeShieldSpellViaRegistry(
   return commitOrDeferSpellWatcherBuffs(withGraveyard, spellWatchers);
 }
 
-/**
- * Shared placement helper for Rapid Reincarnation: puts a chosen hand creature (standard or Evolution onto valid bait)
- * into `player`'s battle zone, or opens an interactive bait prompt when multiple baits exist.
- */
-export function putRapidReincarnationCreatureIntoBZ(
+function removeCardFromZoneAndMaybeShuffle(
   state: GameState,
   player: PlayerId,
-  chosenHandCard: CardInstance,
+  sourceZone: 'hand' | 'manaZone' | 'deck',
+  cardInstanceId: string,
+  shuffleDeckAfter?: boolean
+): PlayerState {
+  const pS = state.players[player];
+  if (sourceZone === 'hand') {
+    return {
+      ...pS,
+      hand: pS.hand.filter((h) => h.instanceId !== cardInstanceId)
+    };
+  }
+  if (sourceZone === 'manaZone') {
+    return {
+      ...pS,
+      manaZone: pS.manaZone.filter((m) => m.instanceId !== cardInstanceId)
+    };
+  }
+  const remDeck = pS.deck.filter((d) => d.instanceId !== cardInstanceId);
+  return {
+    ...pS,
+    deck: shuffleDeckAfter && remDeck.length > 1 ? shuffleCards(remDeck) : remDeck
+  };
+}
+
+/**
+ * Shared Evolution-safe placement helper: moves a creature card from `hand`, `manaZone`, or `deck`
+ * into `player`'s battle zone (evolving onto valid bait or Vortex pair when Evolution, or opening interactive bait picker).
+ */
+export function putCardFromZoneIntoBZWithBait(
+  state: GameState,
+  player: PlayerId,
+  chosenCard: { instanceId: string; card: CardDefinition },
+  sourceZone: 'hand' | 'manaZone' | 'deck',
   sourceCardId: string,
   sourceCardName: string,
-  explicitBaitIds?: string[]
+  explicitBaitIds?: string[],
+  options?: {
+    extraCreatureFields?: Partial<CreatureInstance>;
+    shuffleDeckAfter?: boolean;
+  }
 ): GameState {
   const pS = state.players[player];
   const summonedTurn = player === state.activePlayer ? state.turn : state.turn - 1;
-  const isEvo = isEvolutionCreature(chosenHandCard.card);
+  const isEvo = isEvolutionCreature(chosenCard.card);
+  const extra = options?.extraCreatureFields || {};
 
   if (isEvo) {
-    const isVortex = isVortexEvolution(chosenHandCard.card);
+    const isVortex = isVortexEvolution(chosenCard.card);
     if (isVortex) {
-      const pairs = findAllValidVortexBaitPairs(chosenHandCard.card, pS.battleZone);
+      const pairs = findAllValidVortexBaitPairs(chosenCard.card, pS.battleZone);
       if (pairs.length === 0) return state;
 
       let chosenPair = pairs[0];
@@ -260,11 +295,18 @@ export function putRapidReincarnationCreatureIntoBZ(
           sourceCardId,
           sourceCardName,
           actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
-          prompt: `${sourceCardName}: Choose 2 bait creatures to evolve ${chosenHandCard.card.name} onto.`,
+          prompt: `${sourceCardName}: Choose 2 bait creatures to evolve ${chosenCard.card.name} onto.`,
           options: buildZoneOptions(state, 'player', ['battleZone'], (o) => uniqueBaitIds.has(o.instanceId)),
           minSelections: 2,
           maxSelections: 2,
-          contextData: { handCardId: chosenHandCard.instanceId, isVortex: true }
+          contextData: {
+            handCardId: chosenCard.instanceId,
+            cardId: chosenCard.instanceId,
+            sourceZone,
+            isVortex: true,
+            shuffleDeckAfter: Boolean(options?.shuffleDeckAfter),
+            extraCreatureFields: extra
+          }
         });
       }
 
@@ -277,34 +319,41 @@ export function putRapidReincarnationCreatureIntoBZ(
         ...(b.evolvedOn?.length ? { evolvedOn: b.evolvedOn } : {})
       }));
       const newC: CreatureInstance = {
-        instanceId: chosenHandCard.instanceId,
-        card: chosenHandCard.card,
+        instanceId: chosenCard.instanceId,
+        card: chosenCard.card,
         owner: player,
         isTapped: bait1.isTapped || bait2.isTapped,
         summonedTurn,
         powerModifier: 0,
-        evolvedOn: evolvedOnStack
+        evolvedOn: evolvedOnStack,
+        ...extra
       };
       const removedBaits = new Set([bait1.instanceId, bait2.instanceId]);
+      const baseP = removeCardFromZoneAndMaybeShuffle(
+        state,
+        player,
+        sourceZone,
+        chosenCard.instanceId,
+        options?.shuffleDeckAfter
+      );
       const nextState: GameState = {
         ...state,
         players: {
           ...state.players,
           [player]: {
-            ...pS,
-            hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
-            battleZone: [...pS.battleZone.filter((c) => !removedBaits.has(c.instanceId)), newC]
+            ...baseP,
+            battleZone: [...baseP.battleZone.filter((c) => !removedBaits.has(c.instanceId)), newC]
           }
         },
         actionLog: [
           ...state.actionLog,
-          `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone (evolved on ${bait1.card.name} & ${bait2.card.name}).`
+          `${sourceCardName}: ${player} put ${chosenCard.card.name} from ${sourceZone} into the battle zone (evolved on ${bait1.card.name} & ${bait2.card.name}).`
         ]
       };
       return runRegisteredCipHook(nextState, player, newC);
     }
 
-    const validBaits = pS.battleZone.filter((b) => isValidEvolutionBait(chosenHandCard.card, b));
+    const validBaits = pS.battleZone.filter((b) => isValidEvolutionBait(chosenCard.card, b));
     if (validBaits.length === 0) return state;
 
     let bait = validBaits[0];
@@ -319,11 +368,17 @@ export function putRapidReincarnationCreatureIntoBZ(
         sourceCardId,
         sourceCardName,
         actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
-        prompt: `${sourceCardName}: Choose 1 bait creature to evolve ${chosenHandCard.card.name} onto.`,
+        prompt: `${sourceCardName}: Choose 1 bait creature to evolve ${chosenCard.card.name} onto.`,
         options: buildZoneOptions(state, 'player', ['battleZone'], (o) => validIds.has(o.instanceId)),
         minSelections: 1,
         maxSelections: 1,
-        contextData: { handCardId: chosenHandCard.instanceId }
+        contextData: {
+          handCardId: chosenCard.instanceId,
+          cardId: chosenCard.instanceId,
+          sourceZone,
+          shuffleDeckAfter: Boolean(options?.shuffleDeckAfter),
+          extraCreatureFields: extra
+        }
       });
     }
 
@@ -335,56 +390,93 @@ export function putRapidReincarnationCreatureIntoBZ(
       ...(bait.evolvedOn?.length ? { evolvedOn: bait.evolvedOn } : {})
     };
     const newC: CreatureInstance = {
-      instanceId: chosenHandCard.instanceId,
-      card: chosenHandCard.card,
+      instanceId: chosenCard.instanceId,
+      card: chosenCard.card,
       owner: player,
       isTapped: bait.isTapped,
       summonedTurn,
       powerModifier: 0,
-      evolvedOn: [baitCard]
+      evolvedOn: [baitCard],
+      ...extra
     };
+    const baseP = removeCardFromZoneAndMaybeShuffle(
+      state,
+      player,
+      sourceZone,
+      chosenCard.instanceId,
+      options?.shuffleDeckAfter
+    );
     const nextState: GameState = {
       ...state,
       players: {
         ...state.players,
         [player]: {
-          ...pS,
-          hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
-          battleZone: pS.battleZone.map((c) => (c.instanceId === bait.instanceId ? newC : c))
+          ...baseP,
+          battleZone: baseP.battleZone.map((c) => (c.instanceId === bait.instanceId ? newC : c))
         }
       },
       actionLog: [
         ...state.actionLog,
-        `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone (evolved on ${bait.card.name}).`
+        `${sourceCardName}: ${player} put ${chosenCard.card.name} from ${sourceZone} into the battle zone (evolved on ${bait.card.name}).`
       ]
     };
     return runRegisteredCipHook(nextState, player, newC);
   }
 
   const newC: CreatureInstance = {
-    instanceId: chosenHandCard.instanceId,
-    card: chosenHandCard.card,
+    instanceId: chosenCard.instanceId,
+    card: chosenCard.card,
     owner: player,
     isTapped: false,
     summonedTurn,
-    powerModifier: 0
+    powerModifier: 0,
+    ...extra
   };
+  const baseP = removeCardFromZoneAndMaybeShuffle(
+    state,
+    player,
+    sourceZone,
+    chosenCard.instanceId,
+    options?.shuffleDeckAfter
+  );
   const nextState: GameState = {
     ...state,
     players: {
       ...state.players,
       [player]: {
-        ...pS,
-        hand: pS.hand.filter((h) => h.instanceId !== chosenHandCard.instanceId),
-        battleZone: [...pS.battleZone, newC]
+        ...baseP,
+        battleZone: [...baseP.battleZone, newC]
       }
     },
     actionLog: [
       ...state.actionLog,
-      `${sourceCardName}: ${player} put ${chosenHandCard.card.name} from hand into the battle zone.`
+      `${sourceCardName}: ${player} put ${chosenCard.card.name} from ${sourceZone} into the battle zone.`
     ]
   };
   return runRegisteredCipHook(nextState, player, newC);
+}
+
+/**
+ * Shared placement helper for Rapid Reincarnation: puts a chosen hand creature (standard or Evolution onto valid bait)
+ * into `player`'s battle zone, or opens an interactive bait prompt when multiple baits exist.
+ */
+export function putRapidReincarnationCreatureIntoBZ(
+  state: GameState,
+  player: PlayerId,
+  chosenHandCard: CardInstance,
+  sourceCardId: string,
+  sourceCardName: string,
+  explicitBaitIds?: string[]
+): GameState {
+  return putCardFromZoneIntoBZWithBait(
+    state,
+    player,
+    chosenHandCard,
+    'hand',
+    sourceCardId,
+    sourceCardName,
+    explicitBaitIds
+  );
 }
 
 function getAllBoardRaces(state: GameState, excludeRaceNormalized?: string): string[] {
@@ -995,6 +1087,29 @@ export function resolveSummonWatchersInTriggers(
       if (isEvoEntry && wName.includes('copper locust')) {
         nextState = destroyCreature(nextState, w.instanceId);
       }
+
+      // Mist Rias, Sonic Guardian (DM04-013): "Whenever another creature is put into the battle zone, you may draw a card."
+      if (
+        wName.includes('mist rias') ||
+        /whenever another creature is put into the battle zone,\s*you may draw a card/i.test(
+          w.card.rulesText || ''
+        )
+      ) {
+        if (pid === 'player' && nextState.interactiveHuman && nextState.players.player.deck.length > 0) {
+          nextState = enqueueInteraction(nextState, {
+            type: 'OPTIONAL_CHOICE',
+            player: 'player',
+            sourceCardId: w.card.id,
+            sourceInstanceId: w.instanceId,
+            abilityName: w.card.name,
+            effectType: 'DRAW',
+            drawCount: 1,
+            prompt: `${w.card.name}: Another creature (${enteringCard.name}) was put into the battle zone. Draw a card?`
+          });
+        } else {
+          nextState = drawCards(nextState, pid, 1);
+        }
+      }
     }
   }
 
@@ -1195,7 +1310,7 @@ registerCard('darkpact', {
   onSpell: (state, player, card, targets) => {
     const pS = state.players[player];
     if (pS.manaZone.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (player === 'player' && state.interactiveHuman && targets === undefined) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -1206,32 +1321,25 @@ registerCard('darkpact', {
         options: buildZoneOptions(state, 'player', ['manaZone']),
         minSelections: 0,
         maxSelections: pS.manaZone.length,
-        contextData: { drawPerSelection: true }
+        contextData: { drawPerSelection: true, causedByPlayer: player }
       });
     }
     const lostIds = new Set(
-      targets && targets.length > 0 ? targets : [pS.manaZone[0].instanceId]
+      targets !== undefined ? targets : [pS.manaZone[0].instanceId]
     );
     const lost = pS.manaZone.filter((m) => lostIds.has(m.instanceId));
     if (lost.length === 0) return state;
-    const afterGym = {
-      ...state,
-      players: {
-        ...state.players,
-        [player]: {
-          ...pS,
-          manaZone: pS.manaZone.filter((m) => !lostIds.has(m.instanceId)),
-          graveyard: [
-            ...pS.graveyard,
-            ...lost.map((m) => ({ instanceId: m.instanceId, card: m.card, owner: player }))
-          ]
-        }
-      },
-      actionLog: [
-        ...state.actionLog,
-        `${player} put ${lost.length} mana card(s) into graveyard with ${card.name}.`
-      ]
-    };
+    const afterGym = moveManaCardsToGraveyard(
+      state,
+      player,
+      lost.map((m) => m.instanceId),
+      {
+        causedByPlayer: player,
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        reasonLog: `${player} put ${lost.length} mana card(s) into graveyard with ${card.name}.`
+      }
+    );
     return drawCards(afterGym, player, lost.length);
   }
 });
@@ -1430,7 +1538,7 @@ registerCard('invincible technology', {
   onSpell: (state, player, card, targets) => {
     const pS = state.players[player];
     if (pS.deck.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (player === 'player' && state.interactiveHuman && targets === undefined) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -1444,7 +1552,7 @@ registerCard('invincible technology', {
       });
     }
     const chosen =
-      targets && targets.length > 0
+      targets !== undefined
         ? pS.deck.filter((d) => targets.includes(d.instanceId))
         : pS.deck.slice(0, Math.min(3, pS.deck.length));
     const chosenSet = new Set(chosen.map((c) => c.instanceId));
@@ -1637,7 +1745,22 @@ registerCard('slash charger', {
         maxSelections: 1
       });
     }
-    const targetOwner: PlayerId = hasOppDeck ? opp : player;
+    if (targets && targets.length === 0) {
+      const targetOwner: PlayerId = hasOppDeck ? opp : player;
+      return shuffleDeckForPlayer(
+        state,
+        targetOwner,
+        `${card.name}: ${player} searched ${targetOwner}'s deck and put 0 cards into graveyard (shuffled).`
+      );
+    }
+    const targetOwner: PlayerId =
+      targets?.[0] && state.players[player].deck.some((d) => d.instanceId === targets[0])
+        ? player
+        : targets?.[0] && state.players[opp].deck.some((d) => d.instanceId === targets[0])
+        ? opp
+        : hasOppDeck
+        ? opp
+        : player;
     const deckOwnerState = state.players[targetOwner];
     const picked =
       (targets?.[0] && deckOwnerState.deck.find((d) => d.instanceId === targets[0])) ||
@@ -2102,26 +2225,26 @@ registerCard('miraculous plague', {
     if (pickedMana.length === 2) {
       const [toHand, toGY] = pickedMana;
       const oppCur = nextState.players[opp];
-      const remSet = new Set([toHand.instanceId, toGY.instanceId]);
       nextState = {
         ...nextState,
         players: {
           ...nextState.players,
           [opp]: {
             ...oppCur,
-            manaZone: oppCur.manaZone.filter((m) => !remSet.has(m.instanceId)),
-            hand: [...oppCur.hand, { instanceId: toHand.instanceId, card: toHand.card, owner: opp }],
-            graveyard: [
-              ...oppCur.graveyard,
-              { instanceId: toGY.instanceId, card: toGY.card, owner: opp }
-            ]
+            manaZone: oppCur.manaZone.filter((m) => m.instanceId !== toHand.instanceId),
+            hand: [...oppCur.hand, { instanceId: toHand.instanceId, card: toHand.card, owner: opp }]
           }
         },
         actionLog: [
           ...nextState.actionLog,
-          `${card.name}: ${opp} put ${toHand.card.name} to hand and ${toGY.card.name} to graveyard.`
+          `${card.name}: ${opp} returned ${toHand.card.name} from mana zone to hand.`
         ]
       };
+      nextState = moveManaCardsToGraveyard(nextState, opp, [toGY.instanceId], {
+        causedByPlayer: player,
+        sourceCardId: card.id,
+        sourceCardName: card.name
+      });
     } else if (pickedMana.length === 1) {
       const oppCur = nextState.players[opp];
       const m0 = pickedMana[0];
@@ -3502,21 +3625,10 @@ function registerDeckSearchCIP(
   description: string
 ) {
   registerCard(name, {
-    onCIP: (state, player, creature) => {
-      const matches = state.players[player].deck.filter((d) => filter(d.card));
-      if (matches.length === 0) return state;
-      if (player === 'player' && state.interactiveHuman) {
-        return enqueueInteraction(state, {
-          type: 'DECK_SEARCH',
-          player: 'player',
-          sourceCardName: creature.card.name,
-          filterDescription: description,
-          validCardInstanceIds: matches.map((m) => m.instanceId),
-          destination: 'hand'
-        });
-      }
-      return searchDeckForCard(state, player, filter, 'hand', { shuffleAfter: true });
-    }
+    onCIP: (state, player, creature, targets) =>
+      promptOrSearchDeckForCard(state, player, creature.card.name, description, filter, 'hand', {
+        targets
+      })
   });
 }
 
@@ -4021,21 +4133,13 @@ registerCard('gigarayze', {
 });
 
 registerCard('laguna, lightning enforcer', {
-  onAttack: (state, player, attacker) => {
-    const spellsInDeck = state.players[player].deck.filter((d) => d.card.type === 'Spell');
-    if (spellsInDeck.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman) {
-      return enqueueInteraction(state, {
-        type: 'DECK_SEARCH',
-        player: 'player',
-        sourceCardName: attacker.card.name,
-        filterDescription: 'Spell',
-        validCardInstanceIds: spellsInDeck.map((d) => d.instanceId),
-        destination: 'hand'
-      });
-    }
-    return searchDeckForCard(state, player, (c) => c.type === 'Spell', 'hand', {
-      shuffleAfter: true
-    });
-  }
+  onAttack: (state, player, attacker) =>
+    promptOrSearchDeckForCard(
+      state,
+      player,
+      attacker.card.name,
+      'Spell',
+      (c) => c.type === 'Spell',
+      'hand'
+    )
 });

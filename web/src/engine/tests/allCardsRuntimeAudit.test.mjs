@@ -236,6 +236,7 @@ function buildScenarioState(mode, targetCard, interactiveHuman = false) {
 
   // POPULATED & COMBAT (calibrated archetype/conditional fixture)
   const lightAlly = makeCreatureInst(findByName('La Ura Giga, Sky Guardian'), 'player', 'p-pop-light', { isTapped: true });
+  const waterCyberLordAlly = makeCreatureInst(findByName('Emeral'), 'player', 'p-pop-water-cl');
   const darkAlly = makeCreatureInst(findByName('Bloody Squito'), 'player', 'p-pop-dark');
   const dark1kAlly = makeCreatureInst(findByName('Locomotiver'), 'player', 'p-pop-1k');
   const dragonoidAlly = makeCreatureInst(findByName('Onslaughter Triceps'), 'player', 'p-pop-dragonoid');
@@ -341,6 +342,7 @@ function buildScenarioState(mode, targetCard, interactiveHuman = false) {
           battleZone: [
             ...evoBaits,
             lightAlly,
+            waterCyberLordAlly,
             darkAlly,
             dark1kAlly,
             dragonoidAlly,

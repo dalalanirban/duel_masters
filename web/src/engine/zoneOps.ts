@@ -19,7 +19,8 @@ import {
   collectSpellCastWatcherBuffs,
   commitOrDeferSpellWatcherBuffs,
   incrementSpellsCastCount,
-  registerSpellWatcherDiscardHook
+  registerSpellWatcherDiscardHook,
+  registerSpellWatcherManaToGyHook
 } from './spellWatchers.ts';
 import {
   hasShieldBurnReplacement,
@@ -611,6 +612,17 @@ export function breakOpponentShields(
   if (trackerId && !updatedBrokenList.includes(trackerId)) {
     updatedBrokenList = [...updatedBrokenList, trackerId];
   }
+  const nextActualBrokenCount =
+    (attackerPlayerState.actualShieldsBrokenCountThisTurn || 0) + shieldsToBreak.length;
+  const attackerBrokenId = options.attacker?.instanceId;
+  const nextBrokenByAttacker = attackerBrokenId
+    ? {
+        ...(attackerPlayerState.tempShieldsBrokenByAttacker || {}),
+        [attackerBrokenId]:
+          (attackerPlayerState.tempShieldsBrokenByAttacker?.[attackerBrokenId] || 0) +
+          shieldsToBreak.length
+      }
+    : attackerPlayerState.tempShieldsBrokenByAttacker;
 
   // Check Bluum Erkis, Flare Guardian: "Whenever this creature would break one of your opponent's shields,
   // your opponent shows that shield to you instead of putting it into his hand. If it's a spell that has
@@ -629,7 +641,9 @@ export function breakOpponentShields(
         ...state.players,
         [player]: {
           ...attackerPlayerState,
-          shieldsBrokenThisTurn: updatedBrokenList
+          shieldsBrokenThisTurn: updatedBrokenList,
+          actualShieldsBrokenCountThisTurn: nextActualBrokenCount,
+          tempShieldsBrokenByAttacker: nextBrokenByAttacker
         },
         [opponent]: {
           ...defendingPlayer,
@@ -762,7 +776,9 @@ export function breakOpponentShields(
       ...state.players,
       [player]: {
         ...attackerPlayerState,
-        shieldsBrokenThisTurn: updatedBrokenList
+        shieldsBrokenThisTurn: updatedBrokenList,
+        actualShieldsBrokenCountThisTurn: nextActualBrokenCount,
+        tempShieldsBrokenByAttacker: nextBrokenByAttacker
       },
       [opponent]: {
         ...defendingPlayer,
@@ -1033,6 +1049,181 @@ export function searchDeckForCard(
 }
 
 /**
+ * Shuffles `player`'s deck in-state and appends an optional log line.
+ */
+export function shuffleDeckForPlayer(
+  state: GameState,
+  player: PlayerId,
+  reasonLog?: string
+): GameState {
+  const playerState = state.players[player];
+  const nextDeck =
+    playerState.deck.length > 1 ? shuffleCards(playerState.deck) : playerState.deck;
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [player]: {
+        ...playerState,
+        deck: nextDeck
+      }
+    },
+    ...(reasonLog ? { actionLog: [...(state.actionLog || []), reasonLog] } : {})
+  };
+}
+
+/**
+ * Shared deck-search helper: opens interactive `DECK_SEARCH` prompt for human player when matches exist,
+ * shuffles even on zero matches, or executes `searchDeckForCard` synchronously for AI / headless / explicit targets.
+ */
+export function promptOrSearchDeckForCard(
+  state: GameState,
+  player: PlayerId,
+  sourceCardName: string,
+  filterDescription: string,
+  filterFn: (c: CardDefinition) => boolean,
+  destination: 'hand' | 'manaZone' | 'battleZone',
+  options?: {
+    targets?: string[];
+    preferHighestPower?: boolean;
+    interactiveWhenUnset?: boolean;
+  }
+): GameState {
+  if (Boolean(state.winner)) return state;
+  const targets = options?.targets;
+  const isInteractive = options?.interactiveWhenUnset
+    ? state.interactiveHuman !== false
+    : Boolean(state.interactiveHuman);
+  if (player === 'player' && isInteractive && (!targets || targets.length === 0)) {
+    const validIds = state.players.player.deck
+      .filter((ci) => filterFn(ci.card))
+      .map((ci) => ci.instanceId);
+    if (validIds.length === 0) {
+      return shuffleDeckForPlayer(
+        state,
+        player,
+        `${player} searched deck (${sourceCardName}) but found no matching card.`
+      );
+    }
+    return enqueueInteraction(state, {
+      type: 'DECK_SEARCH',
+      player: 'player',
+      sourceCardName,
+      filterDescription,
+      validCardInstanceIds: validIds,
+      destination
+    });
+  }
+  const resolvedDest = destination === 'battleZone' ? 'hand' : destination;
+  return searchDeckForCard(state, player, filterFn, resolvedDest, {
+    shuffleAfter: true,
+    specificInstanceId: targets?.[0],
+    preferHighestPower: options?.preferHighestPower
+  });
+}
+
+/**
+ * Moves selected mana cards of `targetPlayer` to their graveyard,
+ * triggering Snork La, Shrine Guardian when caused by an opponent's card.
+ */
+export function moveManaCardsToGraveyard(
+  state: GameState,
+  targetPlayer: PlayerId,
+  manaInstanceIds: string[],
+  options?: {
+    causedByPlayer?: PlayerId;
+    sourceCardId?: string;
+    sourceCardName?: string;
+    reasonLog?: string;
+  }
+): GameState {
+  if (Boolean(state.winner) || manaInstanceIds.length === 0) return state;
+  const pState = state.players[targetPlayer];
+  const idSet = new Set(manaInstanceIds);
+  const lostCards = pState.manaZone.filter((m) => idSet.has(m.instanceId));
+  if (lostCards.length === 0) return state;
+
+  let nextState: GameState = {
+    ...state,
+    players: {
+      ...state.players,
+      [targetPlayer]: {
+        ...pState,
+        manaZone: pState.manaZone.filter((m) => !idSet.has(m.instanceId)),
+        graveyard: [
+          ...pState.graveyard,
+          ...lostCards.map((m) => ({
+            instanceId: m.instanceId,
+            card: m.card,
+            owner: targetPlayer
+          }))
+        ]
+      }
+    },
+    actionLog: [
+      ...(state.actionLog || []),
+      options?.reasonLog ||
+        `${targetPlayer} put ${lostCards.map((m) => m.card.name).join(', ')} from mana zone into graveyard${
+          options?.sourceCardName ? ` (${options.sourceCardName})` : ''
+        }.`
+    ]
+  };
+
+  if (options?.causedByPlayer && options.causedByPlayer !== targetPlayer) {
+    const snork = nextState.players[targetPlayer].battleZone.find((c) => {
+      const caps = getCardCapabilities(c.card);
+      const r = c.card.rulesText || '';
+      return (
+        caps.nameLower.includes('snork la') ||
+        /put into your graveyard from your mana zone by your opponent/i.test(r)
+      );
+    });
+    if (snork) {
+      const movedIds = lostCards.map((m) => m.instanceId);
+      if (targetPlayer === 'player' && nextState.interactiveHuman) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: 'player',
+          sourceCardId: snork.card.id,
+          sourceInstanceId: snork.instanceId,
+          abilityName: snork.card.name,
+          effectType: 'SNORK_LA_RETURN',
+          returnedManaIds: movedIds,
+          prompt: `${snork.card.name}: Return ${lostCards
+            .map((m) => m.card.name)
+            .join(', ')} from your graveyard back into your mana zone?`
+        });
+      } else {
+        const curState = nextState.players[targetPlayer];
+        const moveBackSet = new Set(movedIds);
+        const returned = curState.graveyard.filter((g) => moveBackSet.has(g.instanceId));
+        if (returned.length > 0) {
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [targetPlayer]: {
+                ...curState,
+                graveyard: curState.graveyard.filter((g) => !moveBackSet.has(g.instanceId)),
+                manaZone: [...curState.manaZone, ...returned.map((g) => toManaCard(g))]
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${snork.card.name}: returned ${returned
+                .map((g) => g.card.name)
+                .join(', ')} back into ${targetPlayer}'s mana zone.`
+            ]
+          };
+        }
+      }
+    }
+  }
+
+  return nextState;
+}
+
+/**
  * Searches the player's graveyard for the matching card and salvages it to `hand`, `battleZone`, or `manaZone`.
  */
 export function salvageFromGraveyard(
@@ -1040,24 +1231,30 @@ export function salvageFromGraveyard(
   player: PlayerId,
   filterFn: (c: CardDefinition) => boolean,
   destination: 'hand' | 'battleZone' | 'manaZone',
-  options?: { specificInstanceId?: string; pickMostRecent?: boolean }
+  options?: {
+    specificInstanceId?: string;
+    pickMostRecent?: boolean;
+    excludeInstanceIds?: string[];
+  }
 ): GameState {
   if (Boolean(state.winner)) {
     return state;
   }
 
   const playerState = state.players[player];
+  const excludeSet = options?.excludeInstanceIds ? new Set(options.excludeInstanceIds) : null;
+  const isEligible = (ci: CardInstance) => !excludeSet?.has(ci.instanceId) && filterFn(ci.card);
   let cardIndex = -1;
 
   if (options?.specificInstanceId) {
     cardIndex = playerState.graveyard.findIndex(
-      (ci) => ci.instanceId === options.specificInstanceId && filterFn(ci.card)
+      (ci) => ci.instanceId === options.specificInstanceId && isEligible(ci)
     );
   }
 
   if (cardIndex === -1 && options?.pickMostRecent) {
     for (let i = playerState.graveyard.length - 1; i >= 0; i--) {
-      if (filterFn(playerState.graveyard[i].card)) {
+      if (isEligible(playerState.graveyard[i])) {
         cardIndex = i;
         break;
       }
@@ -1065,7 +1262,7 @@ export function salvageFromGraveyard(
   }
 
   if (cardIndex === -1) {
-    cardIndex = playerState.graveyard.findIndex((ci) => filterFn(ci.card));
+    cardIndex = playerState.graveyard.findIndex((ci) => isEligible(ci));
   }
 
   if (cardIndex === -1) {
@@ -1262,4 +1459,7 @@ export function moveOwnShieldsToHand(
 
 registerSpellWatcherDiscardHook((state, targetPlayer, indices, reason) =>
   discardHandCardsByIndices(state, targetPlayer, indices, reason)
+);
+registerSpellWatcherManaToGyHook((state, targetPlayer, manaIds, options) =>
+  moveManaCardsToGraveyard(state, targetPlayer, manaIds, options)
 );
