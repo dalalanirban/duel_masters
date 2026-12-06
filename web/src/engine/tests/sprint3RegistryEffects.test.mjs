@@ -626,7 +626,7 @@ describe('Sprint 3: Hybrid Card Effect Registry Contracts', () => {
       });
       const prompt = triggerCIP(state, 'player', petrova);
       assert.equal(prompt.pendingInteraction?.actionKind, 'CIP_CHOOSE_RACE');
-      assert.equal(prompt.pendingInteraction?.raceOptions?.some((r) => /mecha/i.test(r)), false);
+      assert.equal(prompt.pendingInteraction?.raceOptions?.some((r) => /mecha\s*del\s*sol/i.test(r)), false);
       const afterPet = step(prompt, {
         type: 'RESOLVE_ZONE_SELECTION',
         player: 'player',

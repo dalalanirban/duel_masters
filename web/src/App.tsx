@@ -131,6 +131,13 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
   // Duel Arena resolves it (by name) against the available opponent decks and
   // restarts with that deck, so the rematch itself is recorded too.
   const [rematchDeckName, setRematchDeckName] = useState<string | null>(null);
+  const [hasOpenedDuel, setHasOpenedDuel] = useState<boolean>(activeTab === 'duel');
+
+  useEffect(() => {
+    if (activeTab === 'duel') {
+      setHasOpenedDuel(true);
+    }
+  }, [activeTab]);
 
   const handleRematch = useCallback(
     (opponentDeckName: string) => {
@@ -160,66 +167,75 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
             : 'flex-1 max-w-[1700px] w-full mx-auto p-4 md:p-6 lg:p-8'
         }
       >
-        <ChunkErrorBoundary
-          key={`${activeTab}-${tabRetryKey}`}
-          label={
-            activeTab === 'duel'
-              ? 'Duel Battle Arena'
-              : activeTab === 'matchHistory'
-                ? 'Match History'
-                : 'Card Explorer'
-          }
-          fullViewport={activeTab === 'duel'}
-          onRetry={onRetryTab}
-        >
-          <Suspense
-            fallback={
-              activeTab === 'duel'
-                ? <DuelLoadingSkeleton />
-                : activeTab === 'matchHistory'
+        {hasOpenedDuel && (
+          <div className={activeTab === 'duel' ? 'h-full w-full' : 'hidden'}>
+            <ChunkErrorBoundary
+              key={`duel-${tabRetryKey}`}
+              label="Duel Battle Arena"
+              fullViewport={true}
+              onRetry={onRetryTab}
+            >
+              <Suspense fallback={<DuelLoadingSkeleton />}>
+                <LazyDuelArena
+                  activeDeck={activeDeck}
+                  savedDecks={savedDecks}
+                  presetDecks={catalog.presetDecks}
+                  cardMap={catalog.cardMap}
+                  isTabActive={activeTab === 'duel'}
+                  onNavigateToBuilder={() => onSelectTab('explorer')}
+                  onNavigateToMatchHistory={() => onSelectTab('matchHistory')}
+                  pendingRematchDeckName={rematchDeckName}
+                  onRematchResolved={clearRematch}
+                />
+              </Suspense>
+            </ChunkErrorBoundary>
+          </div>
+        )}
+
+        {activeTab !== 'duel' && (
+          <ChunkErrorBoundary
+            key={`${activeTab}-${tabRetryKey}`}
+            label={activeTab === 'matchHistory' ? 'Match History' : 'Card Explorer'}
+            fullViewport={false}
+            onRetry={onRetryTab}
+          >
+            <Suspense
+              fallback={
+                activeTab === 'matchHistory'
                   ? <MatchHistoryLoadingSkeleton />
                   : <ExplorerLoadingSkeleton />
-            }
-          >
-            {activeTab === 'explorer' ? (
-              <LazyExplorerWorkspace
-                catalog={catalog}
-                activeDeck={activeDeck}
-                savedDecks={savedDecks}
-                totalCards={totalCards}
-                deckStatus={deckStatus}
-                overLimitCards={deckLegality.overLimitCards}
-                isSaveModalOpen={isSaveModalOpen}
-                setIsSaveModalOpen={setIsSaveModalOpen}
-                addCard={addCard}
-                removeCard={removeCard}
-                removeAllOfCard={removeAllOfCard}
-                clearDeck={clearDeck}
-                createBlankDeck={createBlankDeck}
-                loadDeck={loadDeck}
-                saveDeck={saveDeck}
-                deleteDeck={deleteDeck}
-                setDeckName={setDeckName}
-                getCardCountInDeck={getCardCountInDeck}
-                getCanonicalCardCountInDeck={getCanonicalCardCountInDeck}
-                onExportText={handleExportText}
-                onNotify={onNotify}
-              />
-            ) : activeTab === 'matchHistory' ? (
-              <LazyMatchHistory onRematch={handleRematch} />
-            ) : (
-              <LazyDuelArena
-                activeDeck={activeDeck}
-                savedDecks={savedDecks}
-                presetDecks={catalog.presetDecks}
-                cardMap={catalog.cardMap}
-                onNavigateToBuilder={() => onSelectTab('explorer')}
-                pendingRematchDeckName={rematchDeckName}
-                onRematchResolved={clearRematch}
-              />
-            )}
-          </Suspense>
-        </ChunkErrorBoundary>
+              }
+            >
+              {activeTab === 'explorer' ? (
+                <LazyExplorerWorkspace
+                  catalog={catalog}
+                  activeDeck={activeDeck}
+                  savedDecks={savedDecks}
+                  totalCards={totalCards}
+                  deckStatus={deckStatus}
+                  overLimitCards={deckLegality.overLimitCards}
+                  isSaveModalOpen={isSaveModalOpen}
+                  setIsSaveModalOpen={setIsSaveModalOpen}
+                  addCard={addCard}
+                  removeCard={removeCard}
+                  removeAllOfCard={removeAllOfCard}
+                  clearDeck={clearDeck}
+                  createBlankDeck={createBlankDeck}
+                  loadDeck={loadDeck}
+                  saveDeck={saveDeck}
+                  deleteDeck={deleteDeck}
+                  setDeckName={setDeckName}
+                  getCardCountInDeck={getCardCountInDeck}
+                  getCanonicalCardCountInDeck={getCanonicalCardCountInDeck}
+                  onExportText={handleExportText}
+                  onNotify={onNotify}
+                />
+              ) : (
+                <LazyMatchHistory onRematch={handleRematch} />
+              )}
+            </Suspense>
+          </ChunkErrorBoundary>
+        )}
       </main>
     </>
   );

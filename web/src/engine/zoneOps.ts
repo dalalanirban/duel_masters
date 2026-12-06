@@ -789,9 +789,11 @@ export function breakOpponentShields(
     actionLog: [
       ...(state.actionLog || []),
       options.attacker
-        ? `${options.attacker.card.name} broke ${shieldsToBreak.length} shield(s): ${shieldsToBreak
-            .map((s) => s.card.name)
-            .join(', ')}.`
+        ? shieldsToBreak.every((s) => Boolean(s.isFaceUp))
+          ? `${options.attacker.card.name} broke ${shieldsToBreak.length} shield(s): ${shieldsToBreak
+              .map((s) => s.card.name)
+              .join(', ')}.`
+          : `${options.attacker.card.name} broke ${shieldsToBreak.length} shield(s) of ${opponent}.`
         : `${player} broke ${shieldsToBreak.length} shield(s) of ${opponent}.`
     ]
   };
@@ -868,7 +870,7 @@ function enqueueShieldTriggerCheck(
       ...state,
       actionLog: [
         ...state.actionLog,
-        `Alcadeias, Lord of Spirits prevented non-Light Shield Trigger spell(s): ${alcadeiasBlockedNames.join(', ')}.`
+        `Alcadeias, Lord of Spirits prevented ${alcadeiasBlockedNames.length} non-Light Shield Trigger spell(s).`
       ]
     };
   }
@@ -903,7 +905,7 @@ function enqueueShieldTriggerCheck(
       },
       actionLog: [
         ...state.actionLog,
-        `Shield Trigger(s) detected: ${triggerShields.map((s) => s.card.name).join(', ')}!`
+        `${triggerShields.length} Shield Trigger(s) added to ${shieldOwner}'s trigger queue.`
       ]
     };
   }

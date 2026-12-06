@@ -1421,12 +1421,30 @@ export function destroyCreaturesBatch(
   let nextState = state;
   for (let i = 0; i < orderedIds.length; i++) {
     const tid = orderedIds[i];
-    const prevPending = nextState.pendingInteraction;
+    const hadPending = Boolean(nextState.pendingInteraction);
+    const prevQueueLen = nextState.pendingInteractionQueue?.length ?? 0;
     nextState = destroyCreature(nextState, tid, batchSet, {
       remainingDestroyIds: orderedIds.slice(i + 1),
       skipZeroPowerCheck: options?.skipZeroPowerCheck
     });
-    if (!prevPending && nextState.pendingInteraction) {
+    const openedNew =
+      Boolean(nextState.pendingInteraction) &&
+      (!hadPending || (nextState.pendingInteractionQueue?.length ?? 0) > prevQueueLen);
+    if (openedNew && !nextState.winner) {
+      const remaining = orderedIds.slice(i + 1);
+      const topRemaining =
+        nextState.pendingInteraction?.type === 'OPTIONAL_CHOICE'
+          ? nextState.pendingInteraction.remainingDestroyIds
+          : undefined;
+      const alreadyTrackedOnTop =
+        !hadPending && Array.isArray(topRemaining) && topRemaining.length > 0;
+      if (!alreadyTrackedOnTop && (remaining.length > 0 || (nextState.pendingBatchDestroyIds?.length ?? 0) > 0)) {
+        const merged = Array.from(new Set([...remaining, ...(nextState.pendingBatchDestroyIds || [])]));
+        nextState = {
+          ...nextState,
+          pendingBatchDestroyIds: merged.length > 0 ? merged : undefined
+        };
+      }
       return nextState;
     }
   }

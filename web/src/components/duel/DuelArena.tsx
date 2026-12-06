@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
-import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle } from 'lucide-react';
+import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
 import type { Deck, CardDefinition } from '../../types/card';
 import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
@@ -79,7 +79,9 @@ interface DuelArenaProps {
   savedDecks?: Deck[];
   presetDecks?: Deck[];
   cardMap?: Map<string, CardDefinition>;
+  isTabActive?: boolean;
   onNavigateToBuilder?: () => void;
+  onNavigateToMatchHistory?: () => void;
   /**
    * When set, the arena resolves this opponent deck by name (from the available
    * opponent decks) and restarts with it — used by the Match History "Rematch"
@@ -88,6 +90,14 @@ interface DuelArenaProps {
   pendingRematchDeckName?: string | null;
   /** Called once a pending rematch deck has been resolved (found or fell back). */
   onRematchResolved?: () => void;
+}
+
+function getDeckFingerprint(deck: Deck): string {
+  const counts = [...deck.items]
+    .sort((a, b) => a.card.id.localeCompare(b.card.id))
+    .map((item) => `${item.card.id}:${item.count}`)
+    .join(',');
+  return `${deck.id}|${deck.name}|${counts}`;
 }
 
 type ArenaAction =
@@ -111,10 +121,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   savedDecks,
   presetDecks,
   cardMap,
+  isTabActive = true,
   onNavigateToBuilder,
+  onNavigateToMatchHistory,
   pendingRematchDeckName,
   onRematchResolved
 }) => {
+  const isTabActiveRef = useRef<boolean>(isTabActive);
+  isTabActiveRef.current = isTabActive;
   const resolvedPresetDecks = useMemo(
     () => presetDecks ?? getRegisteredCardCatalog()?.presetDecks ?? [],
     [presetDecks]
@@ -254,6 +268,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   const handleBeatStart = useCallback(
     (beat: PresentationBeat) => {
+      if (!isTabActiveRef.current) return;
       getAudioEngine().playBeat(beat);
     },
     [getAudioEngine]
@@ -261,6 +276,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   const handleInstantUiTick = useCallback(
     (action: ArenaAction, nextState: GameState) => {
+      if (!isTabActiveRef.current) return;
       const engine = getAudioEngine();
       if (action.type === 'UNDO_CHARGE_MANA') {
         engine.playUiTick('untap');
@@ -299,10 +315,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const { recordMatch } = useMatchHistory();
   const recordedMatchRef = useRef<boolean>(false);
 
-  // Reset the "recorded" flag whenever a game ends (winner cleared on restart).
+  // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
+  const [inspectingFinishedBoard, setInspectingFinishedBoard] = useState<boolean>(false);
+  const [deckChangePrompt, setDeckChangePrompt] = useState<{ deck: Deck; fingerprint: string } | null>(null);
+  const dismissedDeckFpRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (state.winner === null) {
       recordedMatchRef.current = false;
+      setInspectingFinishedBoard(false);
     }
   }, [state.winner]);
 
@@ -503,11 +524,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     validBaitIds: string[];
   } | null>(null);
 
-  // Spell targeting mode
+  // Spell targeting mode (single or multi-target spells like Thunder Net / Moonlight Flash)
   const [spellCandidate, setSpellCandidate] = useState<{
     cardInstanceId: string;
     card: CardDefinition;
     validTargetIds: string[];
+    minTargets: number;
+    maxTargets: number;
+    selectedTargetIds: string[];
   } | null>(null);
 
   // Blocker Arena Selection mode (when user chooses to select a blocker on the battlefield)
@@ -640,6 +664,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   // Restart match handler
   const handleRestart = useCallback(() => {
     setVfxClearSignal((s) => s + 1);
+    setInspectingFinishedBoard(false);
+    setDeckChangePrompt(null);
+    dismissedDeckFpRef.current = null;
     setSelectedAttackerId(null);
     setSelectedShieldIndices([]);
     setEvolutionCandidate(null);
@@ -762,13 +789,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     }
   }, [canonicalStateRef, dispatch]);
 
-  // Auto-play timer loop for opponent (paused while presentation beats play, coin toss runs, or deck blocker active)
+  // Auto-play timer loop for opponent (paused while hidden, presentation beats play, coin toss runs, or modals active)
   useEffect(() => {
     if (
+      !isTabActive ||
       isDeckBlocked ||
       coinToss !== null ||
       !isAutoPlayOpponent ||
       isPresenting ||
+      deckChangePrompt !== null ||
       canonicalState.winner !== null
     ) {
       return;
@@ -798,7 +827,53 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       }, breatherMs);
       return () => clearTimeout(timer);
     }
-  }, [isDeckBlocked, coinToss, isAutoPlayOpponent, isPresenting, canonicalState, visualMode, triggerAiStep]);
+  }, [isTabActive, isDeckBlocked, coinToss, isAutoPlayOpponent, isPresenting, deckChangePrompt, canonicalState, visualMode, triggerAiStep]);
+
+  // #45: Detect deck edits made in Deck Builder when returning to Duel and prompt before resetting active duel
+  useEffect(() => {
+    if (!isTabActive || isActiveDeckIllegal || coinToss !== null) return;
+    const nextFp = getDeckFingerprint(defaultPlayerDeck);
+    const curFp = getDeckFingerprint(selectedPlayerDeck);
+    if (nextFp === curFp) {
+      setDeckChangePrompt(null);
+      dismissedDeckFpRef.current = null;
+      return;
+    }
+    if (nextFp === dismissedDeckFpRef.current) return;
+
+    const duelInProgress =
+      canonicalState.winner === null &&
+      (canonicalState.turn > 1 ||
+        canonicalState.players.player.manaZone.length > 0 ||
+        canonicalState.players.player.battleZone.length > 0 ||
+        canonicalState.players.opponent.manaZone.length > 0 ||
+        canonicalState.players.opponent.battleZone.length > 0);
+
+    if (duelInProgress) {
+      setDeckChangePrompt({ deck: defaultPlayerDeck, fingerprint: nextFp });
+      return;
+    }
+
+    if (canonicalState.winner === null) {
+      setSelectedPlayerDeck(defaultPlayerDeck);
+      dispatch({
+        type: 'RESET_GAME',
+        playerDeck: defaultPlayerDeck,
+        opponentDeck: selectedOpponentDeck
+      });
+      startNewCoinToss();
+    }
+  }, [
+    isTabActive,
+    isActiveDeckIllegal,
+    coinToss,
+    defaultPlayerDeck,
+    selectedPlayerDeck,
+    selectedOpponentDeck,
+    canonicalState,
+    dispatch,
+    startNewCoinToss
+  ]);
 
   // Clear selected attacker & interactive candidates if turn/phase changes
   useEffect(() => {
@@ -1104,9 +1179,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       setSpellCandidate({
         cardInstanceId,
         card,
-        validTargetIds: req.validTargetIds
+        validTargetIds: req.validTargetIds,
+        minTargets: req.minTargets,
+        maxTargets: req.maxTargets,
+        selectedTargetIds: []
       });
-      showToast(req.prompt || `Select a target creature in the battle zone for ${card.name}.`);
+      showToast(req.prompt || `Select target(s) in the battle zone for ${card.name}.`);
       return;
     }
 
@@ -1174,16 +1252,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setEvolutionCandidate(null);
   };
 
-  // Spell target selected
+  // Spell target selected (immediate 1-click for single target, toggle-and-confirm for multi-target)
   const handleSelectSpellTarget = (targetInstanceId: string) => {
     if (!spellCandidate) return;
-    beginPlayWithManualMana({
-      kind: 'spell',
-      cardInstanceId: spellCandidate.cardInstanceId,
-      card: spellCandidate.card,
-      targets: [targetInstanceId]
+    if (spellCandidate.maxTargets <= 1) {
+      beginPlayWithManualMana({
+        kind: 'spell',
+        cardInstanceId: spellCandidate.cardInstanceId,
+        card: spellCandidate.card,
+        targets: [targetInstanceId]
+      });
+      setSpellCandidate(null);
+      return;
+    }
+    setSpellCandidate((prev) => {
+      if (!prev) return null;
+      const already = prev.selectedTargetIds.includes(targetInstanceId);
+      const nextSelected = already
+        ? prev.selectedTargetIds.filter((id) => id !== targetInstanceId)
+        : prev.selectedTargetIds.length < prev.maxTargets
+          ? [...prev.selectedTargetIds, targetInstanceId]
+          : prev.selectedTargetIds;
+      return { ...prev, selectedTargetIds: nextSelected };
     });
-    setSpellCandidate(null);
   };
 
   // Attacker selection / Attack-vs-$tap Ability prompt
@@ -1804,6 +1895,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   ? triggerTargetSelection.validTargetIds
                   : spellCandidate?.validTargetIds
               }
+              selectedSpellTargetIds={
+                spellCandidate && !pendingTargetSelection && !triggerTargetSelection
+                  ? spellCandidate.selectedTargetIds
+                  : undefined
+              }
               onSelectSpellTarget={(targetId) => {
                 if (pendingTargetSelection) {
                   dispatch({ type: 'SELECT_TARGETS', player: 'player', selectedIds: [targetId] });
@@ -1862,6 +1958,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   : triggerTargetSelection
                   ? triggerTargetSelection.validTargetIds
                   : spellCandidate?.validTargetIds
+              }
+              selectedSpellTargetIds={
+                spellCandidate && !pendingTargetSelection && !triggerTargetSelection
+                  ? spellCandidate.selectedTargetIds
+                  : undefined
               }
               onSelectSpellTarget={(targetId) => {
                 if (pendingTargetSelection) {
@@ -2133,12 +2234,155 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       />
 
       <GameOverModal
-        isOpen={state.winner !== null}
+        isOpen={state.winner !== null && !inspectingFinishedBoard}
         winner={state.winner}
         state={state}
         onRestart={handleRestart}
         onChangeDecks={onNavigateToBuilder}
+        onSeeBoard={() => setInspectingFinishedBoard(true)}
+        onViewMatchHistory={onNavigateToMatchHistory}
       />
+
+      {state.winner !== null && inspectingFinishedBoard && (
+        <div
+          data-testid="finished-board-bar"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-400/60 shadow-2xl flex flex-wrap items-center gap-2.5 backdrop-blur-md"
+        >
+          <span className="text-xs font-cinzel font-bold text-amber-200 flex items-center gap-1.5">
+            <Eye className="w-3.5 h-3.5 text-cyan-400" />
+            {state.winner === 'player' ? 'Victory — Inspecting Final Board' : 'Defeat — Inspecting Final Board'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setInspectingFinishedBoard(false)}
+            className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600 cursor-pointer"
+          >
+            Back to Summary
+          </button>
+          {onNavigateToMatchHistory && (
+            <button
+              type="button"
+              onClick={onNavigateToMatchHistory}
+              className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold border border-slate-600 flex items-center gap-1 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" />
+              Match History
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Play Again
+          </button>
+        </div>
+      )}
+
+      {deckChangePrompt && (
+        <div
+          data-testid="deck-change-prompt"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-slate-900 p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 shrink-0">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-cinzel text-lg font-bold text-amber-100">
+                  Deck Updated in Builder
+                </h2>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  You currently have an active duel underway. Would you like to restart the match with{' '}
+                  <span className="font-semibold text-white">{deckChangePrompt.deck.name}</span> or continue playing your current match?
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  dismissedDeckFpRef.current = deckChangePrompt.fingerprint;
+                  setDeckChangePrompt(null);
+                }}
+                className="w-full sm:w-1/2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 cursor-pointer"
+              >
+                Continue Current Match
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const newDeck = deckChangePrompt.deck;
+                  dismissedDeckFpRef.current = null;
+                  setDeckChangePrompt(null);
+                  setSelectedPlayerDeck(newDeck);
+                  setVfxClearSignal((s) => s + 1);
+                  setInspectingFinishedBoard(false);
+                  setSelectedAttackerId(null);
+                  setSelectedShieldIndices([]);
+                  setEvolutionCandidate(null);
+                  setSpellCandidate(null);
+                  setBlockerArenaSelection(false);
+                  setTriggerTargetSelection(null);
+                  setManaPaymentCandidate(null);
+                  dispatch({
+                    type: 'RESET_GAME',
+                    playerDeck: newDeck,
+                    opponentDeck: selectedOpponentDeck
+                  });
+                  startNewCoinToss();
+                }}
+                className="w-full sm:w-1/2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+              >
+                Restart with New Deck
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {spellCandidate && spellCandidate.maxTargets > 1 && (
+        <div
+          data-testid="multi-spell-target-bar"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-purple-400/60 shadow-2xl flex flex-wrap items-center gap-3 backdrop-blur-md"
+        >
+          <span className="text-xs font-medium text-purple-100">
+            {spellCandidate.card.name}: Selected {spellCandidate.selectedTargetIds.length} / {spellCandidate.maxTargets}
+          </span>
+          <button
+            type="button"
+            disabled={spellCandidate.selectedTargetIds.length < spellCandidate.minTargets}
+            onClick={() => {
+              const cand = spellCandidate;
+              setSpellCandidate(null);
+              beginPlayWithManualMana({
+                kind: 'spell',
+                cardInstanceId: cand.cardInstanceId,
+                card: cand.card,
+                targets: cand.selectedTargetIds
+              });
+            }}
+            className={`px-3 py-1 rounded-lg text-xs font-bold ${
+              spellCandidate.selectedTargetIds.length >= spellCandidate.minTargets
+                ? 'bg-purple-500 hover:bg-purple-400 text-white cursor-pointer'
+                : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            Confirm ({spellCandidate.selectedTargetIds.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSpellCandidate(null)}
+            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       <OptionalChoiceModal
         isOpen={isOptionalChoicePending}

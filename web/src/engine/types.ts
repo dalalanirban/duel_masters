@@ -276,6 +276,7 @@ export interface GameState {
   pendingInteraction: PendingInteraction | null;
   pendingTriggerQueue?: ShieldTriggerChoiceInteraction[];
   pendingInteractionQueue?: PendingInteraction[];
+  pendingBatchDestroyIds?: string[];
   pendingSpellWatcherBuffs?: SpellWatcherBuff[];
   pendingKeptSilentIds?: string[];
   interactiveHuman?: boolean;

@@ -402,6 +402,28 @@ export function hasCreatureBlocker(
     return true;
   }
 
+  // Sparkle Flower (DM03-009): "While all the cards in your mana zone are light cards, this creature has 'Blocker'"
+  if (
+    caps.nameLower.includes('sparkle flower') &&
+    playerState &&
+    playerState.manaZone.length > 0 &&
+    playerState.manaZone.every((m) => getCardCivilizations(m.card).includes('Light'))
+  ) {
+    return true;
+  }
+
+  // Sieg Balicula, the Intense (DM03-008): "Each of your other light creatures in the battle zone has 'blocker.'"
+  if (
+    getCardCivilizations(creature.card).includes('Light') &&
+    friendlyBattleZone.some(
+      (c) =>
+        c.instanceId !== creature.instanceId &&
+        getCardCapabilities(c.card).nameLower.includes('sieg balicula')
+    )
+  ) {
+    return true;
+  }
+
   // Gregoria, Princess of War: Each Demon Command in the battle zone gets "blocker"
   if (
     creatureHasAnyNormalizedRace(creature, ['demoncommand']) &&
@@ -495,10 +517,12 @@ export function hasCreatureSpeedAttacker(
     return true;
   }
 
-  // Totto Pipicchi: Your Dragons have Speed Attacker
+  // Totto Pipicchi: "Each creature in the battle zone that has Dragon in its race has 'speed attacker.'"
+  const oppBZForSA = state ? state.players[getOpponentId(playerId ?? creature.owner)]?.battleZone || [] : [];
   if (
     hasDragonRace(getCreatureRaces(creature)) &&
-    friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('totto pipicchi'))
+    (friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('totto pipicchi')) ||
+      oppBZForSA.some((c) => getCardCapabilities(c.card).nameLower.includes('totto pipicchi')))
   ) {
     return true;
   }
@@ -529,6 +553,7 @@ function countDistinctManaCivilizations(manaZone: ManaCardInstance[] = []): numb
 function usesConditionalBreakerThreshold(nameLower: string): boolean {
   return (
     nameLower.includes('raging dash-horn') ||
+    nameLower.includes('senia') ||
     nameLower.includes('gazarias dragon') ||
     nameLower.includes('izorist vhal') ||
     nameLower.includes('anrist vhal') ||
@@ -1376,6 +1401,27 @@ export function isCreatureUnblockable(
   if (
     creatureHasAnyNormalizedRace(attacker, ['cyberlord', 'hedrian']) &&
     friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('hydrooze'))
+  ) {
+    return true;
+  }
+
+  // King Nautilus (DM02-017): "Liquid People can't be blocked."
+  if (
+    creatureHasAnyNormalizedRace(attacker, ['liquidpeople']) &&
+    (friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('king nautilus')) ||
+      defendingBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('king nautilus')))
+  ) {
+    return true;
+  }
+
+  // Legendary Bynor (DM03-018): "Your other water creatures in the battle zone can't be blocked."
+  if (
+    getCardCivilizations(attacker.card).includes('Water') &&
+    friendlyBattleZone.some(
+      (c) =>
+        c.instanceId !== attacker.instanceId &&
+        getCardCapabilities(c.card).nameLower.includes('legendary bynor')
+    )
   ) {
     return true;
   }

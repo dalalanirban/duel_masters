@@ -141,7 +141,8 @@ export function resolveZoneSelectionAction(
 
   switch (interaction.actionKind) {
     case 'PLAYER_SACRIFICE_BZ':
-    case 'OPPONENT_SACRIFICE_BZ': {
+    case 'OPPONENT_SACRIFICE_BZ':
+    case 'OPPONENT_DESTROY_BZ': {
       const maxTotalPower = interaction.contextData?.maxTotalPower as number | undefined;
       if (maxTotalPower !== undefined && selectedIds.length > 0) {
         const sumPower = selectedIds.reduce((sum, id) => {
@@ -1406,6 +1407,11 @@ export function resolveZoneSelectionAction(
           nextState = executeMechadragonsBreath(nextState, val, interaction.sourceCardName);
         } else if (srcLower.includes('roulette of ruin')) {
           nextState = executeRouletteOfRuin(nextState, player, val, interaction.sourceCardName);
+        } else if (srcLower.includes('astral warper') || /draw up to/i.test(interaction.prompt || '')) {
+          const drawCount = Math.max(0, Math.min(val, nextState.players[player].deck.length));
+          if (drawCount > 0) {
+            nextState = drawCards(nextState, player, drawCount);
+          }
         }
       }
       break;
@@ -1476,6 +1482,28 @@ export function resolveZoneSelectionAction(
           });
         }
       }
+      break;
+    }
+
+    case 'GRANT_UNBLOCKABLE_BZ': {
+      const selSet = new Set(selectedIds);
+      const pS = nextState.players[player];
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [player]: {
+            ...pS,
+            battleZone: pS.battleZone.map((c) =>
+              selSet.has(c.instanceId) ? { ...c, tempUnblockable: true } : c
+            )
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `${interaction.sourceCardName}: granted unblockable until end of turn to ${selSet.size} creature(s).`
+        ]
+      };
       break;
     }
 
@@ -2118,6 +2146,17 @@ export function resolveOptionalChoiceAction(
   return resolved;
 }
 
+function resumeOrQueueBatchDestroy(state: GameState, remainingIds?: string[]): GameState {
+  if (!remainingIds || remainingIds.length === 0 || state.winner) {
+    return state;
+  }
+  if (state.pendingInteraction || (state.pendingInteractionQueue && state.pendingInteractionQueue.length > 0)) {
+    const merged = Array.from(new Set([...remainingIds, ...(state.pendingBatchDestroyIds || [])]));
+    return { ...state, pendingBatchDestroyIds: merged };
+  }
+  return destroyCreaturesBatch(state, remainingIds);
+}
+
 function resolveOptionalChoiceBody(
   state: GameState,
   interaction: OptionalChoiceInteraction,
@@ -2143,9 +2182,7 @@ function resolveOptionalChoiceBody(
       // User chose NOT to sacrifice the Saver -> destroy victim bypassing interactive Saver re-prompt
       const excluded = interaction.saverInstanceId ? new Set([interaction.saverInstanceId]) : undefined;
       result = destroyCreature(result, interaction.targetInstanceId, excluded, { skipInteractiveSaver: true });
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
     } else if (
       (interaction.effectType === 'DESTROY_TO_HAND' ||
         interaction.effectType === 'DESTROY_TO_MANA' ||
@@ -2153,9 +2190,7 @@ function resolveOptionalChoiceBody(
       interaction.targetInstanceId
     ) {
       result = destroyCreature(result, interaction.targetInstanceId, undefined, { skipInteractiveReplacement: true });
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
     } else if (interaction.effectType === 'SHIELD_SACRIFICE_REPLACEMENT') {
       const attackerPlayer = getOpponentId(player);
       const attacker = interaction.attackerId ? findCreature(result, interaction.attackerId)?.creature : undefined;
@@ -2241,9 +2276,7 @@ function resolveOptionalChoiceBody(
           ]
         };
       }
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
       return result;
     }
 
@@ -2276,9 +2309,7 @@ function resolveOptionalChoiceBody(
           }
         }
       }
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
       return result;
     }
 
@@ -2286,9 +2317,7 @@ function resolveOptionalChoiceBody(
       if (interaction.targetInstanceId) {
         result = sendCreatureToManaZone(result, interaction.targetInstanceId);
       }
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
       return result;
     }
 
@@ -2296,9 +2325,7 @@ function resolveOptionalChoiceBody(
       if (interaction.targetInstanceId) {
         result = sendCreatureToShields(result, interaction.targetInstanceId);
       }
-      if (interaction.remainingDestroyIds && interaction.remainingDestroyIds.length > 0) {
-        result = destroyCreaturesBatch(result, interaction.remainingDestroyIds);
-      }
+      result = resumeOrQueueBatchDestroy(result, interaction.remainingDestroyIds);
       return result;
     }
 

@@ -24,11 +24,19 @@ export interface PresentationAnchorRef {
 }
 
 export interface CutInSpec {
-  kind: 'EVOLUTION' | 'VORTEX_EVOLUTION' | 'BOSS_SUMMON' | 'SHIELD_TRIGGER' | 'FINAL_BLOW';
+  kind:
+    | 'EVOLUTION'
+    | 'VORTEX_EVOLUTION'
+    | 'BOSS_SUMMON'
+    | 'SUMMON'
+    | 'SPELL_CAST'
+    | 'SHIELD_TRIGGER'
+    | 'FINAL_BLOW';
   title: string;
   subtitle: string;
   card: CardDefinition;
   civilizations: Civilization[];
+  actor?: PlayerId;
 }
 
 export interface PresentationEvent {
@@ -66,9 +74,9 @@ export interface BeatTimingConfig {
 export const BEAT_TIMING_PRESETS: Record<PresentationEventType, BeatTimingConfig> = {
   DRAW: { lite: 150, drama: 260, hitStopMs: 0, trauma: 0 },
   CHARGE_MANA: { lite: 160, drama: 450, hitStopMs: 0, trauma: 0.12 },
-  SUMMON_CREATURE: { lite: 180, drama: 520, hitStopMs: 40, trauma: 0.28 },
-  CAST_SPELL: { lite: 180, drama: 560, hitStopMs: 45, trauma: 0.30 },
-  EVOLVE: { lite: 220, drama: 850, hitStopMs: 80, trauma: 0.52 },
+  SUMMON_CREATURE: { lite: 360, drama: 560, hitStopMs: 40, trauma: 0.28 },
+  CAST_SPELL: { lite: 420, drama: 620, hitStopMs: 45, trauma: 0.30 },
+  EVOLVE: { lite: 320, drama: 850, hitStopMs: 80, trauma: 0.52 },
   BLOCK: { lite: 150, drama: 450, hitStopMs: 45, trauma: 0.30 },
   DECLARE_ATTACK: { lite: 180, drama: 520, hitStopMs: 75, trauma: 0.48 },
   SHIELD_BROKEN: { lite: 200, drama: 720, hitStopMs: 85, trauma: 0.58 },

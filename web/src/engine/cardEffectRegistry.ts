@@ -9,6 +9,7 @@ import type {
   PlayerState
 } from './types.ts';
 import {
+  collectSelectableRaces,
   getCardCapabilities,
   getCardCivilizations,
   getCreatureRaces,
@@ -480,34 +481,7 @@ export function putRapidReincarnationCreatureIntoBZ(
 }
 
 function getAllBoardRaces(state: GameState, excludeRaceNormalized?: string): string[] {
-  const seen = new Map<string, string>();
-  const addRace = (r: string) => {
-    const norm = normalizeRace(r);
-    if (!norm || norm === excludeRaceNormalized) return;
-    if (!seen.has(norm)) seen.set(norm, r);
-  };
-  for (const pid of ['player', 'opponent'] as const) {
-    for (const c of state.players[pid].battleZone) {
-      getCreatureRaces(c).forEach(addRace);
-    }
-    for (const h of state.players[pid].hand) {
-      (h.card.races || []).forEach(addRace);
-    }
-  }
-  const defaults = [
-    'Guardian',
-    'Angel Command',
-    'Liquid People',
-    'Cyber Lord',
-    'Demon Command',
-    'Armored Dragon',
-    'Human',
-    'Beast Folk',
-    'Giant Insect',
-    'Snow Faerie'
-  ];
-  defaults.forEach(addRace);
-  return Array.from(seen.values());
+  return collectSelectableRaces(state, state.activePlayer, excludeRaceNormalized);
 }
 
 /**
@@ -1109,6 +1083,31 @@ export function resolveSummonWatchersInTriggers(
         } else {
           nextState = drawCards(nextState, pid, 1);
         }
+      }
+
+      // Quixotic Hero Swine Snout (DM08-051): "Whenever another creature is put into the battle zone, this creature gets +3000 power until the end of the turn."
+      if (
+        wName.includes('swine snout') ||
+        /whenever another creature is put into the battle zone,\s*this creature gets \+3000 power until the end of the turn/i.test(
+          w.card.rulesText || ''
+        )
+      ) {
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [pid]: {
+              ...nextState.players[pid],
+              battleZone: nextState.players[pid].battleZone.map((c) =>
+                c.instanceId === w.instanceId ? { ...c, powerModifier: (c.powerModifier || 0) + 3000 } : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${w.card.name} gained +3000 power until end of turn (${enteringCard.name} entered battle zone).`
+          ]
+        };
       }
     }
   }

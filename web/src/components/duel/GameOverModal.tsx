@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Skull, RotateCcw, Swords, Shield, Layers } from 'lucide-react';
+import { Trophy, Skull, RotateCcw, Swords, Shield, Layers, Eye, History } from 'lucide-react';
 import type { GameState, PlayerId } from '../../engine/types';
 
 interface GameOverModalProps {
@@ -8,6 +8,8 @@ interface GameOverModalProps {
   state: GameState;
   onRestart: () => void;
   onChangeDecks?: () => void;
+  onSeeBoard?: () => void;
+  onViewMatchHistory?: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
@@ -15,7 +17,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   winner,
   state,
   onRestart,
-  onChangeDecks
+  onChangeDecks,
+  onSeeBoard,
+  onViewMatchHistory
 }) => {
   if (!isOpen || !winner) return null;
 
@@ -100,6 +104,36 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Utility Secondary Actions: Inspect Board / Match History (#44, #47) */}
+        {(onSeeBoard || onViewMatchHistory) && (
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full">
+            {onSeeBoard && (
+              <button
+                type="button"
+                onClick={onSeeBoard}
+                className={`w-full ${
+                  onViewMatchHistory ? 'sm:w-1/2' : ''
+                } flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-200 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition-colors cursor-pointer`}
+              >
+                <Eye className="w-4 h-4 text-cyan-400" />
+                <span>See Board</span>
+              </button>
+            )}
+            {onViewMatchHistory && (
+              <button
+                type="button"
+                onClick={onViewMatchHistory}
+                className={`w-full ${
+                  onSeeBoard ? 'sm:w-1/2' : ''
+                } flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-200 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition-colors cursor-pointer`}
+              >
+                <History className="w-4 h-4 text-emerald-400" />
+                <span>Match History</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full">

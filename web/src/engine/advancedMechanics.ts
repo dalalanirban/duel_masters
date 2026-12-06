@@ -349,6 +349,34 @@ export function resolveTurboRushOnAttack(
       (c) => effBzPower(state, c) <= 4000
     );
     if (validTargets.length > 0) {
+      if (targets && targets.length > 0) {
+        const targetId = pickExplicitOrFirstTarget(validTargets, targets)?.instanceId;
+        if (targetId) {
+          const nextState = destroyCreature(state, targetId);
+          return {
+            ...nextState,
+            actionLog: [
+              ...nextState.actionLog,
+              `Turbo Rush: Slaphappy Soldier Galback destroyed an opponent creature with power <= 4000.`
+            ]
+          };
+        }
+        return state;
+      }
+      if (player === 'player' && state.interactiveHuman) {
+        const idSet = new Set(validTargets.map((c) => c.instanceId));
+        return enqueueInteraction(state, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: attacker.card.id,
+          sourceCardName: attacker.card.name,
+          actionKind: 'OPPONENT_DESTROY_BZ',
+          prompt: `${attacker.card.name} (Turbo Rush): You may destroy 1 of your opponent's creatures with power 4000 or less.`,
+          options: buildZoneOptions(state, opponent, ['battleZone'], (o) => idSet.has(o.instanceId)),
+          minSelections: 0,
+          maxSelections: 1
+        });
+      }
       const targetId = pickExplicitOrFirstTarget(validTargets, targets)?.instanceId;
       if (targetId) {
         const nextState = destroyCreature(state, targetId);
@@ -441,13 +469,32 @@ export function resolveTurboRushOnUnblocked(
 
   if (nameLower.includes('gachack')) {
     const choosableOpp = getChoosableOpponentCreatures(state, player);
+    const ownBZ = state.players[player].battleZone;
     if (targets && targets.length > 0) {
-      const legalAll = [...choosableOpp, ...state.players[player].battleZone];
+      const legalAll = [...choosableOpp, ...ownBZ];
       const targetId = pickExplicitOrFirstTarget(legalAll, targets)?.instanceId;
       if (targetId) {
         return destroyCreature(state, targetId);
       }
       return state;
+    }
+    if (player === 'player' && state.interactiveHuman && (choosableOpp.length > 0 || ownBZ.length > 0)) {
+      const opp = getOpponentId(player);
+      const oppIdSet = new Set(choosableOpp.map((c) => c.instanceId));
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: attacker.card.id,
+        sourceCardName: attacker.card.name,
+        actionKind: 'OPPONENT_DESTROY_BZ',
+        prompt: `${attacker.card.name} (Turbo Rush): You may choose a creature to destroy.`,
+        options: [
+          ...buildZoneOptions(state, opp, ['battleZone'], (o) => oppIdSet.has(o.instanceId)),
+          ...buildZoneOptions(state, player, ['battleZone'])
+        ],
+        minSelections: 0,
+        maxSelections: 1
+      });
     }
     if (choosableOpp.length > 0) {
       const sorted = [...choosableOpp].sort((a, b) => effBzPower(state, b) - effBzPower(state, a));

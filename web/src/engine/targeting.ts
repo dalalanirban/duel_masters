@@ -398,7 +398,23 @@ export function getSpellTargetRequirement(
     };
   }
 
-  // 5. Tap opponent creatures (Solar Ray, Lightning Charger, Virtual Tripwire, Solar Trap, Dracobarrier, Moonlight Flash)
+  // 5. Tap opponent creatures (Thunder Net, Laser Whip, Moonlight Flash, Solar Ray, etc.)
+  if (nameLower.includes('thunder net')) {
+    const waterCount = casterBZ.filter((c) => getCardCivilizations(c.card).includes('Water')).length;
+    const valid = waterCount > 0 ? choosableOpp.filter((c) => !c.isTapped).map((c) => c.instanceId) : [];
+    const maxTargets = Math.min(waterCount, valid.length);
+    return {
+      requiresTarget: maxTargets > 0,
+      minTargets: 0,
+      maxTargets,
+      validTargetIds: valid,
+      prompt:
+        maxTargets > 0
+          ? `Choose up to ${maxTargets} opponent creature(s) to tap (1 per friendly Water creature).`
+          : 'No valid opponent targets or 0 Water creatures in battle zone.'
+    };
+  }
+
   if (nameLower.includes('moonlight flash')) {
     const valid = choosableOpp.filter((c) => !c.isTapped).map((c) => c.instanceId);
     return {
@@ -411,6 +427,7 @@ export function getSpellTargetRequirement(
   }
 
   if (
+    nameLower.includes('laser whip') ||
     nameLower.includes('solar ray') ||
     nameLower.includes('lightning charger') ||
     nameLower.includes('virtual tripwire') ||
