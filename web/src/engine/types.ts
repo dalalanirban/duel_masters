@@ -383,6 +383,7 @@ export type GameAction =
       creatureInstanceId: string;
       targets?: string[];
       selectedRace?: string;
+      abilitySource?: 'NATIVE' | 'GIGAZALD' | 'FORT_MEGACLUSTER' | 'VOSH' | 'ARC_BINE' | 'EXECUTO';
     }
   | {
       type: 'TOGGLE_MANA_TAP';

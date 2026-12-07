@@ -1771,6 +1771,14 @@ export function resolveSpellEffect(
     }
     if (player === 'player' && state.interactiveHuman && !targets?.length) {
       const opts = buildZoneOptions(state, 'player', ['graveyard'], (o) => o.card.type.includes('Creature'));
+      const raceSet = new Set<string>();
+      for (const opt of opts) {
+        for (const r of opt.card.races || []) {
+          if (r && r.trim()) raceSet.add(r.trim());
+        }
+        const legacyRace = (opt.card as unknown as { race?: string }).race;
+        if (legacyRace && legacyRace.trim()) raceSet.add(legacyRace.trim());
+      }
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
         player: 'player',
@@ -1779,6 +1787,8 @@ export function resolveSpellEffect(
         actionKind: 'PLAYER_SALVAGE_GY',
         prompt: `${card.name}: Choose up to 3 creatures sharing one race from your graveyard to return to your hand.`,
         options: opts,
+        raceOptions: Array.from(raceSet).sort((a, b) => a.localeCompare(b)),
+        contextData: { requireSharedRace: true },
         minSelections: 0,
         maxSelections: Math.min(3, opts.length)
       });
@@ -2397,7 +2407,7 @@ export function resolveSpellEffect(
       cardName === 'laser wing' &&
       player === 'player' &&
       state.interactiveHuman &&
-      !targets?.length &&
+      targets === undefined &&
       casterState.battleZone.length > 0
     ) {
       return enqueueInteraction(state, {
@@ -2415,7 +2425,9 @@ export function resolveSpellEffect(
     const ids = new Set(
       targets && targets.length > 0
         ? targets.slice(0, maxCount)
-        : casterState.battleZone.slice(0, maxCount).map((c) => c.instanceId)
+        : cardName === 'laser wing' && player === 'player' && state.interactiveHuman && targets !== undefined
+          ? []
+          : casterState.battleZone.slice(0, maxCount).map((c) => c.instanceId)
     );
     return {
       ...state,

@@ -963,7 +963,7 @@ export function resolveSummonWatchersInTriggers(
     // 8. Micute, the Oracle: Guardian enters -> may tap 1 opp creature
     if (wName.includes('micute') && isGuardian) {
       const oppTargets = nextState.players[opp].battleZone.filter(
-        (c) => !isUntargetableByOpponent(c)
+        (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, summoningPlayer)
       );
       if (oppTargets.length > 0) {
         if (summoningPlayer === 'player' && nextState.interactiveHuman) {
@@ -987,8 +987,10 @@ export function resolveSummonWatchersInTriggers(
               ...nextState.players,
               [opp]: {
                 ...nextState.players[opp],
-                battleZone: nextState.players[opp].battleZone.map((c) =>
-                  c.instanceId === t.instanceId ? { ...c, isTapped: true } : c
+                battleZone: tapCreaturesInZone(
+                  nextState.players[opp].battleZone,
+                  summoningPlayer,
+                  (c) => c.instanceId === t.instanceId
                 )
               }
             },
@@ -2457,7 +2459,7 @@ registerCard('cloned deflector', {
     const opp = getOpponentId(player);
     const maxTargets = 1 + countInBothGraveyards(state, 'cloned deflector');
     const valid = state.players[opp].battleZone.filter(
-      (c) => !isUntargetableByOpponent(c)
+      (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, player)
     );
     if (valid.length === 0) return state;
 
@@ -2914,7 +2916,9 @@ registerCard('larba geer, the immaculate', {
 registerCard('craze valkyrie, the drastic', {
   onCIP: (state, player, creature, targets) => {
     const opp = getOpponentId(player);
-    const valid = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
+    const valid = state.players[opp].battleZone.filter(
+      (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, player)
+    );
     if (valid.length === 0) return state;
     if (player === 'player' && state.interactiveHuman && !targets?.length) {
       const idSet = new Set(valid.map((c) => c.instanceId));
@@ -2962,7 +2966,9 @@ registerCard('rimuel, cloudbreak elemental', {
     const untappedLightMana = state.players[player].manaZone.filter(
       (m) => !m.isTapped && getCardCivilizations(m.card).includes('Light')
     ).length;
-    const valid = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
+    const valid = state.players[opp].battleZone.filter(
+      (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, player)
+    );
     const count = Math.min(untappedLightMana, valid.length);
     if (count === 0) return state;
 

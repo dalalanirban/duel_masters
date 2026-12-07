@@ -1,7 +1,16 @@
 import React from 'react';
 import type { CardDefinition, Civilization, Deck } from '../../types/card';
-import type { CreatureInstance } from '../../engine/types';
+import type { CreatureInstance, GameState } from '../../engine/types';
 import { isSurvivor, getSurvivorSharedAbilities } from '../../engine/effects';
+import {
+  getCreatureBreakerCount,
+  hasCreatureBlocker,
+  hasCreatureSlayer,
+  hasCreatureSpeedAttacker,
+  isCreatureUnblockable
+} from '../../engine/continuous';
+import { getAvailableTapAbilities } from '../../engine/tapAbilities';
+import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import {
   User,
@@ -21,6 +30,8 @@ import { PlayerClockBadge } from './PlayerClockBadge.tsx';
 
 export interface CardInspectorPaneProps {
   inspectedCard: CardDefinition | null;
+  inspectedCreature?: CreatureInstance | null;
+  gameState?: GameState;
   livePower?: number | null;
   friendlyBattleZone?: CreatureInstance[];
   turn: number;
@@ -75,6 +86,8 @@ const getPhaseBadgeInfo = (phase: string) => {
 
 export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   inspectedCard,
+  inspectedCreature = null,
+  gameState,
   livePower = null,
   friendlyBattleZone = [],
   turn,
@@ -143,6 +156,46 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   const hasSharedUntap = Boolean(survivorAbilities?.hasUntapAtEndTurn);
   const hasSharedUnblockable = Boolean(survivorAbilities?.isUnblockable);
   const sharedBreakerCount = survivorAbilities?.minBreakerCount || 1;
+  const boardOwner = inspectedCreature && gameState ? gameState.players[inspectedCreature.owner] : undefined;
+  const boardOpp =
+    inspectedCreature && gameState
+      ? gameState.players[inspectedCreature.owner === 'player' ? 'opponent' : 'player']
+      : undefined;
+  const friendlyBZ = boardOwner?.battleZone || [];
+  const oppBZ = boardOpp?.battleZone || [];
+  const liveBlocker = inspectedCreature
+    ? hasCreatureBlocker(inspectedCreature, friendlyBZ, oppBZ, boardOwner)
+    : false;
+  const liveSlayer = inspectedCreature
+    ? hasCreatureSlayer(inspectedCreature, friendlyBZ, oppBZ, boardOwner)
+    : false;
+  const liveSpeedAttacker = inspectedCreature
+    ? hasCreatureSpeedAttacker(inspectedCreature, friendlyBZ, gameState, inspectedCreature.owner)
+    : false;
+  const liveBreakerCount = inspectedCreature
+    ? getCreatureBreakerCount(inspectedCreature, friendlyBZ, oppBZ, gameState, inspectedCreature.owner, false)
+    : 1;
+  const liveUnblockable = inspectedCreature
+    ? isCreatureUnblockable(
+        inspectedCreature,
+        { type: 'player' },
+        boardOpp?.manaZone || [],
+        friendlyBZ,
+        oppBZ,
+        boardOwner,
+        boardOpp,
+        gameState
+      )
+    : false;
+  const liveTapAbilities = inspectedCreature ? getAvailableTapAbilities(friendlyBZ, inspectedCreature) : [];
+  const liveMandatoryAttacker = inspectedCreature
+    ? isCreatureMandatoryAttacker(
+        inspectedCreature,
+        boardOwner?.tempAttacksIfAbleRacesThisTurn || [],
+        gameState,
+        inspectedCreature.owner
+      )
+    : false;
 
   const imageSrc = inspectedCard
     ? (inspectedCard.imageAssetPath ? `/${inspectedCard.imageAssetPath}` : inspectedCard.imageUrl)
@@ -307,9 +360,9 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
           </div>
 
           {/* Consolidated Stats & Attributes Bar */}
-          <div className="shrink-0 bg-slate-900/70 border border-slate-800/80 rounded-lg p-1.5 space-y-1 text-[10px]">
+          <div className="shrink-0 bg-slate-900/70 border border-slate-800/80 rounded-lg px-2 py-1 space-y-0.5 text-[10px]">
             {/* Primary Tactical Stats: Cost | Power | Type */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono border-b border-slate-800/60 pb-1">
+            <div className="flex items-center justify-between gap-1 text-[10.5px] font-mono border-b border-slate-800/60 pb-0.5 leading-tight">
               {/* Cost */}
               <div className="flex items-center gap-1 font-semibold text-slate-300">
                 <span className="text-[9px] uppercase tracking-wider text-slate-500 font-sans">Cost:</span>
@@ -356,7 +409,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
             </div>
 
             {/* Badges Strip: Civilizations, Keywords & Race */}
-            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1 leading-tight">
               {/* Civilizations */}
               {inspectedCard.civilizations.map((civ) => (
                 <span
@@ -375,7 +428,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                 </span>
               )}
 
-              {(inspectedCard.isBlocker || hasSharedBlocker) && (
+              {(inspectedCard.isBlocker || hasSharedBlocker || liveBlocker) && (
                 <span
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/40"
                   title={hasSharedBlocker && !inspectedCard.isBlocker ? 'Shared via Survivor Link' : undefined}
@@ -384,7 +437,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                 </span>
               )}
 
-              {(inspectedCard.isSlayer || hasSharedSlayer) && (
+              {(inspectedCard.isSlayer || hasSharedSlayer || liveSlayer) && (
                 <span
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/40"
                   title={hasSharedSlayer && !inspectedCard.isSlayer ? 'Shared via Survivor Link' : undefined}
@@ -393,7 +446,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                 </span>
               )}
 
-              {(inspectedCard.isSpeedAttacker || hasSharedSpeedAttacker) && (
+              {(inspectedCard.isSpeedAttacker || hasSharedSpeedAttacker || liveSpeedAttacker) && (
                 <span
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-red-500/15 text-red-300 border border-red-500/40"
                   title={hasSharedSpeedAttacker && !inspectedCard.isSpeedAttacker ? 'Shared via Survivor Link' : undefined}
@@ -436,11 +489,41 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                 </span>
               )}
 
-              {(inspectedCard.breakerCount >= 2 || sharedBreakerCount >= 2) && (
+              {(inspectedCard.breakerCount >= 2 || sharedBreakerCount >= 2 || liveBreakerCount >= 2) && (
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/40">
-                  ⚔ {Math.max(inspectedCard.breakerCount || 1, sharedBreakerCount) === 2 ? 'Double' : 'Triple'} Breaker
+                  ⚔ {Math.max(inspectedCard.breakerCount || 1, sharedBreakerCount, liveBreakerCount) >= 3 ? 'Triple' : 'Double'} Breaker
                 </span>
               )}
+
+              {liveUnblockable && (
+                <span
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/50"
+                  title="Currently cannot be blocked"
+                >
+                  Unblockable
+                </span>
+              )}
+
+              {liveMandatoryAttacker && (
+                <span
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-rose-600/20 text-rose-200 border border-rose-400/50"
+                  title="Must attack each turn if able"
+                >
+                  Must Attack
+                </span>
+              )}
+
+              {liveTapAbilities
+                .filter((t) => t.source !== 'NATIVE')
+                .map((t) => (
+                  <span
+                    key={t.source}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded text-[9px] font-semibold bg-violet-500/20 text-violet-200 border border-violet-400/50"
+                    title={t.description}
+                  >
+                    $tap: {t.sourceCardName}
+                  </span>
+                ))}
 
               {/* Compact Race Pill */}
               {inspectedCard.races && inspectedCard.races.length > 0 && (

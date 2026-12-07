@@ -27,11 +27,13 @@ import {
 import {
   getCreatureBreakerCount,
   canCreatureAttack,
-  getCreatureEffectivePower
+  getCreatureEffectivePower,
+  hasMandatoryAttackers
 } from '../../engine/combat';
 import { getSpellTargetRequirement } from '../../engine/targeting';
 import { canCastSpell } from '../../engine/spells';
-import { canActivateTapAbility, hasTapAbility } from '../../engine/tapAbilities';
+import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
+import { resolvePendingInteractionPlayer, shouldAiActForState } from './interactionUiHelpers';
 import {
   getRegisteredCardCatalog,
   getRegisteredCardById,
@@ -589,6 +591,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     });
   }, []);
 
+  const activeInspectedCreature = useMemo(() => {
+    const activeInstance = hoveredCard
+      ? hoveredCreature
+      : inspectedCard
+      ? inspectedCreature
+      : null;
+    if (!activeInstance) return null;
+    const owner = activeInstance.owner;
+    return (
+      state.players[owner].battleZone.find(
+        (c) => c.instanceId === activeInstance.instanceId
+      ) ?? null
+    );
+  }, [hoveredCard, hoveredCreature, inspectedCard, inspectedCreature, state.players]);
+
   const liveInspectedPower = useMemo(() => {
     const activeInstance = hoveredCard
       ? hoveredCreature
@@ -770,13 +787,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   // AI Step Trigger (reads canonicalStateRef directly to stay immune to view lag)
   const triggerAiStep = useCallback(() => {
     const current = canonicalStateRef.current;
-    if (current.winner !== null) return;
-    const aiTargetPlayer: PlayerId =
-      current.pendingInteraction && 'defendingPlayer' in current.pendingInteraction
-        ? current.pendingInteraction.defendingPlayer
-        : current.pendingInteraction && 'player' in current.pendingInteraction
-        ? current.pendingInteraction.player
-        : current.activePlayer;
+    if (!shouldAiActForState(current)) return;
+    const aiTargetPlayer: PlayerId = current.pendingInteraction
+      ? resolvePendingInteractionPlayer(current.pendingInteraction)
+      : current.activePlayer;
 
     // Double-lock guard: AI must never take actions on behalf of the human player
     if (aiTargetPlayer !== 'opponent') {
@@ -797,30 +811,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       coinToss !== null ||
       !isAutoPlayOpponent ||
       isPresenting ||
-      deckChangePrompt !== null ||
-      canonicalState.winner !== null
+      deckChangePrompt !== null
     ) {
       return;
     }
 
-    const isPlayerPendingInteraction = Boolean(
-      canonicalState.pendingInteraction &&
-        (('defendingPlayer' in canonicalState.pendingInteraction &&
-          canonicalState.pendingInteraction.defendingPlayer === 'player') ||
-         ('player' in canonicalState.pendingInteraction &&
-          canonicalState.pendingInteraction.player === 'player'))
-    );
-
-    const isOpponentTurnActive = canonicalState.activePlayer === 'opponent' && !isPlayerPendingInteraction;
-    const isOpponentPendingInteraction = Boolean(
-      canonicalState.pendingInteraction &&
-        (('defendingPlayer' in canonicalState.pendingInteraction &&
-          canonicalState.pendingInteraction.defendingPlayer === 'opponent') ||
-         ('player' in canonicalState.pendingInteraction &&
-          canonicalState.pendingInteraction.player === 'opponent'))
-    );
-
-    if (isOpponentTurnActive || isOpponentPendingInteraction) {
+    if (shouldAiActForState(canonicalState)) {
       const breatherMs = visualMode === 'lite' ? 220 : 280;
       const timer = setTimeout(() => {
         triggerAiStep();
@@ -1290,7 +1286,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (
       (state.phase === 'ATTACK' || state.phase === 'MAIN') &&
       attacker &&
-      hasTapAbility(attacker.card) &&
+      getAvailableTapAbilities(state.players.player.battleZone, attacker).length > 0 &&
       canActivateTapAbility(state, attacker, 'player').valid
     ) {
       setSelectedAttackerId(null);
@@ -1524,7 +1520,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   const optionalSourceCard = optionalChoiceData?.sourceCardId
     ? cardMap?.get(optionalChoiceData.sourceCardId) ??
-      getRegisteredCardById(optionalChoiceData.sourceCardId)
+      getRegisteredCardById(optionalChoiceData.sourceCardId) ??
+      (optionalChoiceData.abilityName
+        ? Array.from(cardMap?.values() || []).find(
+            (c) => c.name.trim().toLowerCase() === optionalChoiceData.abilityName.trim().toLowerCase()
+          ) ??
+          getRegisteredCardCatalog()?.cardList.find(
+            (c) => c.name.trim().toLowerCase() === optionalChoiceData.abilityName.trim().toLowerCase()
+          ) ??
+          null
+        : null)
     : null;
 
   const handleAcceptOptionalChoice = () => {
@@ -1560,6 +1565,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         isCollapsed={isDesktopInspectorCollapsed}
         onCollapse={() => setIsDesktopInspectorCollapsed((c) => !c)}
         inspectedCard={hoveredCard || inspectedCard}
+        inspectedCreature={activeInspectedCreature}
+        gameState={state}
         livePower={liveInspectedPower}
         friendlyBattleZone={state.players.player.battleZone}
         turn={state.turn}
@@ -1803,7 +1810,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 </span>
               </div>
               {!(
-                state.pendingInteraction?.type === 'BLOCK_DECLARATION' &&
+                (state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
+                  state.pendingInteraction?.type === 'BLOCKER_CHOICE') &&
                 state.pendingInteraction.isMandatory
               ) && (
                 <button
@@ -1917,6 +1925,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             phase={state.phase}
             isPlayerTurn={isPlayerTurn}
             canDirectAttack={canDirectAttack}
+            hasMandatoryAttack={hasMandatoryAttackers(state, 'player')}
             isAutoPlayOpponent={isAutoPlayOpponent}
             isInterruptLocked={isInterruptLocked}
             onDirectAttack={handleDirectAttack}
@@ -1940,7 +1949,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               selectedAttackerId={selectedAttackerId}
               combatAttackerId={state.combatState?.attackerId}
               activeBeatEvent={activeBeat?.event ?? null}
-              disableAttackSelection={disableBoardMutations}
+              disableAttackSelection={
+                disableBoardMutations ||
+                spellCandidate !== null ||
+                triggerTargetSelection !== null ||
+                Boolean(pendingTargetSelection) ||
+                evolutionCandidate !== null
+              }
               onSelectAttacker={handleSelectAttacker}
               onInspectCard={handleInspectCard}
               onHoverCard={handleHoverCard}
@@ -2164,6 +2179,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               <CardInspectorPane
                 className="w-72 max-w-[85vw] shrink-0 h-full shadow-2xl"
                 inspectedCard={hoveredCard || inspectedCard}
+                inspectedCreature={activeInspectedCreature}
+                gameState={state}
                 livePower={liveInspectedPower}
                 friendlyBattleZone={state.players.player.battleZone}
                 turn={state.turn}
@@ -2405,8 +2422,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         const tapChoiceCreature = state.players.player.battleZone.find((c) => c.instanceId === tapChoiceCreatureId);
         if (!tapChoiceCreature) return null;
         const canAttackWithChoice = canCreatureAttack(state, tapChoiceCreature, undefined, 'player').valid;
+        const availableTapOptions = getAvailableTapAbilities(
+          state.players.player.battleZone,
+          tapChoiceCreature
+        );
         return (
-          <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 px-4 py-3 rounded-2xl bg-slate-900/95 border border-violet-400/60 shadow-2xl flex flex-wrap items-center gap-3 backdrop-blur-md">
+          <div
+            data-testid="tap-choice-bar"
+            className="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 px-4 py-3 rounded-2xl bg-slate-900/95 border border-violet-400/60 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md max-w-[calc(100vw-24px)]"
+          >
             <span className="text-xs font-cinzel font-bold text-slate-100">
               {tapChoiceCreature.card.name}:
             </span>
@@ -2428,20 +2452,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             >
               Attack
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTapChoiceCreatureId(null);
-                dispatch({ type: 'ACTIVATE_TAP_ABILITY', player: 'player', creatureInstanceId: tapChoiceCreature.instanceId });
-              }}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer"
-            >
-              Use $tap Ability
-            </button>
+            {availableTapOptions.map((opt) => (
+              <button
+                key={opt.source}
+                type="button"
+                onClick={() => {
+                  setTapChoiceCreatureId(null);
+                  dispatch({
+                    type: 'ACTIVATE_TAP_ABILITY',
+                    player: 'player',
+                    creatureInstanceId: tapChoiceCreature.instanceId,
+                    abilitySource: opt.source
+                  });
+                }}
+                title={opt.description}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer transition-colors"
+              >
+                {opt.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => setTapChoiceCreatureId(null)}
-              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-800 hover:bg-slate-700"
+              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 cursor-pointer"
             >
               Cancel
             </button>

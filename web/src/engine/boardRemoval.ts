@@ -41,6 +41,7 @@ import {
 } from './zoneOps.ts';
 import { putCardFromZoneIntoBZWithBait, runRegisteredCipHook } from './cardEffectRegistry.ts';
 import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
+import { canOpponentTapCreature, isUntargetableByOpponent, tapCreaturesInZone } from './targeting.ts';
 
 function isMultiCiv(c: CardDefinition): boolean {
   return isMultiCivilization(c);
@@ -349,10 +350,18 @@ export function triggerDestroyed(
     const count =
       tapMatch && (tapMatch[1] || tapMatch[2]) ? parseInt(tapMatch[1] || tapMatch[2], 10) : 2;
     const oppBZ = nextState.players[opponent].battleZone;
-    const untapped = oppBZ.filter((c) => !c.isTapped);
+    const untapped = oppBZ.filter(
+      (c) => !c.isTapped && !isUntargetableByOpponent(c) && canOpponentTapCreature(c, owner)
+    );
     if (untapped.length > 0) {
       if (owner === 'player' && nextState.interactiveHuman) {
-        const tapOpts = buildZoneOptions(nextState, opponent, ['battleZone'], (o) => !o.isTapped);
+        const tapableIds = new Set(untapped.map((c) => c.instanceId));
+        const tapOpts = buildZoneOptions(
+          nextState,
+          opponent,
+          ['battleZone'],
+          (o) => tapableIds.has(o.instanceId)
+        );
         const maxPick = Math.min(count, tapOpts.length);
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
@@ -374,9 +383,7 @@ export function triggerDestroyed(
             ...nextState.players,
             [opponent]: {
               ...nextState.players[opponent],
-              battleZone: oppBZ.map((c) =>
-                tapIds.has(c.instanceId) ? { ...c, isTapped: true } : c
-              )
+              battleZone: tapCreaturesInZone(oppBZ, owner, (c) => tapIds.has(c.instanceId))
             }
           },
           actionLog: [

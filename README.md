@@ -76,7 +76,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   - **Procedural Web Audio Engine:** Zero-asset synthesizer with 5 civilization timbre signatures, pre-baked hall reverb, dynamics compressor limiter, staggered multi-break cues, `visibilitychange` suspend/resume, Mute, and squared-curve volume persistence.
   - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
 - **Verification Suites:**
-  - Full Test Sweep (`904` tests / `330` suites across engine, data, presentation, audio, VFX, and utils, including `315` DM-01–DM-12 removal/bounce contract cases): `node --test "web/src/**/*.test.mjs"`
+  - Full Test Sweep (`2,159` tests / `663` suites across engine, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
   - Strict 890-Unique-Card Effect Audit (`LIKELY_MISSING: 0`): `node scripts/audit_card_effects.mjs --strict`
   - TypeScript & Production Build (isolated `vendor-three` split): `npm --prefix web run build`
 
