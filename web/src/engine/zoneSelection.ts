@@ -1,3 +1,4 @@
+import type { Civilization } from '../types/card.ts';
 import type {
   CardInstance,
   CreatureInstance,
@@ -8,10 +9,10 @@ import type {
   ZoneCardOption,
   ZoneSelectionInteraction
 } from './types.ts';
-import { getCreatureRaces, getOpponentId, normalizeRace } from './cardUtils.ts';
+import { getCardCivilizations, getCreatureRaces, getOpponentId, normalizeRace } from './cardUtils.ts';
 import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
-import { isUntargetableByOpponent } from './targeting.ts';
+import { isUntargetableByOpponent, tapCreaturesInZone } from './targeting.ts';
 import { getCreatureEffectivePower, getSpellCastRestrictionReason } from './continuous.ts';
 import {
   addShieldFromDeck,
@@ -414,14 +415,18 @@ export function resolveZoneSelectionAction(
               ...pCur,
               battleZone: pCur.battleZone.map((c) =>
                 c.instanceId === attId
-                  ? { ...c, powerModifier: c.powerModifier + 4000, tempDoubleBreaker: true }
+                  ? {
+                      ...c,
+                      tempPowerAttackerBonus: (c.tempPowerAttackerBonus || 0) + 3000,
+                      tempDoubleBreaker: true
+                    }
                   : c
               )
             }
           },
           actionLog: [
             ...nextState.actionLog,
-            `${interaction.sourceCardName} gained +4000 power and Double Breaker until the end of the turn!`
+            `${interaction.sourceCardName} gained power attacker +3000 and Double Breaker until the end of the turn!`
           ]
         };
       }
@@ -694,12 +699,41 @@ export function resolveZoneSelectionAction(
               ...nextState.players,
               [tOwner]: {
                 ...nextState.players[tOwner],
-                battleZone: nextState.players[tOwner].battleZone.map((c) =>
-                  c.instanceId === tid ? { ...c, isTapped: true } : c
+                battleZone: tapCreaturesInZone(
+                  nextState.players[tOwner].battleZone,
+                  player,
+                  (c) => c.instanceId === tid
                 )
               }
             },
             actionLog: [...nextState.actionLog, `${player} tapped ${found.creature.card.name} (${interaction.sourceCardName}).`]
+          };
+        }
+      }
+      break;
+    }
+
+    case 'SPINAL_PARASITE_CHOOSE_ATTACKER': {
+      if (selectedIds.length > 0) {
+        const tid = selectedIds[0];
+        const pS = nextState.players[player];
+        const target = pS.battleZone.find((c) => c.instanceId === tid);
+        if (target) {
+          nextState = {
+            ...nextState,
+            players: {
+              ...nextState.players,
+              [player]: {
+                ...pS,
+                battleZone: pS.battleZone.map((c) =>
+                  c.instanceId === tid ? { ...c, tempAttacksIfAble: true } : c
+                )
+              }
+            },
+            actionLog: [
+              ...nextState.actionLog,
+              `${interaction.sourceCardName}: ${target.card.name} must attack this turn if able.`
+            ]
           };
         }
       }
@@ -1043,8 +1077,7 @@ export function resolveZoneSelectionAction(
       break;
     }
 
-    case 'PLAYER_PUT_CREATURES_HAND_TO_BZ':
-    case 'OPPONENT_PUT_CREATURES_HAND_TO_BZ': {
+    case 'PLAYER_PUT_CREATURES_HAND_TO_BZ': {
       const targetOwner = interaction.options[0]?.owner ?? player;
       const pS = nextState.players[targetOwner];
       const selSet = new Set(selectedIds);
@@ -1076,6 +1109,25 @@ export function resolveZoneSelectionAction(
         for (const s of summoned) {
           nextState = runRegisteredCipHook(nextState, targetOwner, s);
         }
+      }
+      break;
+    }
+
+    case 'OPPONENT_PUT_CREATURES_HAND_TO_BZ': {
+      const targetOwner = interaction.options[0]?.owner ?? player;
+      const selSet = new Set(selectedIds);
+      const moved = nextState.players[targetOwner].hand.filter((h) => selSet.has(h.instanceId));
+      for (const h of moved) {
+        nextState = putCardFromZoneIntoBZWithBait(
+          nextState,
+          targetOwner,
+          h,
+          'hand',
+          interaction.sourceCardId,
+          interaction.sourceCardName,
+          undefined,
+          { extraCreatureFields: { summonedTurn: nextState.turn } }
+        );
       }
       break;
     }
@@ -1323,6 +1375,82 @@ export function resolveZoneSelectionAction(
           actionLog: [
             ...nextState.actionLog,
             `${player} cast ${interaction.sourceCardName} naming "${race}".`
+          ]
+        };
+      } else if (srcLower.includes('impossible tunnel')) {
+        const curOpp = nextState.players[opp];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...pS,
+              tempUnblockableRacesThisTurn: [...(pS.tempUnblockableRacesThisTurn || []), norm]
+            },
+            [opp]: {
+              ...curOpp,
+              tempUnblockableRacesThisTurn: [...(curOpp.tempUnblockableRacesThisTurn || []), norm]
+            }
+          },
+          actionLog: [...nextState.actionLog, `${player} cast ${interaction.sourceCardName} for ${race}.`]
+        };
+      } else if (srcLower.includes('unified resistance')) {
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...pS,
+              tempRaceBlockersUntilNextTurn: [...(pS.tempRaceBlockersUntilNextTurn || []), norm]
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${player} cast ${interaction.sourceCardName} granting Blocker to ${race}.`
+          ]
+        };
+      } else if (srcLower.includes('miraculous truce')) {
+        const allCivs: Civilization[] = ['Light', 'Water', 'Darkness', 'Fire', 'Nature'];
+        const chosenCiv =
+          allCivs.find((c) => c.toLowerCase() === race.trim().toLowerCase()) || 'Fire';
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...pS,
+              tempProtectedFromAttackCivs: [...(pS.tempProtectedFromAttackCivs || []), chosenCiv]
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${player} cast ${interaction.sourceCardName} naming ${chosenCiv}!`
+          ]
+        };
+      } else if (srcLower.includes('justice jamming')) {
+        const targetCiv: Civilization =
+          race.trim().toLowerCase() === 'darkness' ? 'Darkness' : 'Fire';
+        const curOpp = nextState.players[opp];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [player]: {
+              ...pS,
+              battleZone: tapCreaturesInZone(pS.battleZone, player, (c) =>
+                getCardCivilizations(c.card).includes(targetCiv)
+              )
+            },
+            [opp]: {
+              ...curOpp,
+              battleZone: tapCreaturesInZone(curOpp.battleZone, player, (c) =>
+                getCardCivilizations(c.card).includes(targetCiv)
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${player} tapped all ${targetCiv} creatures with ${interaction.sourceCardName}.`
           ]
         };
       } else if (srcLower.includes('dance of the sproutlings')) {
@@ -1732,7 +1860,13 @@ export function resolveZoneSelectionAction(
     }
 
     case 'STATIC_WARP_KEEP': {
-      nextState = executeStaticWarpKeep(nextState, player, selectedIds[0]);
+      const swCaster = (interaction.contextData?.staticWarpCaster as PlayerId | undefined) || player;
+      const casterKeepId = interaction.contextData?.staticWarpCasterKeepId as string | undefined;
+      if (swCaster !== player) {
+        nextState = executeStaticWarpKeep(nextState, swCaster, casterKeepId, selectedIds[0]);
+      } else {
+        nextState = executeStaticWarpKeep(nextState, player, selectedIds[0]);
+      }
       break;
     }
 
@@ -2265,7 +2399,12 @@ function resolveOptionalChoiceBody(
 
     case 'SAVER_REPLACEMENT': {
       if (interaction.saverInstanceId) {
-        result = destroyCreature(result, interaction.saverInstanceId, undefined, {
+        const excludedIds = new Set(
+          [interaction.targetInstanceId, interaction.saverInstanceId].filter(
+            (id): id is string => Boolean(id)
+          )
+        );
+        result = destroyCreature(result, interaction.saverInstanceId, excludedIds, {
           skipInteractiveSaver: true
         });
         result = {

@@ -18,7 +18,12 @@ import {
   hasCreatureSpeedAttacker
 } from './continuous.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
-import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
+import {
+  canOpponentTapCreature,
+  getChoosableOpponentCreatures,
+  pickExplicitOrFirstTarget,
+  tapCreaturesInZone
+} from './targeting.ts';
 import { toManaCard } from './mana.ts';
 import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
@@ -68,7 +73,17 @@ function isLivingCitadelVosh(card: CardDefinition): boolean {
   );
 }
 
-type GrantedTapSource = 'GIGAZALD' | 'FORT_MEGACLUSTER' | 'VOSH';
+function isArcBine(card: CardDefinition): boolean {
+  const nameLower = getCardCapabilities(card).nameLower;
+  return (
+    nameLower.includes('arc bine') ||
+    /each of your light creatures in the battle zone may tap instead of attacking to use this creature's tap ability/i.test(
+      card.rulesText || ''
+    )
+  );
+}
+
+type GrantedTapSource = 'GIGAZALD' | 'FORT_MEGACLUSTER' | 'VOSH' | 'ARC_BINE';
 
 function getGrantedTapAbilities(
   battleZone: CreatureInstance[],
@@ -84,6 +99,9 @@ function getGrantedTapAbilities(
   }
   if (civs.includes('Nature') && battleZone.some((c) => isLivingCitadelVosh(c.card))) {
     granted.push('VOSH');
+  }
+  if (civs.includes('Light') && battleZone.some((c) => isArcBine(c.card))) {
+    granted.push('ARC_BINE');
   }
   return granted;
 }
@@ -548,7 +566,9 @@ export function resolveTapAbility(
   }
 
   if (nameLower.includes('chen treg') || nameLower.includes('techno totem')) {
-    const choosableOpp = getChoosableOpponentCreatures(nextState, owner);
+    const choosableOpp = getChoosableOpponentCreatures(nextState, owner, (c) =>
+      canOpponentTapCreature(c, owner)
+    );
     if (choosableOpp.length === 0) return nextState;
     if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
@@ -577,9 +597,30 @@ export function resolveTapAbility(
         ...nextState.players,
         [opponent]: {
           ...oppState,
-          battleZone: oppState.battleZone.map((c) => (c.instanceId === tid ? { ...c, isTapped: true } : c))
+          battleZone: tapCreaturesInZone(oppState.battleZone, owner, (c) => c.instanceId === tid)
         }
       }
+    };
+  }
+
+  if (nameLower.includes('lava walker executo')) {
+    return {
+      ...nextState,
+      players: {
+        ...nextState.players,
+        [owner]: {
+          ...pState,
+          battleZone: pState.battleZone.map((c) =>
+            getCardCivilizations(c.card).includes('Fire')
+              ? { ...c, powerModifier: c.powerModifier + 3000 }
+              : c
+          )
+        }
+      },
+      actionLog: [
+        ...nextState.actionLog,
+        `${creature.card.name} gave all friendly Fire creatures +3000 power until the end of the turn.`
+      ]
     };
   }
 
@@ -1112,8 +1153,50 @@ export function resolveTapAbility(
     );
   }
 
-  // Granted aura tap abilities from Fort Megacluster (Water -> Draw 1) & Living Citadel Vosh (Nature -> Ramp 1)
+  // Granted aura tap abilities: Fort Megacluster (Water -> Draw 1), Living Citadel Vosh (Nature -> Ramp 1),
+  // and Arc Bine, the Astounding (Light -> Tap 1 opponent creature)
   const grantedTaps = getGrantedTapAbilities(nextState.players[owner].battleZone, creature);
+  if (grantedTaps.includes('ARC_BINE') || nameLower.includes('arc bine')) {
+    const choosableOpp = getChoosableOpponentCreatures(nextState, owner, (c) =>
+      canOpponentTapCreature(c, owner)
+    );
+    if (choosableOpp.length > 0) {
+      if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+        const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: creature.card.id,
+          sourceCardName: 'Arc Bine, the Astounding',
+          actionKind: 'PLAYER_TAP_OPP_BZ',
+          prompt: `${creature.card.name} (Arc Bine): Choose 1 opponent creature to tap.`,
+          options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) =>
+            oppIds.has(o.instanceId)
+          ),
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+      const prioritized = [...choosableOpp].sort(
+        (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
+      );
+      const tid = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
+      if (tid) {
+        const curOpp = nextState.players[opponent];
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [opponent]: {
+              ...curOpp,
+              battleZone: tapCreaturesInZone(curOpp.battleZone, owner, (c) => c.instanceId === tid)
+            }
+          },
+          actionLog: [...nextState.actionLog, `${creature.card.name} tapped an opponent creature (Arc Bine).`]
+        };
+      }
+    }
+  }
   if (grantedTaps.includes('FORT_MEGACLUSTER')) {
     nextState = drawCards(nextState, owner, 1);
   } else if (grantedTaps.includes('VOSH')) {

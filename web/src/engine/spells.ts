@@ -9,6 +9,7 @@ import type {
   ShieldInstance
 } from './types.ts';
 import {
+  collectSelectableRaces,
   getCardCapabilities,
   getCardCivilizations,
   getCreatureRaces,
@@ -28,8 +29,10 @@ import {
   hasCreatureBlocker
 } from './continuous.ts';
 import {
+  canOpponentTapCreature,
   getChoosableOpponentCreatures,
-  isLegalOpponentTarget
+  isLegalOpponentTarget,
+  tapCreaturesInZone
 } from './targeting.ts';
 import {
   addShieldFromDeck,
@@ -295,7 +298,7 @@ export function resolveSpellEffect(
   const effPower = (c: CreatureInstance, owner: PlayerState, opp: PlayerState) =>
     getCreatureEffectivePower(c, false, owner, opp, state.activePlayer !== c.owner, state);
 
-  // 1. Holy Awe: Tap all opponent creatures
+  // 1. Holy Awe: Tap all opponent creatures (respects Ulex immunity)
   if (cardName === 'holy awe' || /tap all (?:your )?opponent's creatures/i.test(rules)) {
     return {
       ...state,
@@ -303,7 +306,7 @@ export function resolveSpellEffect(
         ...state.players,
         [opponent]: {
           ...opponentState,
-          battleZone: opponentState.battleZone.map((c) => ({ ...c, isTapped: true }))
+          battleZone: tapCreaturesInZone(opponentState.battleZone, player)
         }
       },
       actionLog: [...state.actionLog, `${player} tapped all opponent creatures with ${card.name}.`]
@@ -317,18 +320,18 @@ export function resolveSpellEffect(
       players: {
         player: {
           ...state.players.player,
-          battleZone: state.players.player.battleZone.map((c) =>
-            !hasCreatureBlocker(c, state.players.player.battleZone, state.players.opponent.battleZone, state.players.player)
-              ? { ...c, isTapped: true }
-              : c
+          battleZone: tapCreaturesInZone(
+            state.players.player.battleZone,
+            player,
+            (c) => !hasCreatureBlocker(c, state.players.player.battleZone, state.players.opponent.battleZone, state.players.player)
           )
         },
         opponent: {
           ...state.players.opponent,
-          battleZone: state.players.opponent.battleZone.map((c) =>
-            !hasCreatureBlocker(c, state.players.opponent.battleZone, state.players.player.battleZone, state.players.opponent)
-              ? { ...c, isTapped: true }
-              : c
+          battleZone: tapCreaturesInZone(
+            state.players.opponent.battleZone,
+            player,
+            (c) => !hasCreatureBlocker(c, state.players.opponent.battleZone, state.players.player.battleZone, state.players.opponent)
           )
         }
       },
@@ -342,14 +345,18 @@ export function resolveSpellEffect(
       players: {
         player: {
           ...state.players.player,
-          battleZone: state.players.player.battleZone.map((c) =>
-            !getCardCivilizations(c.card).includes('Light') ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players.player.battleZone,
+            player,
+            (c) => !getCardCivilizations(c.card).includes('Light')
           )
         },
         opponent: {
           ...state.players.opponent,
-          battleZone: state.players.opponent.battleZone.map((c) =>
-            !getCardCivilizations(c.card).includes('Light') ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players.opponent.battleZone,
+            player,
+            (c) => !getCardCivilizations(c.card).includes('Light')
           )
         }
       },
@@ -358,22 +365,52 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'justice jamming') {
-    const oppDark = opponentState.battleZone.filter((c) => !c.isTapped && getCardCivilizations(c.card).includes('Darkness')).length;
-    const oppFire = opponentState.battleZone.filter((c) => !c.isTapped && getCardCivilizations(c.card).includes('Fire')).length;
-    const targetCiv: Civilization = oppDark >= oppFire ? 'Darkness' : 'Fire';
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'SPELL_CHOOSE_RACE',
+        prompt: `${card.name}: Choose Darkness or Fire. Tap all creatures of that civilization in the battle zone.`,
+        options: [],
+        raceOptions: ['Darkness', 'Fire'],
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    const oppDark = opponentState.battleZone.filter(
+      (c) => !c.isTapped && canOpponentTapCreature(c, player) && getCardCivilizations(c.card).includes('Darkness')
+    ).length;
+    const oppFire = opponentState.battleZone.filter(
+      (c) => !c.isTapped && canOpponentTapCreature(c, player) && getCardCivilizations(c.card).includes('Fire')
+    ).length;
+    const explicitCiv = targets?.[0]?.trim().toLowerCase();
+    const targetCiv: Civilization =
+      explicitCiv === 'darkness'
+        ? 'Darkness'
+        : explicitCiv === 'fire'
+        ? 'Fire'
+        : oppDark >= oppFire
+        ? 'Darkness'
+        : 'Fire';
     return {
       ...state,
       players: {
         player: {
           ...state.players.player,
-          battleZone: state.players.player.battleZone.map((c) =>
-            getCardCivilizations(c.card).includes(targetCiv) ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players.player.battleZone,
+            player,
+            (c) => getCardCivilizations(c.card).includes(targetCiv)
           )
         },
         opponent: {
           ...state.players.opponent,
-          battleZone: state.players.opponent.battleZone.map((c) =>
-            getCardCivilizations(c.card).includes(targetCiv) ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players.opponent.battleZone,
+            player,
+            (c) => getCardCivilizations(c.card).includes(targetCiv)
           )
         }
       },
@@ -388,7 +425,7 @@ export function resolveSpellEffect(
         ? resolveExplicitTargetsInZone(oppBZ, targets.slice(0, 2), player, "opponent's battle zone").map(
             (c) => c.instanceId
           )
-        : getChoosableOpponentCreatures(state, player, (c) => !c.isTapped)
+        : getChoosableOpponentCreatures(state, player, (c) => !c.isTapped && canOpponentTapCreature(c, player))
             .slice(0, 2)
             .map((c) => c.instanceId);
     const idSet = new Set(targetIds);
@@ -398,7 +435,7 @@ export function resolveSpellEffect(
         ...state.players,
         [opponent]: {
           ...opponentState,
-          battleZone: oppBZ.map((c) => (idSet.has(c.instanceId) ? { ...c, isTapped: true } : c))
+          battleZone: tapCreaturesInZone(oppBZ, player, (c) => idSet.has(c.instanceId))
         }
       },
       actionLog: [...state.actionLog, `${player} tapped ${targetIds.length} opponent creature(s) with ${card.name}.`]
@@ -409,7 +446,7 @@ export function resolveSpellEffect(
   if (cardName === 'laser whip') {
     let nextState = state;
     const resolved = resolveSingleCreatureTarget(state, player, card, 'opponent', targets, {
-      isValid: (c) => !c.isTapped
+      isValid: (c) => !c.isTapped && canOpponentTapCreature(c, player)
     });
     if (resolved.target) {
       const tapId = resolved.target.instanceId;
@@ -419,8 +456,10 @@ export function resolveSpellEffect(
           ...nextState.players,
           [opponent]: {
             ...nextState.players[opponent],
-            battleZone: nextState.players[opponent].battleZone.map((c) =>
-              c.instanceId === tapId ? { ...c, isTapped: true } : c
+            battleZone: tapCreaturesInZone(
+              nextState.players[opponent].battleZone,
+              player,
+              (c) => c.instanceId === tapId
             )
           }
         },
@@ -489,7 +528,11 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} cast Thunder Net with 0 Water creatures (no targets tapped).`]
       };
     }
-    const choosable = getChoosableOpponentCreatures(state, player, (c) => !c.isTapped);
+    const choosable = getChoosableOpponentCreatures(
+      state,
+      player,
+      (c) => !c.isTapped && canOpponentTapCreature(c, player)
+    );
     const tapIds =
       targets !== undefined
         ? Array.from(new Set(targets))
@@ -509,9 +552,7 @@ export function resolveSpellEffect(
         ...state.players,
         [opponent]: {
           ...opponentState,
-          battleZone: opponentState.battleZone.map((c) =>
-            tapSet.has(c.instanceId) ? { ...c, isTapped: true } : c
-          )
+          battleZone: tapCreaturesInZone(opponentState.battleZone, player, (c) => tapSet.has(c.instanceId))
         }
       },
       actionLog: [
@@ -531,7 +572,7 @@ export function resolveSpellEffect(
     /choose (?:1|one) of your opponent's creatures.*and tap it/i.test(rules)
   ) {
     const resolved = resolveSingleCreatureTarget(state, player, card, 'opponent', targets, {
-      isValid: (c) => !c.isTapped
+      isValid: (c) => !c.isTapped && canOpponentTapCreature(c, player)
     });
     if (!resolved.target) return resolved.state;
     const targetCreature = resolved.target;
@@ -542,8 +583,10 @@ export function resolveSpellEffect(
         ...state.players,
         [opponent]: {
           ...opponentState,
-          battleZone: opponentState.battleZone.map((c) =>
-            c.instanceId === targetId ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            opponentState.battleZone,
+            player,
+            (c) => c.instanceId === targetId
           )
         }
       },
@@ -2100,11 +2143,18 @@ export function resolveSpellEffect(
   if (cardName === 'colossus boost' || cardName === 'protective force') {
     const friendlyBZ = casterState.battleZone;
     if (friendlyBZ.length === 0) return state;
-    const candidates = cardName === 'protective force'
-      ? friendlyBZ.filter((c) => hasCreatureBlocker(c, friendlyBZ, opponentState.battleZone, casterState))
-      : friendlyBZ;
-    if (candidates.length === 0) return state;
-    const tid = targets?.[0] || candidates[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets, {
+      isValid: (c) =>
+        cardName !== 'protective force' ||
+        hasCreatureBlocker(c, friendlyBZ, opponentState.battleZone, casterState),
+      validateError: (c) =>
+        cardName === 'protective force' &&
+        !hasCreatureBlocker(c, friendlyBZ, opponentState.battleZone, casterState)
+          ? 'Protective Force can only target a creature with Blocker.'
+          : null
+    });
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {
@@ -2121,7 +2171,9 @@ export function resolveSpellEffect(
   if (cardName === 'magma gazer') {
     const friendlyBZ = casterState.battleZone;
     if (friendlyBZ.length === 0) return state;
-    const tid = targets?.[0] || friendlyBZ[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {
@@ -2139,15 +2191,34 @@ export function resolveSpellEffect(
     };
   }
 
+  if (cardName === 'aura blast' || cardName === 'thirst for the hunt') {
+    const bonus = cardName === 'aura blast' ? 2000 : 1000;
+    return {
+      ...state,
+      players: {
+        ...state.players,
+        [player]: {
+          ...casterState,
+          battleZone: casterState.battleZone.map((c) => ({
+            ...c,
+            tempPowerAttackerBonus: (c.tempPowerAttackerBonus || 0) + bonus
+          }))
+        }
+      },
+      actionLog: [...state.actionLog, `${player} gave all creatures power attacker +${bonus} with ${card.name}.`]
+    };
+  }
+
   if (
     cardName === 'burning power' ||
     /gets (?:“|")?power attacker \+2000(?:”|")?/i.test(rules)
   ) {
     const friendlyBZ = casterState.battleZone;
     if (friendlyBZ.length === 0) return state;
-    const targetId = targets?.[0] || friendlyBZ[0].instanceId;
-    const targetCreature = friendlyBZ.find((c) => c.instanceId === targetId);
-    if (!targetCreature) return state;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const targetId = resolved.target.instanceId;
+    const targetCreature = resolved.target;
     return {
       ...state,
       players: {
@@ -2194,24 +2265,6 @@ export function resolveSpellEffect(
         }
       },
       actionLog: [...state.actionLog, `${player} cast Invincible Unity (+8000 power and Triple Breaker)!`]
-    };
-  }
-
-  if (cardName === 'aura blast' || cardName === 'thirst for the hunt') {
-    const bonus = cardName === 'aura blast' ? 2000 : 1000;
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [player]: {
-          ...casterState,
-          battleZone: casterState.battleZone.map((c) => ({
-            ...c,
-            tempPowerAttackerBonus: (c.tempPowerAttackerBonus || 0) + bonus
-          }))
-        }
-      },
-      actionLog: [...state.actionLog, `${player} gave all creatures power attacker +${bonus} with ${card.name}.`]
     };
   }
 
@@ -2299,18 +2352,23 @@ export function resolveSpellEffect(
   if (cardName === 'miracle portal') {
     const friendlyBZ = casterState.battleZone;
     if (friendlyBZ.length === 0) return state;
-    const tid = targets?.[0] || friendlyBZ[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {
         ...state.players,
         [player]: {
           ...casterState,
-          tempIgnoreAttackPrevention: true,
-          battleZone: friendlyBZ.map((c) => (c.instanceId === tid ? { ...c, tempUnblockable: true } : c))
+          battleZone: friendlyBZ.map((c) =>
+            c.instanceId === tid
+              ? { ...c, tempUnblockable: true, tempIgnoreAttackPrevention: true }
+              : c
+          )
         }
       },
-      actionLog: [...state.actionLog, `${player} cast Miracle Portal!`]
+      actionLog: [...state.actionLog, `${player} cast Miracle Portal on ${resolved.target.card.name}!`]
     };
   }
 
@@ -2335,6 +2393,25 @@ export function resolveSpellEffect(
 
   if (cardName === 'sonic wing' || cardName === 'cosmic wing' || cardName === 'laser wing') {
     const maxCount = cardName === 'laser wing' ? 2 : 1;
+    if (
+      cardName === 'laser wing' &&
+      player === 'player' &&
+      state.interactiveHuman &&
+      !targets?.length &&
+      casterState.battleZone.length > 0
+    ) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'GRANT_UNBLOCKABLE_BZ',
+        prompt: `${card.name}: Choose up to 2 of your creatures that can't be blocked this turn.`,
+        options: buildZoneOptions(state, 'player', ['battleZone']),
+        minSelections: 0,
+        maxSelections: Math.min(2, casterState.battleZone.length)
+      });
+    }
     const ids = new Set(
       targets && targets.length > 0
         ? targets.slice(0, maxCount)
@@ -2364,7 +2441,22 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'impossible tunnel') {
-    const race = pickDominantRaceOnBoard(casterState.battleZone);
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'SPELL_CHOOSE_RACE',
+        prompt: `${card.name}: Choose a race. Creatures of that race can't be blocked this turn.`,
+        options: [],
+        raceOptions: collectSelectableRaces(state, player),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    const rawRace = targets?.[0] || pickDominantRaceOnBoard([...casterState.battleZone, ...opponentState.battleZone]);
+    const race = normalizeRace(rawRace);
     return {
       ...state,
       players: {
@@ -2372,9 +2464,13 @@ export function resolveSpellEffect(
         [player]: {
           ...casterState,
           tempUnblockableRacesThisTurn: [...(casterState.tempUnblockableRacesThisTurn || []), race]
+        },
+        [opponent]: {
+          ...opponentState,
+          tempUnblockableRacesThisTurn: [...(opponentState.tempUnblockableRacesThisTurn || []), race]
         }
       },
-      actionLog: [...state.actionLog, `${player} cast Impossible Tunnel for ${race}.`]
+      actionLog: [...state.actionLog, `${player} cast Impossible Tunnel for ${rawRace}.`]
     };
   }
 
@@ -2387,7 +2483,22 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'unified resistance') {
-    const race = pickDominantRaceOnBoard(casterState.battleZone);
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'SPELL_CHOOSE_RACE',
+        prompt: `${card.name}: Choose a race. Your creatures of that race get "blocker" until your next turn.`,
+        options: [],
+        raceOptions: collectSelectableRaces(state, player),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    const rawRace = targets?.[0] || pickDominantRaceOnBoard(casterState.battleZone);
+    const race = normalizeRace(rawRace);
     return {
       ...state,
       players: {
@@ -2397,12 +2508,30 @@ export function resolveSpellEffect(
           tempRaceBlockersUntilNextTurn: [...(casterState.tempRaceBlockersUntilNextTurn || []), race]
         }
       },
-      actionLog: [...state.actionLog, `${player} cast Unified Resistance granting Blocker to ${race}.`]
+      actionLog: [...state.actionLog, `${player} cast Unified Resistance granting Blocker to ${rawRace}.`]
     };
   }
 
   if (cardName === 'miraculous truce') {
-    // Pick most threatening civilization on opponent board/mana
+    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'SPELL_CHOOSE_RACE',
+        prompt: `${card.name}: Choose a civilization. Until your next turn, opponent's creatures of that civilization can't attack you.`,
+        options: [],
+        raceOptions: ['Light', 'Water', 'Darkness', 'Fire', 'Nature'],
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    // Pick explicit civilization if supplied, or most threatening civilization on opponent board/mana
+    const allCivs: Civilization[] = ['Light', 'Water', 'Darkness', 'Fire', 'Nature'];
+    const explicit = targets?.[0]
+      ? allCivs.find((c) => c.toLowerCase() === targets[0].trim().toLowerCase())
+      : undefined;
     const civCounts: Partial<Record<Civilization, number>> = {};
     for (const c of opponentState.battleZone) {
       for (const civ of getCardCivilizations(c.card)) {
@@ -2410,6 +2539,7 @@ export function resolveSpellEffect(
       }
     }
     const chosenCiv =
+      explicit ||
       (Object.entries(civCounts).sort((a, b) => b[1] - a[1])[0]?.[0] as Civilization) ||
       getCardCivilizations(opponentState.manaZone[0]?.card)[0] ||
       'Fire';
@@ -2499,7 +2629,9 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'venom charger' && casterState.battleZone.length > 0) {
-    const tid = targets?.[0] || casterState.battleZone[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {
@@ -2514,7 +2646,9 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'supersonic jet pack' && casterState.battleZone.length > 0) {
-    const tid = targets?.[0] || casterState.battleZone[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {
@@ -2537,7 +2671,9 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'fists of forever' && casterState.battleZone.length > 0) {
-    const tid = targets?.[0] || casterState.battleZone[0].instanceId;
+    const resolved = resolveSingleCreatureTarget(state, player, card, 'friendly', targets);
+    if (!resolved.target) return resolved.state;
+    const tid = resolved.target.instanceId;
     return {
       ...state,
       players: {

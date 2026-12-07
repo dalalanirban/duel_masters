@@ -42,6 +42,39 @@ export function isUntargetableByOpponent(creature: CreatureInstance): boolean {
 }
 
 /**
+ * Checks whether `creature` can be tapped by `tapperPlayer` (honors Ulex, the Dauntless:
+ * "Your opponent can't tap this creature." Only prevents opponent tap effects; owner can still tap Ulex).
+ */
+export function canOpponentTapCreature(
+  creature: CreatureInstance,
+  tapperPlayer?: PlayerId
+): boolean {
+  if (tapperPlayer && creature.owner === tapperPlayer) {
+    return true;
+  }
+  const caps = getCardCapabilities(creature.card);
+  const isUlexProtected =
+    caps.nameLower.includes('ulex') ||
+    /your opponent can't tap this creature/i.test(creature.card.rulesText || '');
+  return !isUlexProtected;
+}
+
+/**
+ * Safely taps matching creatures in `battleZone` while sparing Ulex for opponent tap effects.
+ */
+export function tapCreaturesInZone(
+  battleZone: CreatureInstance[],
+  tapperPlayer: PlayerId,
+  predicate?: (c: CreatureInstance) => boolean
+): CreatureInstance[] {
+  return battleZone.map((c) =>
+    (!predicate || predicate(c)) && canOpponentTapCreature(c, tapperPlayer)
+      ? { ...c, isTapped: true }
+      : c
+  );
+}
+
+/**
  * Returns true if `creature` can be legally targeted by `chooserPlayer`
  * (own creatures are always legal targets; opponent creatures must not be untargetable).
  */
@@ -63,7 +96,9 @@ export function getChoosableOpponentCreatures(
 ): CreatureInstance[] {
   const oppBZ = state.players[getOpponentId(chooserPlayer)].battleZone || [];
   return oppBZ.filter(
-    (c) => !isUntargetableByOpponent(c) && (!predicate || predicate(c))
+    (c) =>
+      !isUntargetableByOpponent(c) &&
+      (!predicate || predicate(c))
   );
 }
 

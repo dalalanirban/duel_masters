@@ -1,6 +1,6 @@
 import type { GameState, PlayerId } from './types.ts';
 import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
-import { getCreatureEffectivePower } from './continuous.ts';
+import { canCreatureAttack, getCreatureEffectivePower } from './continuous.ts';
 import { destroyCreature, drawCards } from './zones.ts';
 import { autoResolveAiSilentSkillsDetailed, hasSilentSkill } from './advancedMechanics.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
@@ -202,7 +202,7 @@ function resolveStartOfTurnDrawAndUntapWatchers(
   let nextState = state;
   const oppId = getOpponentId(activeId);
 
-  // 1. Cosmic Nebula: whenever you draw the card at the start of your turn
+  // 1 & 2. Start-of-turn draw step triggers (Cosmic Nebula, Wingeye Moth) - skipped on Turn 1 starting player
   if (didNormalTurnDraw) {
     const nebulas = nextState.players[activeId].battleZone.filter((c) => {
       const caps = getCardCapabilities(c.card);
@@ -228,28 +228,43 @@ function resolveStartOfTurnDrawAndUntapWatchers(
         nextState = drawCards(nextState, activeId, 1);
       }
     }
-  }
 
-  // 2. Wingeye Moth: at the start of your turn, strictly higher power than each opponent creature in BZ -> draw 1
-  const moths = nextState.players[activeId].battleZone.filter((c) => {
-    const caps = getCardCapabilities(c.card);
-    const r = c.card.rulesText || '';
-    return (
-      caps.nameLower.includes('wingeye moth') ||
-      /at the start of your turn,\s*if this creature has more power than each of your opponent's creatures/i.test(
-        r
-      )
-    );
-  });
-  for (const moth of moths) {
-    const pNow = nextState.players[activeId];
-    const oNow = nextState.players[oppId];
-    const mothPower = getCreatureEffectivePower(moth, false, pNow, oNow, false, nextState);
-    const strongerThanAll = oNow.battleZone.every(
-      (oc) => mothPower > getCreatureEffectivePower(oc, false, oNow, pNow, true, nextState)
-    );
-    if (strongerThanAll) {
-      nextState = drawCards(nextState, activeId, 1);
+    // 2. Wingeye Moth: if ONE of your creatures in BZ has higher power than each opponent creature -> you may draw 1
+    const moths = nextState.players[activeId].battleZone.filter((c) => {
+      const caps = getCardCapabilities(c.card);
+      const r = c.card.rulesText || '';
+      return (
+        caps.nameLower.includes('wingeye moth') ||
+        /whenever you(?:r)? draw the card at the start of your turn,\s*if one of your creatures.*higher power/i.test(
+          r
+        )
+      );
+    });
+    for (const moth of moths) {
+      const pNow = nextState.players[activeId];
+      const oNow = nextState.players[oppId];
+      const anyStrongerThanAll = pNow.battleZone.some((fc) => {
+        const fcPower = getCreatureEffectivePower(fc, false, pNow, oNow, false, nextState);
+        return oNow.battleZone.every(
+          (oc) => fcPower > getCreatureEffectivePower(oc, false, oNow, pNow, true, nextState)
+        );
+      });
+      if (anyStrongerThanAll && pNow.deck.length > 0) {
+        if (activeId === 'player' && nextState.interactiveHuman) {
+          nextState = enqueueInteraction(nextState, {
+            type: 'OPTIONAL_CHOICE',
+            player: 'player',
+            sourceCardId: moth.card.id,
+            sourceInstanceId: moth.instanceId,
+            abilityName: moth.card.name,
+            effectType: 'DRAW',
+            drawCount: 1,
+            prompt: `${moth.card.name}: One of your creatures has higher power than each opponent creature. Draw an extra card?`
+          });
+        } else {
+          nextState = drawCards(nextState, activeId, 1);
+        }
+      }
     }
   }
 
@@ -273,6 +288,94 @@ function resolveStartOfTurnDrawAndUntapWatchers(
         minSelections: 0,
         maxSelections: maxUntaps * 2
       });
+    } else if (maxUntaps > 0 && activeId === 'opponent') {
+      // AI heuristic: tap pairs of untapped mana cards to untap highest-power tapped battle zone creatures
+      const manaToTapIds = new Set(untappedMana.slice(0, maxUntaps * 2).map((m) => m.instanceId));
+      const oppNow = nextState.players[oppId];
+      const toUntapIds = new Set(
+        [...tappedBZ]
+          .sort(
+            (a, b) =>
+              getCreatureEffectivePower(b, false, curS, oppNow, false, nextState) -
+              getCreatureEffectivePower(a, false, curS, oppNow, false, nextState)
+          )
+          .slice(0, maxUntaps)
+          .map((c) => c.instanceId)
+      );
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [activeId]: {
+            ...curS,
+            manaZone: curS.manaZone.map((m) =>
+              manaToTapIds.has(m.instanceId) ? { ...m, isTapped: true } : m
+            ),
+            battleZone: curS.battleZone.map((c) =>
+              toUntapIds.has(c.instanceId) ? { ...c, isTapped: false } : c
+            )
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `Warped Lunatron: ${activeId} tapped ${manaToTapIds.size} mana card(s) to untap ${toUntapIds.size} creature(s).`
+        ]
+      };
+    }
+  }
+
+  // 4. Spinal Parasite (DM10-057): At the start of each of opponent's turns, opponent chooses 1 creature that can attack ("attacks if able")
+  const spinalParasites = nextState.players[oppId].battleZone.filter((c) => {
+    const caps = getCardCapabilities(c.card);
+    return (
+      caps.nameLower.includes('spinal parasite') ||
+      /at the start of each of your opponent's turns,\s*your opponent chooses one of his creatures/i.test(
+        c.card.rulesText || ''
+      )
+    );
+  });
+  for (const sp of spinalParasites) {
+    const curS = nextState.players[activeId];
+    const oppNow = nextState.players[oppId];
+    const readyAttackers = curS.battleZone.filter(
+      (c) => canCreatureAttack(nextState, c, undefined, activeId).valid
+    );
+    if (readyAttackers.length === 0) break;
+    if (activeId === 'player' && nextState.interactiveHuman) {
+      const validIds = new Set(readyAttackers.map((c) => c.instanceId));
+      nextState = enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: sp.card.id,
+        sourceCardName: sp.card.name,
+        actionKind: 'SPINAL_PARASITE_CHOOSE_ATTACKER',
+        prompt: `${sp.card.name}: Choose 1 of your creatures that can attack. This turn, it attacks if able.`,
+        options: buildZoneOptions(nextState, 'player', ['battleZone'], (o) => validIds.has(o.instanceId)),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    } else {
+      const chosen = [...readyAttackers].sort(
+        (a, b) =>
+          getCreatureEffectivePower(b, false, curS, oppNow, false, nextState) -
+          getCreatureEffectivePower(a, false, curS, oppNow, false, nextState)
+      )[0];
+      nextState = {
+        ...nextState,
+        players: {
+          ...nextState.players,
+          [activeId]: {
+            ...curS,
+            battleZone: curS.battleZone.map((c) =>
+              c.instanceId === chosen.instanceId ? { ...c, tempAttacksIfAble: true } : c
+            )
+          }
+        },
+        actionLog: [
+          ...nextState.actionLog,
+          `${sp.card.name}: ${chosen.card.name} must attack this turn if able.`
+        ]
+      };
     }
   }
 
