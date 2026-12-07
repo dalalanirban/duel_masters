@@ -83,31 +83,139 @@ function isArcBine(card: CardDefinition): boolean {
   );
 }
 
-type GrantedTapSource = 'GIGAZALD' | 'FORT_MEGACLUSTER' | 'VOSH' | 'ARC_BINE';
+function isLavaWalkerExecuto(card: CardDefinition): boolean {
+  const nameLower = getCardCapabilities(card).nameLower;
+  return (
+    nameLower.includes('lava walker executo') ||
+    /each of your fire creatures may tap instead of attacking to use this creature's ability/i.test(
+      card.rulesText || ''
+    )
+  );
+}
 
-function getGrantedTapAbilities(
+/**
+ * Returns true if `card` is one of the 5 civilization shared-`$tap` aura evolutions
+ * (Arc Bine, Fort Megacluster, Phantasmal Horror Gigazald, Lava Walker Executo, Living Citadel Vosh).
+ */
+export function isSharedTapAuraCard(card: CardDefinition): boolean {
+  return (
+    isPhantasmalHorrorGigazald(card) ||
+    isFortMegacluster(card) ||
+    isLivingCitadelVosh(card) ||
+    isArcBine(card) ||
+    isLavaWalkerExecuto(card)
+  );
+}
+
+export type GrantedTapSource =
+  | 'GIGAZALD'
+  | 'FORT_MEGACLUSTER'
+  | 'VOSH'
+  | 'ARC_BINE'
+  | 'EXECUTO';
+
+export type TapAbilitySource = 'NATIVE' | GrantedTapSource;
+
+export interface TapAbilityOption {
+  source: TapAbilitySource;
+  sourceCardName: string;
+  label: string;
+  description: string;
+}
+
+const GRANTED_TAP_META: Record<
+  GrantedTapSource,
+  { sourceCardName: string; label: string; description: string }
+> = {
+  ARC_BINE: {
+    sourceCardName: 'Arc Bine, the Astounding',
+    label: 'Tap Opp Creature (Arc Bine)',
+    description: "Choose 1 of opponent's creatures and tap it."
+  },
+  FORT_MEGACLUSTER: {
+    sourceCardName: 'Fort Megacluster',
+    label: 'Draw 1 Card (Fort Megacluster)',
+    description: 'Draw a card.'
+  },
+  GIGAZALD: {
+    sourceCardName: 'Phantasmal Horror Gigazald',
+    label: 'Opp Discards 1 (Gigazald)',
+    description: 'Opponent discards a card at random.'
+  },
+  EXECUTO: {
+    sourceCardName: 'Lava Walker Executo',
+    label: '+3000 Fire Power (Executo)',
+    description: 'Friendly Fire creatures get +3000 power until end of turn.'
+  },
+  VOSH: {
+    sourceCardName: 'Living Citadel Vosh',
+    label: 'Ramp Top Card (Vosh)',
+    description: 'Put the top card of your deck into your mana zone.'
+  }
+};
+
+export function getGrantedTapAbilities(
   battleZone: CreatureInstance[],
   creature: CreatureInstance
 ): GrantedTapSource[] {
   const civs = getCardCivilizations(creature.card);
   const granted: GrantedTapSource[] = [];
-  if (civs.includes('Darkness') && battleZone.some((c) => isPhantasmalHorrorGigazald(c.card))) {
-    granted.push('GIGAZALD');
+  if (civs.includes('Light') && battleZone.some((c) => isArcBine(c.card))) {
+    granted.push('ARC_BINE');
   }
   if (civs.includes('Water') && battleZone.some((c) => isFortMegacluster(c.card))) {
     granted.push('FORT_MEGACLUSTER');
   }
+  if (civs.includes('Darkness') && battleZone.some((c) => isPhantasmalHorrorGigazald(c.card))) {
+    granted.push('GIGAZALD');
+  }
+  if (civs.includes('Fire') && battleZone.some((c) => isLavaWalkerExecuto(c.card))) {
+    granted.push('EXECUTO');
+  }
   if (civs.includes('Nature') && battleZone.some((c) => isLivingCitadelVosh(c.card))) {
     granted.push('VOSH');
-  }
-  if (civs.includes('Light') && battleZone.some((c) => isArcBine(c.card))) {
-    granted.push('ARC_BINE');
   }
   return granted;
 }
 
-function hasGigazaldGrantedTapAbility(battleZone: CreatureInstance[], creature: CreatureInstance): boolean {
-  return getGrantedTapAbilities(battleZone, creature).includes('GIGAZALD');
+function summarizeNativeTapAbility(card: CardDefinition): string {
+  const rules = card.rulesText || '';
+  const match = rules.match(/(?:\$tap|\btap\s*[:\u2014-])\s*([^\n]+)/i);
+  if (match?.[1]) {
+    return match[1].trim();
+  }
+  return 'Activate creature $tap ability.';
+}
+
+/**
+ * Returns every distinct `$tap` ability `creature` can invoke in `battleZone`
+ * (combining its native non-aura `$tap` ability, if any, plus all active shared-`$tap`
+ * evolution auras matching its civilizations without duplicating an aura on its own source).
+ */
+export function getAvailableTapAbilities(
+  battleZone: CreatureInstance[],
+  creature: CreatureInstance
+): TapAbilityOption[] {
+  const options: TapAbilityOption[] = [];
+  const hasNativeNonAura = hasTapAbility(creature.card) && !isSharedTapAuraCard(creature.card);
+  if (hasNativeNonAura) {
+    options.push({
+      source: 'NATIVE',
+      sourceCardName: creature.card.name,
+      label: `Use ${creature.card.name} ($tap)`,
+      description: summarizeNativeTapAbility(creature.card)
+    });
+  }
+  for (const granted of getGrantedTapAbilities(battleZone, creature)) {
+    const meta = GRANTED_TAP_META[granted];
+    options.push({
+      source: granted,
+      sourceCardName: meta.sourceCardName,
+      label: meta.label,
+      description: meta.description
+    });
+  }
+  return options;
 }
 
 /**
@@ -198,14 +306,103 @@ function pickBestDefaultRace(state: GameState, player: PlayerId): string {
 }
 
 /**
- * Taps `creatureInstanceId` and resolves its `$tap` ability, emitting ZONE_SELECTION / DECK_SEARCH prompts
- * for interactive human decisions when no explicit `targets` / `selectedRace` were supplied.
+ * Executes a single shared-`$tap` aura ability (`ARC_BINE`, `FORT_MEGACLUSTER`, `VOSH`,
+ * `GIGAZALD`, or `EXECUTO`) without falling through into unrelated co-existing auras.
+ */
+function executeGrantedTapAbility(
+  stateAfterTap: GameState,
+  owner: PlayerId,
+  opponent: PlayerId,
+  creature: CreatureInstance,
+  source: GrantedTapSource,
+  targets?: string[]
+): GameState {
+  const pState = stateAfterTap.players[owner];
+  switch (source) {
+    case 'GIGAZALD':
+      return discardRandomHandCards(stateAfterTap, opponent, 1);
+
+    case 'FORT_MEGACLUSTER':
+      return drawCards(stateAfterTap, owner, 1);
+
+    case 'VOSH':
+      return rampTopDeckToManaZone(stateAfterTap, owner, 1);
+
+    case 'EXECUTO':
+      return {
+        ...stateAfterTap,
+        players: {
+          ...stateAfterTap.players,
+          [owner]: {
+            ...pState,
+            battleZone: pState.battleZone.map((c) =>
+              getCardCivilizations(c.card).includes('Fire')
+                ? { ...c, powerModifier: c.powerModifier + 3000 }
+                : c
+            )
+          }
+        },
+        actionLog: [
+          ...stateAfterTap.actionLog,
+          `${creature.card.name} gave all friendly Fire creatures +3000 power until the end of the turn (Lava Walker Executo).`
+        ]
+      };
+
+    case 'ARC_BINE': {
+      const choosableOpp = getChoosableOpponentCreatures(stateAfterTap, owner, (c) =>
+        canOpponentTapCreature(c, owner)
+      );
+      if (choosableOpp.length === 0) return stateAfterTap;
+      if (owner === 'player' && stateAfterTap.interactiveHuman && !targets?.length) {
+        const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+        return enqueueInteraction(stateAfterTap, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: creature.card.id,
+          sourceCardName: 'Arc Bine, the Astounding',
+          actionKind: 'PLAYER_TAP_OPP_BZ',
+          prompt: `${creature.card.name} (Arc Bine): Choose 1 opponent creature to tap.`,
+          options: buildZoneOptions(stateAfterTap, opponent, ['battleZone'], (o) =>
+            oppIds.has(o.instanceId)
+          ),
+          minSelections: 1,
+          maxSelections: 1
+        });
+      }
+      const prioritized = [...choosableOpp].sort(
+        (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
+      );
+      const tid = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
+      if (!tid) return stateAfterTap;
+      const curOpp = stateAfterTap.players[opponent];
+      return {
+        ...stateAfterTap,
+        players: {
+          ...stateAfterTap.players,
+          [opponent]: {
+            ...curOpp,
+            battleZone: tapCreaturesInZone(curOpp.battleZone, owner, (c) => c.instanceId === tid)
+          }
+        },
+        actionLog: [
+          ...stateAfterTap.actionLog,
+          `${creature.card.name} tapped an opponent creature (Arc Bine).`
+        ]
+      };
+    }
+  }
+}
+
+/**
+ * Taps `creatureInstanceId` and resolves its chosen (or primary) `$tap` ability, emitting
+ * ZONE_SELECTION / DECK_SEARCH prompts for interactive human decisions when no explicit targets were supplied.
  */
 export function resolveTapAbility(
   state: GameState,
   creatureInstanceId: string,
   targets?: string[],
-  selectedRace?: string
+  selectedRace?: string,
+  abilitySource?: TapAbilitySource
 ): GameState {
   const found = findCreature(state, creatureInstanceId);
   if (!found) {
@@ -219,6 +416,28 @@ export function resolveTapAbility(
 
   const opponent = getOpponentId(owner);
   const nameLower = getCardCapabilities(creature.card).nameLower;
+  const grantedTaps = getGrantedTapAbilities(state.players[owner].battleZone, creature);
+  const ownAuraSource: GrantedTapSource | null = isArcBine(creature.card)
+    ? 'ARC_BINE'
+    : isFortMegacluster(creature.card)
+    ? 'FORT_MEGACLUSTER'
+    : isPhantasmalHorrorGigazald(creature.card)
+    ? 'GIGAZALD'
+    : isLavaWalkerExecuto(creature.card)
+    ? 'EXECUTO'
+    : isLivingCitadelVosh(creature.card)
+    ? 'VOSH'
+    : null;
+
+  if (abilitySource) {
+    if (abilitySource === 'NATIVE') {
+      if (!hasTapAbility(creature.card)) {
+        throw new Error(`${creature.card.name} does not have a native $tap ability.`);
+      }
+    } else if (!grantedTaps.includes(abilitySource)) {
+      throw new Error(`${creature.card.name} does not currently have ${abilitySource} $tap aura.`);
+    }
+  }
 
   // Step 1: Transition to ATTACK phase (using a $tap ability occurs in the attack step) & tap the creature immediately
   let nextState: GameState = {
@@ -235,6 +454,18 @@ export function resolveTapAbility(
     },
     actionLog: [...state.actionLog, `${owner} tapped ${creature.card.name} to activate its $tap ability.`]
   };
+
+  if (abilitySource && abilitySource !== 'NATIVE') {
+    return executeGrantedTapAbility(nextState, owner, opponent, creature, abilitySource, targets);
+  }
+
+  if (abilitySource === 'NATIVE' && ownAuraSource) {
+    return executeGrantedTapAbility(nextState, owner, opponent, creature, ownAuraSource, targets);
+  }
+
+  if (!abilitySource && isSharedTapAuraCard(creature.card) && ownAuraSource) {
+    return executeGrantedTapAbility(nextState, owner, opponent, creature, ownAuraSource, targets);
+  }
 
   const pState = nextState.players[owner];
   const oppState = nextState.players[opponent];
@@ -390,12 +621,6 @@ export function resolveTapAbility(
   }
   if (nameLower.includes('crath lade')) {
     return discardRandomHandCards(nextState, opponent, 2);
-  }
-  if (
-    isPhantasmalHorrorGigazald(creature.card) ||
-    (!hasTapAbility(creature.card) && hasGigazaldGrantedTapAbility(pState.battleZone, creature))
-  ) {
-    return discardRandomHandCards(nextState, opponent, 1);
   }
   if (nameLower.includes('mummy wrap')) {
     nextState = discardRandomHandCards(nextState, owner, 1);
@@ -600,27 +825,6 @@ export function resolveTapAbility(
           battleZone: tapCreaturesInZone(oppState.battleZone, owner, (c) => c.instanceId === tid)
         }
       }
-    };
-  }
-
-  if (nameLower.includes('lava walker executo')) {
-    return {
-      ...nextState,
-      players: {
-        ...nextState.players,
-        [owner]: {
-          ...pState,
-          battleZone: pState.battleZone.map((c) =>
-            getCardCivilizations(c.card).includes('Fire')
-              ? { ...c, powerModifier: c.powerModifier + 3000 }
-              : c
-          )
-        }
-      },
-      actionLog: [
-        ...nextState.actionLog,
-        `${creature.card.name} gave all friendly Fire creatures +3000 power until the end of the turn.`
-      ]
     };
   }
 
@@ -1153,54 +1357,9 @@ export function resolveTapAbility(
     );
   }
 
-  // Granted aura tap abilities: Fort Megacluster (Water -> Draw 1), Living Citadel Vosh (Nature -> Ramp 1),
-  // and Arc Bine, the Astounding (Light -> Tap 1 opponent creature)
-  const grantedTaps = getGrantedTapAbilities(nextState.players[owner].battleZone, creature);
-  if (grantedTaps.includes('ARC_BINE') || nameLower.includes('arc bine')) {
-    const choosableOpp = getChoosableOpponentCreatures(nextState, owner, (c) =>
-      canOpponentTapCreature(c, owner)
-    );
-    if (choosableOpp.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
-        const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
-        return enqueueInteraction(nextState, {
-          type: 'ZONE_SELECTION',
-          player: 'player',
-          sourceCardId: creature.card.id,
-          sourceCardName: 'Arc Bine, the Astounding',
-          actionKind: 'PLAYER_TAP_OPP_BZ',
-          prompt: `${creature.card.name} (Arc Bine): Choose 1 opponent creature to tap.`,
-          options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) =>
-            oppIds.has(o.instanceId)
-          ),
-          minSelections: 1,
-          maxSelections: 1
-        });
-      }
-      const prioritized = [...choosableOpp].sort(
-        (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
-      );
-      const tid = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
-      if (tid) {
-        const curOpp = nextState.players[opponent];
-        nextState = {
-          ...nextState,
-          players: {
-            ...nextState.players,
-            [opponent]: {
-              ...curOpp,
-              battleZone: tapCreaturesInZone(curOpp.battleZone, owner, (c) => c.instanceId === tid)
-            }
-          },
-          actionLog: [...nextState.actionLog, `${creature.card.name} tapped an opponent creature (Arc Bine).`]
-        };
-      }
-    }
-  }
-  if (grantedTaps.includes('FORT_MEGACLUSTER')) {
-    nextState = drawCards(nextState, owner, 1);
-  } else if (grantedTaps.includes('VOSH')) {
-    nextState = rampTopDeckToManaZone(nextState, owner, 1);
+  // Granted aura tap abilities (single selected aura; never falls through across multiple auras)
+  if (grantedTaps.length > 0 && abilitySource !== 'NATIVE') {
+    return executeGrantedTapAbility(nextState, owner, opponent, creature, grantedTaps[0], targets);
   }
 
   return nextState;

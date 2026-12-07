@@ -6,6 +6,7 @@ export interface MidlineControlAnchorProps {
   phase: Phase;
   isPlayerTurn: boolean;
   canDirectAttack: boolean;
+  hasMandatoryAttack?: boolean;
   isAutoPlayOpponent: boolean;
   isInterruptLocked?: boolean;
   onDirectAttack?: () => void;
@@ -25,6 +26,7 @@ export const MidlineControlAnchor: React.FC<MidlineControlAnchorProps> = ({
   phase,
   isPlayerTurn,
   canDirectAttack,
+  hasMandatoryAttack = false,
   isAutoPlayOpponent,
   isInterruptLocked = false,
   onDirectAttack,
@@ -114,10 +116,20 @@ export const MidlineControlAnchor: React.FC<MidlineControlAnchorProps> = ({
               </button>
             )}
 
+            {isPlayerTurn && hasMandatoryAttack && (
+              <span
+                className="px-2 py-0.5 rounded-full bg-rose-950/90 border border-rose-500/60 text-rose-200 text-[9px] font-bold uppercase tracking-wider whitespace-nowrap"
+                title="You control a creature that must attack each turn if able"
+              >
+                Must Attack
+              </span>
+            )}
+
             {(phase === 'MANA_CHARGE' || phase === 'MAIN' || phase === 'ATTACK') && (
               <button
                 type="button"
                 onClick={onEndTurn}
+                title={hasMandatoryAttack ? 'A creature must attack if able this turn' : undefined}
                 className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-lg font-cinzel font-bold text-[10px] sm:text-[11px] tracking-wide border transition-colors cursor-pointer active:scale-95 ${
                   phase === 'ATTACK'
                     ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-400/50 shadow-sm'

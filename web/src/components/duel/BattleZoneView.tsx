@@ -24,7 +24,8 @@ import {
   canCreatureBeAttackedBy,
   isCreatureSummoningSick
 } from '../../engine/combat';
-import { canActivateTapAbility, hasTapAbility } from '../../engine/tapAbilities';
+import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
+import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
 
 interface BattleZoneViewProps {
   battleZone: CreatureInstance[];
@@ -172,6 +173,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
         const narielBlocks =
           [...battleZone, ...oppBZ].some((c) => c.card.name.toLowerCase().includes('nariel')) &&
           effectivePower >= 3000;
+        const availableTapAbilities = getAvailableTapAbilities(battleZone, creature);
         const tapAbilityCheck = gameState
           ? canActivateTapAbility(gameState, creature, owner, { ignorePhase: true })
           : null;
@@ -180,7 +182,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
           !isOpponent &&
           isPlayerTurn &&
           (phase === 'MAIN' || phase === 'ATTACK') &&
-          hasTapAbility(card) &&
+          availableTapAbilities.length > 0 &&
           (tapAbilityCheck
             ? tapAbilityCheck.valid
             : !isTapped && (!sick || Boolean(friendlyState.tempIgnoreAttackPrevention)) && !cantAttackFallback);
@@ -202,21 +204,39 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
           isOpponent && selectedAttackerId
             ? oppBZ.find((c) => c.instanceId === selectedAttackerId)
             : undefined;
+        const isMandatoryAttacker =
+          !isOpponent &&
+          isPlayerTurn &&
+          canAttack &&
+          isCreatureMandatoryAttacker(
+            creature,
+            friendlyState.tempAttacksIfAbleRacesThisTurn || [],
+            gameState,
+            owner
+          );
+
         const canBeAttacked =
           isOpponent &&
           isPlayerTurn &&
           Boolean(currentAttacker) &&
-          canCreatureBeAttackedBy(creature, currentAttacker!).allowed &&
-          (isTapped ||
-            canCreatureAttackUntapped(
-              currentAttacker!,
-              creature,
-              oppBZ,
-              battleZone,
-              gameState,
-              oppState,
-              friendlyState
-            ));
+          (gameState
+            ? canCreatureAttack(
+                gameState,
+                currentAttacker!,
+                { type: 'creature', instanceId: creature.instanceId },
+                gameState.activePlayer
+              ).valid
+            : canCreatureBeAttackedBy(creature, currentAttacker!).allowed &&
+              (isTapped ||
+                canCreatureAttackUntapped(
+                  currentAttacker!,
+                  creature,
+                  oppBZ,
+                  battleZone,
+                  gameState,
+                  oppState,
+                  friendlyState
+                )));
 
         const isBaitCandidate =
           evolutionSelectionMode &&
@@ -341,6 +361,8 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                   ? 'ring-2 ring-amber-400 shadow-amber-500/70 z-20 brightness-110'
                   : isSpellTargetCandidate
                   ? 'ring-2 ring-purple-400 shadow-purple-500/50 z-20 animate-pulse hover:brightness-110'
+                  : isMandatoryAttacker
+                  ? 'ring-2 ring-rose-400/90 hover:ring-amber-400 hover:scale-105 shadow-rose-500/30'
                   : canAttack
                   ? 'ring-1 ring-emerald-400/90 hover:ring-amber-400 hover:scale-105 shadow-emerald-500/20'
                   : canTapAbility
@@ -351,7 +373,11 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                   ? 'opacity-75 border border-slate-800'
                   : 'border border-slate-700/80 hover:border-slate-500'
               }`}
-              title={`${card.name} - Power: ${effectivePower}${isTapped ? ' (Tapped)' : ''}`}
+              title={`${card.name} - Power: ${effectivePower}${isTapped ? ' (Tapped)' : ''}${
+                availableTapAbilities.length > 0
+                  ? ` | $tap: ${availableTapAbilities.map((t) => t.sourceCardName).join(', ')}`
+                  : ''
+              }${isMandatoryAttacker ? ' | Must Attack This Turn' : ''}`}
             >
               <img
                 src={imageSrc}
@@ -388,6 +414,14 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                     {underlyingCount > 0 ? `+${underlyingCount}` : 'EVO'}
                   </div>
                 )}
+                {isMandatoryAttacker && (
+                  <div
+                    className="px-1 py-[1px] rounded text-[7px] font-black bg-rose-600/95 text-white shadow tracking-tight uppercase"
+                    title="Attacks each turn if able"
+                  >
+                    MUST ATK
+                  </div>
+                )}
               </div>
 
               {/* Top-Right: Sickness / Ready / Tapped / Dual Action */}
@@ -404,11 +438,11 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                   </div>
                 ) : canTapAbility && canAttack ? (
                   <div className="px-1 py-[1px] rounded-full bg-gradient-to-r from-emerald-500/95 to-violet-500/95 text-white text-[7px] font-bold font-mono">
-                    ATK/$TAP
+                    {availableTapAbilities.length > 1 ? `${availableTapAbilities.length}x ` : ''}ATK/$TAP
                   </div>
                 ) : canTapAbility ? (
                   <div className="px-1.5 py-[1px] rounded-full bg-violet-500/95 text-white text-[7.5px] font-bold font-mono">
-                    $TAP
+                    {availableTapAbilities.length > 1 ? `${availableTapAbilities.length}x ` : ''}$TAP
                   </div>
                 ) : canAttack ? (
                   <div className="px-1.5 py-[1px] rounded-full bg-emerald-500/95 text-slate-950 text-[7.5px] font-black font-mono">

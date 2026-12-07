@@ -600,7 +600,13 @@ function stepAction(state: GameState, action: GameAction): GameState {
 
       case 'ACTIVATE_TAP_ABILITY': {
         return advancePendingState(
-          resolveTapAbility(state, action.creatureInstanceId, action.targets, action.selectedRace)
+          resolveTapAbility(
+            state,
+            action.creatureInstanceId,
+            action.targets,
+            action.selectedRace,
+            action.abilitySource
+          )
         );
       }
 

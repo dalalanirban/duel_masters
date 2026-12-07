@@ -1,8 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, Layers, Sparkles, Check, X, Maximize2 } from 'lucide-react';
-import type { CardDefinition } from '../../types/card';
+import React, { useEffect, useState } from 'react';
+import { Eye, Layers, Sparkles, Check, X, Maximize2, Search } from 'lucide-react';
+import type { CardDefinition, Civilization } from '../../types/card';
 import type { ZoneKind, ZoneSelectionInteraction } from '../../engine/types';
 import { CardBack } from './CardBack.tsx';
+import { CivilizationIcon } from '../card/CivilizationIcon';
+import {
+  extractOptionRaces,
+  formatSyntheticOptionLabel,
+  getOptionBadgeText,
+  isCivilizationOption,
+  isRacePickerActionKind,
+  validateZoneSelectionState
+} from './interactionUiHelpers';
 
 interface ZoneSelectionModalProps {
   isOpen: boolean;
@@ -28,11 +37,15 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedRace, setSelectedRace] = useState<string>('');
+  const [raceSearch, setRaceSearch] = useState<string>('');
+  const [raceFilter, setRaceFilter] = useState<string | null>(null);
   const [isPeeking, setIsPeeking] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedIds([]);
     setSelectedRace(interaction?.raceOptions?.[0] || '');
+    setRaceSearch('');
+    setRaceFilter(null);
     setIsPeeking(false);
   }, [isOpen, interaction]);
 
@@ -48,16 +61,6 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, interaction]);
-
-  const maxTotalPower = interaction?.contextData?.maxTotalPower as number | undefined;
-  const currentTotalPower = useMemo(() => {
-    if (!interaction || maxTotalPower === undefined) return 0;
-    const byId = new Map(interaction.options.map((o) => [o.instanceId, o]));
-    return selectedIds.reduce((sum, id) => {
-      const opt = byId.get(id);
-      return sum + (opt?.effectivePower ?? opt?.card.power ?? 0);
-    }, 0);
-  }, [interaction, selectedIds, maxTotalPower]);
 
   if (!isOpen || !interaction) return null;
 
@@ -80,18 +83,27 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
     );
   }
 
-  const isRaceMode =
-    interaction.actionKind === 'TAP_CHOOSE_RACE' ||
-    interaction.actionKind === 'SPELL_CHOOSE_RACE' ||
-    interaction.actionKind === 'CIP_CHOOSE_RACE' ||
-    interaction.actionKind === 'CHOOSE_NUMBER';
-  const powerExceeded = maxTotalPower !== undefined && currentTotalPower > maxTotalPower;
-  const validSelectionCount =
-    selectedIds.length >= interaction.minSelections &&
-    selectedIds.length <= interaction.maxSelections;
-  const canConfirm = isRaceMode
-    ? Boolean(selectedRace)
-    : validSelectionCount && !powerExceeded;
+  const isRaceMode = isRacePickerActionKind(interaction.actionKind);
+  const validation = validateZoneSelectionState(interaction, selectedIds, selectedRace);
+  const canConfirm = validation.canConfirm;
+  const requireSharedRace =
+    Boolean(interaction.contextData?.requireSharedRace) ||
+    (interaction.actionKind === 'PLAYER_SALVAGE_GY' &&
+      interaction.sourceCardName.toLowerCase().includes('zombie carnival'));
+  const filteredRaceOptions = (interaction.raceOptions || []).filter((race) =>
+    raceSearch.trim()
+      ? formatSyntheticOptionLabel(interaction.actionKind, race, interaction.sourceCardName)
+          .toLowerCase()
+          .includes(raceSearch.trim().toLowerCase()) ||
+        race.toLowerCase().includes(raceSearch.trim().toLowerCase())
+      : true
+  );
+  const displayedCardOptions =
+    !isRaceMode && requireSharedRace && raceFilter
+      ? interaction.options.filter((opt) =>
+          extractOptionRaces(opt.card).some((r) => r.toLowerCase() === raceFilter.toLowerCase())
+        )
+      : interaction.options;
 
   const toggleOption = (id: string) => {
     if (interaction.maxSelections === 1) {
@@ -158,39 +170,121 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
 
         {/* Body */}
         <div className="p-4 overflow-y-auto custom-scrollbar flex-1">
-          {powerExceeded && (
-            <div className="mb-3 px-3 py-2 rounded-lg bg-red-950/70 border border-red-500/50 text-red-200 text-xs">
-              Selected total power ({currentTotalPower}) exceeds allowed max ({maxTotalPower}). Deselect a creature.
+          {validation.errorBanner && (
+            <div
+              data-testid="zone-selection-error"
+              className="mb-3 px-3 py-2 rounded-lg bg-red-950/70 border border-red-500/50 text-red-200 text-xs font-semibold"
+            >
+              {validation.errorBanner}
+            </div>
+          )}
+          {!validation.errorBanner && validation.infoHint && (
+            <div
+              data-testid="zone-selection-hint"
+              className="mb-3 px-3 py-2 rounded-lg bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-medium"
+            >
+              {validation.infoHint}
             </div>
           )}
 
           {isRaceMode ? (
-            <div className="flex flex-wrap gap-2">
-              {(interaction.raceOptions || []).map((race) => {
-                const active = selectedRace === race;
-                return (
-                  <button
-                    key={race}
-                    type="button"
-                    onClick={() => setSelectedRace(race)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                      active
-                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-lg shadow-amber-500/20'
-                        : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
-                    }`}
-                  >
-                    {race}
-                  </button>
-                );
-              })}
+            <div className="space-y-3">
+              {(interaction.raceOptions?.length ?? 0) > 8 && (
+                <div className="relative max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={raceSearch}
+                    onChange={(e) => setRaceSearch(e.target.value)}
+                    placeholder="Filter options..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {filteredRaceOptions.map((race) => {
+                  const active = selectedRace === race;
+                  const isCiv = isCivilizationOption(race);
+                  const civName = (race.trim().charAt(0).toUpperCase() +
+                    race.trim().slice(1).toLowerCase()) as Civilization;
+                  const displayLabel = formatSyntheticOptionLabel(
+                    interaction.actionKind,
+                    race,
+                    interaction.sourceCardName
+                  );
+                  return (
+                    <button
+                      key={race}
+                      type="button"
+                      onClick={() => setSelectedRace(race)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-lg shadow-amber-500/20'
+                          : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
+                      }`}
+                    >
+                      {isCiv && <CivilizationIcon civilization={civName} className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{displayLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : interaction.options.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-400">
               No eligible cards available in the target zone.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              {interaction.options.map((opt) => {
+            <div className="space-y-2.5">
+              {requireSharedRace && (interaction.raceOptions?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-slate-800/80">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                    Filter Race:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRaceFilter(null)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      raceFilter === null
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/60'
+                        : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }`}
+                  >
+                    All Races
+                  </button>
+                  {(interaction.raceOptions || []).map((race) => {
+                    const active = raceFilter?.toLowerCase() === race.toLowerCase();
+                    return (
+                      <button
+                        key={race}
+                        type="button"
+                        onClick={() => {
+                          setRaceFilter(race);
+                          setSelectedIds((prev) =>
+                            prev.filter((id) => {
+                              const opt = interaction.options.find((o) => o.instanceId === id);
+                              return opt
+                                ? extractOptionRaces(opt.card).some(
+                                    (r) => r.toLowerCase() === race.toLowerCase()
+                                  )
+                                : false;
+                            })
+                          );
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 border-amber-300'
+                            : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                        }`}
+                      >
+                        {race}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                {displayedCardOptions.map((opt) => {
                 const selectedIdx = selectedIds.indexOf(opt.instanceId);
                 const isSelected = selectedIdx !== -1;
                 const zoneMeta = ZONE_LABELS[opt.zone];
@@ -275,19 +369,26 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                           ? `${opt.effectivePower ?? opt.card.power} Power \u2022 `
                           : ''}
                         {opt.card.manaCost} Mana
+                        {requireSharedRace && extractOptionRaces(opt.card).length > 0 && (
+                          <div className="text-[9px] text-amber-300/80 truncate mt-0.5 font-sans">
+                            {extractOptionRaces(opt.card).join(' / ')}
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {isSelected && (
-                      <div className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-md">
-                        {interaction.actionKind === 'GARATYANO_TOP3' || interaction.actionKind === 'REORDER_TOP_N'
-                          ? selectedIdx + 1
-                          : <Check className="w-3.5 h-3.5" />}
-                      </div>
-                    )}
+                    {isSelected && (() => {
+                      const badgeText = getOptionBadgeText(interaction.actionKind, selectedIdx);
+                      return (
+                        <div className="absolute -top-2 -right-2 px-1.5 min-w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-md whitespace-nowrap">
+                          {badgeText !== null ? badgeText : <Check className="w-3.5 h-3.5" />}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
         </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, X, ChevronRight, Eye } from 'lucide-react';
 import type { CardDefinition } from '../../types/card';
 import type { DeckSearchInteraction, CardInstance } from '../../engine/types';
@@ -24,6 +24,10 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
   onHoverCard
 }) => {
   const [searchFilter, setSearchFilter] = useState('');
+
+  useEffect(() => {
+    setSearchFilter('');
+  }, [isOpen, interaction]);
 
   if (!isOpen || !interaction) return null;
 

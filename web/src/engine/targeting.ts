@@ -132,12 +132,14 @@ export function getSpellTargetRequirement(
   let gameState: GameState | undefined;
   let casterState: PlayerState;
   let opponentState: PlayerState;
+  let casterPlayer: PlayerId | undefined;
 
   if ('players' in (stateOrCasterState as GameState)) {
     const state = stateOrCasterState as GameState;
     const caster = casterOrOpponentState as PlayerId;
     const opponent: PlayerId = caster === 'player' ? 'opponent' : 'player';
     gameState = state;
+    casterPlayer = caster;
     casterState = state.players[caster];
     opponentState = state.players[opponent];
   } else {
@@ -433,10 +435,30 @@ export function getSpellTargetRequirement(
     };
   }
 
-  // 5. Tap opponent creatures (Thunder Net, Laser Whip, Moonlight Flash, Solar Ray, etc.)
+  // 5. Tap opponent creatures (Thunder Net, Laser Whip, Moonlight Flash, Solar Ray, Cloned Deflector, etc.)
+  if (nameLower.includes('cloned deflector')) {
+    const valid = choosableOpp
+      .filter((c) => canOpponentTapCreature(c, casterPlayer))
+      .map((c) => c.instanceId);
+    const clonedCopies = countGraveyardCopies(casterState, opponentState, 'cloned deflector');
+    const maxTargets = valid.length > 0 ? Math.min(valid.length, 1 + clonedCopies) : 1;
+    return {
+      requiresTarget: valid.length > 0,
+      minTargets: valid.length > 0 ? 1 : 0,
+      maxTargets,
+      validTargetIds: valid,
+      prompt: `Choose ${maxTargets > 1 ? `up to ${maxTargets} ` : '1 '}opponent creature${maxTargets > 1 ? 's' : ''} to tap.`
+    };
+  }
+
   if (nameLower.includes('thunder net')) {
     const waterCount = casterBZ.filter((c) => getCardCivilizations(c.card).includes('Water')).length;
-    const valid = waterCount > 0 ? choosableOpp.filter((c) => !c.isTapped).map((c) => c.instanceId) : [];
+    const valid =
+      waterCount > 0
+        ? choosableOpp
+            .filter((c) => !c.isTapped && canOpponentTapCreature(c, casterPlayer))
+            .map((c) => c.instanceId)
+        : [];
     const maxTargets = Math.min(waterCount, valid.length);
     return {
       requiresTarget: maxTargets > 0,
@@ -451,7 +473,9 @@ export function getSpellTargetRequirement(
   }
 
   if (nameLower.includes('moonlight flash')) {
-    const valid = choosableOpp.filter((c) => !c.isTapped).map((c) => c.instanceId);
+    const valid = choosableOpp
+      .filter((c) => !c.isTapped && canOpponentTapCreature(c, casterPlayer))
+      .map((c) => c.instanceId);
     return {
       requiresTarget: valid.length > 0,
       minTargets: 0,
@@ -470,7 +494,9 @@ export function getSpellTargetRequirement(
     nameLower.includes('dracobarrier') ||
     /choose (?:one|1) of your opponent's creatures.*and tap it/i.test(rules)
   ) {
-    const valid = choosableOpp.filter((c) => !c.isTapped).map((c) => c.instanceId);
+    const valid = choosableOpp
+      .filter((c) => !c.isTapped && canOpponentTapCreature(c, casterPlayer))
+      .map((c) => c.instanceId);
     return {
       requiresTarget: valid.length > 0,
       minTargets: valid.length > 0 ? 1 : 0,
