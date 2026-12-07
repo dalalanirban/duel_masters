@@ -58,11 +58,22 @@ function isIceVaporWatcher(nameLower: string, rulesText: string): boolean {
   );
 }
 
+function isTempBlockerSpellWatcher(nameLower: string, rulesText: string): boolean {
+  return (
+    nameLower.includes('aqua rider') ||
+    nameLower.includes('king triumphant') ||
+    nameLower.includes('overload cluster') ||
+    /whenever your opponent casts a spell,\s*this creature gets "blocker" until the end of the turn/i.test(
+      rulesText
+    )
+  );
+}
+
 /**
  * Snapshots surviving battle-zone creatures with spell-cast watchers right before a spell effect runs,
  * so reminder text like Sol Galla's "(Do what the spell says before this creature gets the extra power.)"
  * prevents creatures destroyed or bounced by the spell from receiving the buff, and captures
- * Ice Vapor, Shadow of Anguish opponent-spell-cast triggers.
+ * Ice Vapor, Shadow of Anguish and temporary Blocker (Aqua Rider / King Triumphant / Overload Cluster) opponent-spell-cast triggers.
  */
 export function collectSpellCastWatcherBuffs(
   state: GameState,
@@ -76,6 +87,9 @@ export function collectSpellCastWatcherBuffs(
       const bonus = isSpellCastPowerBuffWatcher(caps.nameLower, rules);
       if (bonus > 0) {
         buffs.push({ instanceId: c.instanceId, bonus, kind: 'POWER_BUFF' });
+      }
+      if (spellCaster && pid !== spellCaster && isTempBlockerSpellWatcher(caps.nameLower, rules)) {
+        buffs.push({ instanceId: c.instanceId, bonus: 0, kind: 'GRANT_TEMP_BLOCKER' });
       }
       if (spellCaster && pid !== spellCaster && isIceVaporWatcher(caps.nameLower, rules)) {
         buffs.push({
@@ -106,10 +120,13 @@ export function applySpellWatcherBuffs(
   }
 
   const deltaById = new Map<string, number>();
+  const blockerIds = new Set<string>();
   const iceVaporTriggers: SpellWatcherBuff[] = [];
   for (const b of buffs) {
     if (b.kind === 'ICE_VAPOR') {
       iceVaporTriggers.push(b);
+    } else if (b.kind === 'GRANT_TEMP_BLOCKER') {
+      blockerIds.add(b.instanceId);
     } else if (b.bonus) {
       deltaById.set(b.instanceId, (deltaById.get(b.instanceId) || 0) + b.bonus);
     }
@@ -118,17 +135,24 @@ export function applySpellWatcherBuffs(
   let nextState = state;
   const logs: string[] = [];
 
-  if (deltaById.size > 0) {
+  if (deltaById.size > 0 || blockerIds.size > 0) {
     for (const pid of ['player', 'opponent'] as const) {
       let changed = false;
       const updatedBZ = nextState.players[pid].battleZone.map((c) => {
         const bonus = deltaById.get(c.instanceId);
-        if (!bonus) return c;
+        const gainsBlocker = blockerIds.has(c.instanceId);
+        if (!bonus && !gainsBlocker) return c;
         changed = true;
-        logs.push(`${c.card.name} gained +${bonus} power until the end of the turn.`);
+        if (bonus) {
+          logs.push(`${c.card.name} gained +${bonus} power until the end of the turn.`);
+        }
+        if (gainsBlocker) {
+          logs.push(`${c.card.name} gained Blocker until the end of the turn.`);
+        }
         return {
           ...c,
-          powerModifier: (c.powerModifier || 0) + bonus
+          ...(bonus ? { powerModifier: (c.powerModifier || 0) + bonus } : {}),
+          ...(gainsBlocker ? { tempBlocker: true } : {})
         };
       });
 

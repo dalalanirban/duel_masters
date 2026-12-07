@@ -44,11 +44,14 @@ import {
   wasCreatureDestroyedToGraveyard
 } from './zones.ts';
 import {
+  canOpponentTapCreature,
   getChoosableOpponentCreatures,
   isUntargetableByOpponent,
-  pickExplicitOrFirstTarget
+  pickExplicitOrFirstTarget,
+  tapCreaturesInZone
 } from './targeting.ts';
 import { toManaCard } from './mana.ts';
+import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 import {
   resolveWaveStrikerCIP,
   resolveTurboRushOnAttack,
@@ -62,6 +65,7 @@ import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
 import {
   dispatchRegisteredAttack,
   dispatchRegisteredCIP,
+  putCardFromZoneIntoBZWithBait,
   registerEngineDispatchHooks,
   resolveSummonWatchersInTriggers
 } from './cardEffectRegistry.ts';
@@ -105,7 +109,9 @@ function tapChoosableOpponentCreature(
   targets?: string[]
 ): GameState {
   const opponent = getOpponentId(player);
-  const choosableOpp = getChoosableOpponentCreatures(state, player);
+  const choosableOpp = getChoosableOpponentCreatures(state, player, (c) =>
+    canOpponentTapCreature(c, player)
+  );
   if (choosableOpp.length === 0) return state;
 
   if (player === 'player' && state.interactiveHuman && !targets?.length) {
@@ -138,7 +144,7 @@ function tapChoosableOpponentCreature(
       ...state.players,
       [opponent]: {
         ...state.players[opponent],
-        battleZone: oppBZ.map((c) => (c.instanceId === targetId ? { ...c, isTapped: true } : c))
+        battleZone: tapCreaturesInZone(oppBZ, player, (c) => c.instanceId === targetId)
       }
     },
     actionLog: [
@@ -400,18 +406,18 @@ export function triggerCIP(
     return nextState;
   }
 
-  // 0f. Terradragon Gamiratar: When you put this into BZ, opponent may choose a creature in hand and put into BZ
+  // 0f. Terradragon Gamiratar: When you put this into BZ, opponent may choose a creature in hand and put into BZ (supports Evolution via bait)
   if (cardName.includes('terradragon gamiratar')) {
     const oppState = nextState.players[opponent];
-    const handCreatures = oppState.hand.filter(
-      (c) => c.card.type === 'Creature' && !c.card.isEvolution
+    const handCreatures = oppState.hand.filter((c) =>
+      canPutHandCreatureIntoBZ(c.card, oppState.battleZone)
     );
     if (opponent === 'player' && nextState.interactiveHuman && handCreatures.length > 0) {
       const opts = buildZoneOptions(
         nextState,
         'player',
         ['hand'],
-        (o) => o.card.type === 'Creature' && !o.card.isEvolution
+        (o) => canPutHandCreatureIntoBZ(o.card, oppState.battleZone)
       );
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
@@ -419,7 +425,7 @@ export function triggerCIP(
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_PUT_CREATURES_HAND_TO_BZ',
-        prompt: `${card.name}: You may choose 1 non-evolution creature from your hand to put into the battle zone.`,
+        prompt: `${card.name}: You may choose 1 creature from your hand to put into the battle zone.`,
         options: opts,
         minSelections: 0,
         maxSelections: 1
@@ -430,30 +436,16 @@ export function triggerCIP(
         (a, b) => (b.card.power ?? 0) - (a.card.power ?? 0)
       );
       const chosen = sorted[0];
-      const nextCreature: CreatureInstance = {
-        instanceId: chosen.instanceId,
-        card: chosen.card,
-        owner: opponent,
-        isTapped: false,
-        summonedTurn: nextState.turn,
-        powerModifier: 0
-      };
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [opponent]: {
-            ...oppState,
-            hand: oppState.hand.filter((c) => c.instanceId !== chosen.instanceId),
-            battleZone: [...oppState.battleZone, nextCreature]
-          }
-        },
-        actionLog: [
-          ...nextState.actionLog,
-          `Terradragon Gamiratar allowed ${opponent} to put ${chosen.card.name} from hand into the battle zone!`
-        ]
-      };
-      return triggerCIP(nextState, opponent, nextCreature);
+      return putCardFromZoneIntoBZWithBait(
+        nextState,
+        opponent,
+        chosen,
+        'hand',
+        card.id,
+        card.name,
+        undefined,
+        { extraCreatureFields: { summonedTurn: nextState.turn } }
+      );
     }
     return nextState;
   }
@@ -1637,31 +1629,54 @@ export function triggerAttack(
     }
   }
 
-  // 5. On-Attack Tapping Opponent Creature
+  // 5. On-Attack Tapping Opponent Creature (Le Quist, Geoshine, etc.)
   const tapOnAttackMatch = rules.match(
     /whenever this creature attacks.*(?:tap (?:one|1) of your opponent's creatures|choose (?:a|an|one|1) .*creature .* and tap it)/i
   );
   if (tapOnAttackMatch) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const untapped = getChoosableOpponentCreatures(nextState, player, (c) => !c.isTapped);
-    if (untapped.length > 0) {
-      let candidates = untapped;
-      if (/darkness or fire/i.test(rules)) {
-        candidates = untapped.filter((c) =>
-          getCardCivilizations(c.card).some((civ) => civ === 'Darkness' || civ === 'Fire')
-        );
-      }
-      if (candidates.length > 0) {
-        const targetToTap = candidates[0];
+    const isDarkFireFilter = /darkness or fire/i.test(rules);
+    const matchesAttackTapFilter = (c: CreatureInstance) =>
+      !isDarkFireFilter ||
+      getCardCivilizations(c.card).some((civ) => civ === 'Darkness' || civ === 'Fire');
+
+    const choosableOpp = getChoosableOpponentCreatures(
+      nextState,
+      player,
+      (c) => canOpponentTapCreature(c, player) && matchesAttackTapFilter(c)
+    );
+    const friendlyChoices = /in the battle zone/i.test(rules) && !/opponent's/i.test(rules)
+      ? nextState.players[player].battleZone.filter((c) => matchesAttackTapFilter(c))
+      : [];
+
+    if (player === 'player' && nextState.interactiveHuman && (choosableOpp.length > 0 || friendlyChoices.length > 0)) {
+      const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+      const ownIds = new Set(friendlyChoices.map((c) => c.instanceId));
+      nextState = enqueueInteraction(nextState, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: attacker.card.id,
+        sourceCardName: attacker.card.name,
+        actionKind: 'PLAYER_TAP_OPP_BZ',
+        prompt: `${attacker.card.name}: Choose 1 ${isDarkFireFilter ? 'Darkness or Fire ' : ''}creature in the battle zone to tap? (Optional)`,
+        options: [
+          ...buildZoneOptions(nextState, opponent, ['battleZone'], (o) => oppIds.has(o.instanceId)),
+          ...buildZoneOptions(nextState, player, ['battleZone'], (o) => ownIds.has(o.instanceId))
+        ],
+        minSelections: 0,
+        maxSelections: 1
+      });
+    } else {
+      const untappedCandidates = choosableOpp.filter((c) => !c.isTapped);
+      const targetToTap = untappedCandidates[0] ?? choosableOpp[0];
+      if (targetToTap) {
         nextState = {
           ...nextState,
           players: {
             ...nextState.players,
             [opponent]: {
               ...nextState.players[opponent],
-              battleZone: oppBZ.map((c) =>
-                c.instanceId === targetToTap.instanceId ? { ...c, isTapped: true } : c
-              )
+              battleZone: tapCreaturesInZone(oppBZ, player, (c) => c.instanceId === targetToTap.instanceId)
             }
           },
           actionLog: [
@@ -1673,15 +1688,17 @@ export function triggerAttack(
     }
   }
 
-  // 6. On-Attack Power Buff
-  const powerMatch =
-    rules.match(
-      /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets \+(\d+) power/i
-    ) ||
-    rules.match(
-      /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets ["']?power attacker \+(\d+)["']?/i
-    );
-  if (powerMatch) {
+  // 6. On-Attack Power Buff (skip Flametropus because it triggers conditionally in 8c)
+  const flatPowerMatch = rules.match(
+    /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets \+(\d+) power/i
+  );
+  const paPowerMatch = !flatPowerMatch
+    ? rules.match(
+        /whenever this creature attacks(?: a creature(?: that has power (\d+) or more)?)?.*(?:this creature|it) gets ["']?power attacker \+(\d+)["']?/i
+      )
+    : null;
+  const powerMatch = flatPowerMatch || paPowerMatch;
+  if (powerMatch && !nameLower.includes('flametropus')) {
     const isAttackingCreatureOnly = /attacks a creature/i.test(powerMatch[0]);
     const minTargetPower = powerMatch[1] ? parseInt(powerMatch[1], 10) : null;
     const targetCreature =
@@ -1702,12 +1719,17 @@ export function triggerAttack(
             ...nextState.players[player],
             battleZone: nextState.players[player].battleZone.map((c) =>
               c.instanceId === attacker.instanceId
-                ? { ...c, powerModifier: (c.powerModifier || 0) + buff }
+                ? paPowerMatch
+                  ? { ...c, tempPowerAttackerBonus: (c.tempPowerAttackerBonus || 0) + buff }
+                  : { ...c, powerModifier: (c.powerModifier || 0) + buff }
                 : c
             )
           }
         },
-        actionLog: [...nextState.actionLog, `${attacker.card.name} gained +${buff} power on attack.`]
+        actionLog: [
+          ...nextState.actionLog,
+          `${attacker.card.name} gained ${paPowerMatch ? `power attacker +${buff}` : `+${buff} power`} on attack.`
+        ]
       };
     }
   }
@@ -1853,14 +1875,18 @@ export function triggerAttack(
               ...curP,
               battleZone: curP.battleZone.map((c) =>
                 c.instanceId === attacker.instanceId
-                  ? { ...c, powerModifier: c.powerModifier + 4000, tempDoubleBreaker: true }
+                  ? {
+                      ...c,
+                      tempPowerAttackerBonus: (c.tempPowerAttackerBonus || 0) + 3000,
+                      tempDoubleBreaker: true
+                    }
                   : c
               )
             }
           },
           actionLog: [
             ...nextState.actionLog,
-            `${attacker.card.name} gained +4000 power and Double Breaker until the end of the turn!`
+            `${attacker.card.name} gained power attacker +3000 and Double Breaker until the end of the turn!`
           ]
         };
       }
@@ -2346,8 +2372,8 @@ export function triggerAttack(
   for (const ally of friendlyBZAtAttack) {
     const allyName = getCardCapabilities(ally.card).nameLower;
     if (allyName.includes('thrumiss')) {
-      const choosableOpp = nextState.players[opponent].battleZone.filter(
-        (c) => !isUntargetableByOpponent(c)
+      const choosableOpp = getChoosableOpponentCreatures(nextState, player, (c) =>
+        canOpponentTapCreature(c, player)
       );
       if (choosableOpp.length > 0) {
         if (player === 'player' && nextState.interactiveHuman) {
@@ -2373,8 +2399,10 @@ export function triggerAttack(
               ...nextState.players,
               [opponent]: {
                 ...oppNow,
-                battleZone: oppNow.battleZone.map((c) =>
-                  c.instanceId === targetToTap.instanceId ? { ...c, isTapped: true } : c
+                battleZone: tapCreaturesInZone(
+                  oppNow.battleZone,
+                  player,
+                  (c) => c.instanceId === targetToTap.instanceId
                 )
               }
             },
@@ -2895,8 +2923,10 @@ function clearTurnCreatureFields(c: CreatureInstance): CreatureInstance {
     tempTripleBreaker: undefined,
     tempSlayer: undefined,
     tempSpeedAttacker: undefined,
+    tempBlocker: undefined,
     tempUnblockable: undefined,
     tempCanAttackUntapped: undefined,
+    tempIgnoreAttackPrevention: undefined,
     tempCantAttack: undefined,
     tempCantAttackPlayers: undefined,
     tempAttacksIfAble: c.tempAttacksIfAbleUntilTurnOf ? true : undefined,
@@ -3049,7 +3079,19 @@ export function triggerEndTurn(state: GameState, activePlayer: PlayerId): GameSt
 
   const opponentId = getOpponentId(activePlayer);
   const oppState = nextState.players[opponentId];
-  const resetOppBZ = oppState.battleZone.map(clearTurnCreatureFields);
+  const endTurnUntapRaces = curActiveState.tempEndTurnUntapRaces || [];
+  const resetOppBZ = oppState.battleZone.map((c) => {
+    const cleaned = clearTurnCreatureFields(c);
+    if (
+      cleaned.isTapped &&
+      endTurnUntapRaces.length > 0 &&
+      getCreatureRaces(cleaned).some((r) => endTurnUntapRaces.includes(normalizeRace(r)))
+    ) {
+      untapLogs.push(`${cleaned.card.name} untapped at the end of the turn.`);
+      return { ...cleaned, isTapped: false };
+    }
+    return cleaned;
+  });
 
   const brutalStacks = curActiveState.tempBrutalChargeStacks || 0;
   const brokenShieldsTotal = curActiveState.actualShieldsBrokenCountThisTurn || 0;

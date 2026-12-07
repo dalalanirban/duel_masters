@@ -4,7 +4,8 @@ import {
   getCardCapabilities,
   getCardCivilizations,
   getCreatureRaces,
-  isMultiCivilization
+  isMultiCivilization,
+  normalizeRace
 } from './cardUtils.ts';
 
 /**
@@ -48,9 +49,9 @@ export function findSaverInBattleZone(
       }
     }
 
-    // 2. Iconic cards with Saver by name (Dragon excludes Dragonoid)
+    // 2. Iconic cards with Saver by name (Kip Chippotto protects ONLY Armored Dragons)
     if (nameLower.includes('kip chippotto')) {
-      if (victimRaces.some((r) => r.includes('dragon') && !r.includes('dragonoid'))) {
+      if (victimRaces.some((r) => normalizeRace(r) === 'armoreddragon')) {
         return saver;
       }
     }

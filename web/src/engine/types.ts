@@ -36,8 +36,10 @@ export interface CreatureInstance {
   tempTripleBreaker?: boolean;
   tempSlayer?: boolean;
   tempSpeedAttacker?: boolean;
+  tempBlocker?: boolean;
   tempUnblockable?: boolean;
   tempCanAttackUntapped?: boolean;
+  tempIgnoreAttackPrevention?: boolean;
   tempCantAttack?: boolean;
   tempCantAttackPlayers?: boolean;
   tempAttacksIfAble?: boolean;
@@ -260,7 +262,7 @@ export type PendingInteraction =
 export interface SpellWatcherBuff {
   instanceId: string;
   bonus: number;
-  kind?: 'POWER_BUFF' | 'ICE_VAPOR';
+  kind?: 'POWER_BUFF' | 'ICE_VAPOR' | 'GRANT_TEMP_BLOCKER';
   spellCaster?: PlayerId;
   sourceCardId?: string;
   sourceCardName?: string;

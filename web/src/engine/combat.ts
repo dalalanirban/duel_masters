@@ -755,13 +755,15 @@ export function resolveCombat(state: GameState): GameState {
       attacker,
       state.players[activeId].battleZone,
       state.players[defendingId].battleZone,
-      state.players[activeId]
+      state.players[activeId],
+      defender
     );
     const defHasSlayer = hasCreatureSlayer(
       defender,
       defendingPlayer.battleZone,
       state.players[activeId].battleZone,
-      defendingPlayer
+      defendingPlayer,
+      attacker
     );
 
     const destroyDefenderFromBattle = attackerWon || isTie || (defenderWon && attHasSlayer);
@@ -1335,11 +1337,15 @@ export function resolveShieldTrigger(
 
   // Creature Shield Trigger: summoned on opponent's turn can attack on this player's next turn
   const summonedTurn = player === state.activePlayer ? state.turn : state.turn - 1;
+  const hasMysticMagician = stateWithCardRemovedFromHand.players[player].battleZone.some((c) =>
+    getCardCapabilities(c.card).nameLower.includes('mystic magician')
+  );
+  const silentSkillTapped = hasMysticMagician && getCardCapabilities(trigger.card).hasSilentSkill;
   const newCreature: CreatureInstance = {
     instanceId: trigger.shieldId,
     card: trigger.card,
     owner: player,
-    isTapped: false,
+    isTapped: silentSkillTapped,
     summonedTurn,
     powerModifier: 0
   };

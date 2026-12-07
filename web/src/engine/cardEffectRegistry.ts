@@ -22,7 +22,11 @@ import {
   getSpellCastRestrictionReason,
   hasCreatureBlocker
 } from './continuous.ts';
-import { isUntargetableByOpponent } from './targeting.ts';
+import {
+  canOpponentTapCreature,
+  isUntargetableByOpponent,
+  tapCreaturesInZone
+} from './targeting.ts';
 import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
@@ -273,6 +277,16 @@ export function putCardFromZoneIntoBZWithBait(
   const summonedTurn = player === state.activePlayer ? state.turn : state.turn - 1;
   const isEvo = isEvolutionCreature(chosenCard.card);
   const extra = options?.extraCreatureFields || {};
+  const hasMysticMagician = pS.battleZone.some((c) =>
+    getCardCapabilities(c.card).nameLower.includes('mystic magician')
+  );
+  const silentSkillTapped = hasMysticMagician && getCardCapabilities(chosenCard.card).hasSilentSkill;
+  const hasLuGila = [...state.players.player.battleZone, ...state.players.opponent.battleZone].some(
+    (c) =>
+      getCardCapabilities(c.card).nameLower.includes('lu gila') ||
+      /evolution creatures are put into the battle zone tapped/i.test(c.card.rulesText || '')
+  );
+  const luGilaTapped = isEvo && hasLuGila;
 
   if (isEvo) {
     const isVortex = isVortexEvolution(chosenCard.card);
@@ -323,7 +337,7 @@ export function putCardFromZoneIntoBZWithBait(
         instanceId: chosenCard.instanceId,
         card: chosenCard.card,
         owner: player,
-        isTapped: bait1.isTapped || bait2.isTapped,
+        isTapped: bait1.isTapped || bait2.isTapped || silentSkillTapped || luGilaTapped,
         summonedTurn,
         powerModifier: 0,
         evolvedOn: evolvedOnStack,
@@ -394,7 +408,7 @@ export function putCardFromZoneIntoBZWithBait(
       instanceId: chosenCard.instanceId,
       card: chosenCard.card,
       owner: player,
-      isTapped: bait.isTapped,
+      isTapped: bait.isTapped || silentSkillTapped || luGilaTapped,
       summonedTurn,
       powerModifier: 0,
       evolvedOn: [baitCard],
@@ -428,7 +442,7 @@ export function putCardFromZoneIntoBZWithBait(
     instanceId: chosenCard.instanceId,
     card: chosenCard.card,
     owner: player,
-    isTapped: false,
+    isTapped: silentSkillTapped,
     summonedTurn,
     powerModifier: 0,
     ...extra
@@ -700,15 +714,11 @@ export function executeStaticWarpKeep(
       ...state.players,
       [caster]: {
         ...cState,
-        battleZone: cState.battleZone.map((c) =>
-          c.instanceId === cPick ? c : { ...c, isTapped: true }
-        )
+        battleZone: tapCreaturesInZone(cState.battleZone, caster, (c) => c.instanceId !== cPick)
       },
       [opp]: {
         ...oState,
-        battleZone: oState.battleZone.map((c) =>
-          c.instanceId === oPick ? c : { ...c, isTapped: true }
-        )
+        battleZone: tapCreaturesInZone(oState.battleZone, caster, (c) => c.instanceId !== oPick)
       }
     },
     actionLog: [
@@ -1053,6 +1063,33 @@ export function resolveSummonWatchersInTriggers(
           actionLog: [
             ...nextState.actionLog,
             `${w.card.name} tapped because another creature (${enteringCard.name}) was put into the battle zone.`
+          ]
+        };
+      }
+
+      // Aqua Rider (DM06-031), King Triumphant (DM06-035), Overload Cluster (DM06-041):
+      // "Whenever your opponent puts a creature into the battle zone, this creature gets 'blocker' until end of turn."
+      if (
+        pid !== summoningPlayer &&
+        (wName.includes('aqua rider') ||
+          wName.includes('king triumphant') ||
+          wName.includes('overload cluster'))
+      ) {
+        const curBZ = nextState.players[pid].battleZone;
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [pid]: {
+              ...nextState.players[pid],
+              battleZone: curBZ.map((c) =>
+                c.instanceId === w.instanceId ? { ...c, tempBlocker: true } : c
+              )
+            }
+          },
+          actionLog: [
+            ...nextState.actionLog,
+            `${w.card.name} gained Blocker until end of turn because opponent put ${enteringCard.name} into play.`
           ]
         };
       }
@@ -1940,7 +1977,30 @@ registerCard('static warp', {
         prompt: `${card.name}: Choose 1 of your creatures to keep untapped; tap the rest of the battle zone.`,
         options: buildZoneOptions(state, 'player', ['battleZone']),
         minSelections: 1,
-        maxSelections: 1
+        maxSelections: 1,
+        contextData: { staticWarpCaster: player }
+      });
+    }
+    if (opp === 'player' && state.interactiveHuman && oBZ.length > 0 && (!targets || targets.length < 2)) {
+      const casterPick =
+        (targets?.[0] && cBZ.find((c) => c.instanceId === targets[0])?.instanceId) ||
+        [...cBZ].sort(
+          (a, b) =>
+            (a.isTapped ? 1 : 0) - (b.isTapped ? 1 : 0) ||
+            effPower(state, b, state.players[player], state.players[opp]) -
+              effPower(state, a, state.players[player], state.players[opp])
+        )[0]?.instanceId;
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player: 'player',
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'STATIC_WARP_KEEP',
+        prompt: `${card.name}: Choose 1 of your creatures to keep untapped; tap the rest of the battle zone.`,
+        options: buildZoneOptions(state, 'player', ['battleZone']),
+        minSelections: 1,
+        maxSelections: 1,
+        contextData: { staticWarpCaster: player, staticWarpCasterKeepId: casterPick }
       });
     }
     return executeStaticWarpKeep(state, player, targets?.[0], targets?.[1]);
@@ -2396,7 +2456,9 @@ registerCard('cloned deflector', {
   onSpell: (state, player, card, targets) => {
     const opp = getOpponentId(player);
     const maxTargets = 1 + countInBothGraveyards(state, 'cloned deflector');
-    const valid = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
+    const valid = state.players[opp].battleZone.filter(
+      (c) => !isUntargetableByOpponent(c)
+    );
     if (valid.length === 0) return state;
 
     const chosenIds =
@@ -2415,8 +2477,10 @@ registerCard('cloned deflector', {
         ...state.players,
         [opp]: {
           ...state.players[opp],
-          battleZone: state.players[opp].battleZone.map((c) =>
-            idSet.has(c.instanceId) ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players[opp].battleZone,
+            player,
+            (c) => idSet.has(c.instanceId)
           )
         }
       },
@@ -2826,12 +2890,12 @@ registerCard('larba geer, the immaculate', {
     const oppS = state.players[opp];
     const pS = state.players[player];
     let tappedCount = 0;
-    const updatedOpp = oppS.battleZone.map((c) => {
+    const updatedOpp = tapCreaturesInZone(oppS.battleZone, player, (c) => {
       if (!c.isTapped && hasCreatureBlocker(c, oppS.battleZone, pS.battleZone, oppS)) {
         tappedCount++;
-        return { ...c, isTapped: true };
+        return true;
       }
-      return c;
+      return false;
     });
     return {
       ...state,
@@ -2881,9 +2945,7 @@ registerCard('craze valkyrie, the drastic', {
         ...state.players,
         [opp]: {
           ...state.players[opp],
-          battleZone: state.players[opp].battleZone.map((c) =>
-            toTap.has(c.instanceId) ? { ...c, isTapped: true } : c
-          )
+          battleZone: tapCreaturesInZone(state.players[opp].battleZone, player, (c) => toTap.has(c.instanceId))
         }
       },
       actionLog: [
@@ -2933,9 +2995,7 @@ registerCard('rimuel, cloudbreak elemental', {
         ...state.players,
         [opp]: {
           ...state.players[opp],
-          battleZone: state.players[opp].battleZone.map((c) =>
-            chosen.has(c.instanceId) ? { ...c, isTapped: true } : c
-          )
+          battleZone: tapCreaturesInZone(state.players[opp].battleZone, player, (c) => chosen.has(c.instanceId))
         }
       },
       actionLog: [
@@ -4043,7 +4103,7 @@ registerCard('mizoy, the oracle', {
       return civs.includes('Darkness') || civs.includes('Fire');
     };
     const oppMatches = state.players[opp].battleZone.filter(
-      (c) => !isUntargetableByOpponent(c) && isDarkOrFire(c)
+      (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, player) && isDarkOrFire(c)
     );
     const allMatches = [
       ...oppMatches,
@@ -4081,8 +4141,10 @@ registerCard('mizoy, the oracle', {
         ...state.players,
         [tOwner]: {
           ...state.players[tOwner],
-          battleZone: state.players[tOwner].battleZone.map((c) =>
-            c.instanceId === picked.instanceId ? { ...c, isTapped: true } : c
+          battleZone: tapCreaturesInZone(
+            state.players[tOwner].battleZone,
+            player,
+            (c) => c.instanceId === picked.instanceId
           )
         }
       },

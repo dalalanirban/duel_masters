@@ -1094,7 +1094,8 @@ export function destroyCreature(
         prompt: `${saver.card.name}: ${creature.card.name} would be destroyed. Sacrifice ${saver.card.name} instead?`
       });
     }
-    const stateWithSaverSacrificed = destroyCreature(state, saver.instanceId, excludedSaverIds);
+    const nextExcluded = new Set([...(excludedSaverIds || []), creatureInstanceId, saver.instanceId]);
+    const stateWithSaverSacrificed = destroyCreature(state, saver.instanceId, nextExcluded);
     return {
       ...stateWithSaverSacrificed,
       actionLog: [
@@ -1104,25 +1105,118 @@ export function destroyCreature(
     };
   }
 
-  // 0c. Phoenix leave-substitution (only top card leaves; underlying baits separate cleanly)
+  const finalizeZoneReplacedDestroy = (nextState: GameState): GameState => {
+    const afterLeave = triggerLeavesBattleZone(nextState, owner, { ...creature, evolvedOn: [] });
+    if (excludedSaverIds || options?.skipZeroPowerCheck || afterLeave.pendingInteraction || afterLeave.winner) {
+      return afterLeave;
+    }
+    return enforceZeroPowerDestruction(afterLeave);
+  };
+
+  // 0c. Phoenix leave-substitution (only top card leaves; underlying baits separate cleanly).
+  // Active zone-redirection destroy replacements (Fruit of Eternity, Jack Viper, Ryudmila, etc.)
+  // redirect the top Phoenix card while still returning underlying baits to the battle zone!
   if (hasLeaveSubstitution(creature) && creature.evolvedOn && creature.evolvedOn.length > 0) {
     const restoredCreatures = separateEvolutionUnderlyingCreatures(creature, state.turn);
-    const topCardGraveyard: CardInstance = {
+    const remainingBZ = [
+      ...ownerState.battleZone.filter((c) => c.instanceId !== creatureInstanceId),
+      ...restoredCreatures
+    ];
+    const topCardInstance: CardInstance = {
       instanceId: creature.instanceId,
       card: creature.card,
       owner
     };
+    const phoenixRawDest = checkDestroyZoneReplacement(state, owner, creature);
+    const phoenixIsOpt = isOptionalDestroyReplacement(state, owner, creature, phoenixRawDest);
+    const phoenixZoneDest =
+      options?.skipInteractiveReplacement && phoenixIsOpt ? null : phoenixRawDest;
+
+    if (phoenixZoneDest === 'manaZone' || phoenixZoneDest === 'dracodanceMana') {
+      const manaState: GameState = {
+        ...state,
+        players: {
+          ...state.players,
+          [owner]: {
+            ...ownerState,
+            battleZone: remainingBZ,
+            manaZone: [...ownerState.manaZone, toManaCard(creature)]
+          }
+        },
+        actionLog: [
+          ...state.actionLog,
+          `${creature.card.name}'s top card was put into ${owner}'s mana zone instead of being destroyed, and the underlying creatures separated back into the battle zone!`
+        ]
+      };
+      return finalizeZoneReplacedDestroy(manaState);
+    }
+
+    if (phoenixZoneDest === 'hand') {
+      const handState: GameState = {
+        ...state,
+        players: {
+          ...state.players,
+          [owner]: {
+            ...ownerState,
+            battleZone: remainingBZ,
+            hand: [...ownerState.hand, topCardInstance]
+          }
+        },
+        actionLog: [
+          ...state.actionLog,
+          `${creature.card.name}'s top card returned to ${owner}'s hand instead of being destroyed, and the underlying creatures separated back into the battle zone!`
+        ]
+      };
+      return finalizeZoneReplacedDestroy(handState);
+    }
+
+    if (phoenixZoneDest === 'deck') {
+      const deckState: GameState = {
+        ...state,
+        players: {
+          ...state.players,
+          [owner]: {
+            ...ownerState,
+            battleZone: remainingBZ,
+            deck: shuffleCards([...ownerState.deck, topCardInstance])
+          }
+        },
+        actionLog: [
+          ...state.actionLog,
+          `${creature.card.name}'s top card was shuffled into ${owner}'s deck instead of being destroyed, and the underlying creatures separated back into the battle zone!`
+        ]
+      };
+      return finalizeZoneReplacedDestroy(deckState);
+    }
+
+    if (phoenixZoneDest === 'shields') {
+      const sid = makeShieldId(owner, ownerState.shields.length);
+      const shieldState: GameState = {
+        ...state,
+        players: {
+          ...state.players,
+          [owner]: {
+            ...ownerState,
+            battleZone: remainingBZ,
+            shields: [...ownerState.shields, { id: sid, shieldId: sid, card: creature.card, isBroken: false }]
+          }
+        },
+        actionLog: [
+          ...state.actionLog,
+          `${creature.card.name}'s top card was added to ${owner}'s shields instead of being destroyed, and the underlying creatures separated back into the battle zone!`
+        ]
+      };
+      return finalizeZoneReplacedDestroy(shieldState);
+    }
+
     const nextState: GameState = {
       ...state,
       players: {
         ...state.players,
         [owner]: {
           ...ownerState,
-          battleZone: [
-            ...ownerState.battleZone.filter((c) => c.instanceId !== creatureInstanceId),
-            ...restoredCreatures
-          ],
-          graveyard: [...ownerState.graveyard, topCardGraveyard]
+          battleZone: remainingBZ,
+          graveyard: [...ownerState.graveyard, topCardInstance]
         }
       },
       actionLog: [
@@ -1130,7 +1224,11 @@ export function destroyCreature(
         `${creature.card.name}'s Phoenix effect activated: only the top card went to the graveyard, and the underlying creatures separated back into the battle zone!`
       ]
     };
-    return triggerDestroyed(nextState, owner, { ...creature, evolvedOn: [] });
+    const destroyedPhoenix = triggerDestroyed(nextState, owner, { ...creature, evolvedOn: [] });
+    if (excludedSaverIds || options?.skipZeroPowerCheck || destroyedPhoenix.pendingInteraction || destroyedPhoenix.winner) {
+      return destroyedPhoenix;
+    }
+    return enforceZeroPowerDestruction(destroyedPhoenix);
   }
 
   // 1. Check Hand / Mana / Shield replacement
@@ -1191,7 +1289,7 @@ export function destroyCreature(
         `discarded (${creature.card.name})`
       );
     }
-    return bouncedState;
+    return finalizeZoneReplacedDestroy(bouncedState);
   }
 
   if (replacementDest === 'manaZone') {
@@ -1199,7 +1297,7 @@ export function destroyCreature(
       toManaCard(creature),
       ...flattenEvolutionStack(creature.evolvedOn).map((uc) => toManaCard(uc))
     ];
-    return {
+    return finalizeZoneReplacedDestroy({
       ...state,
       players: {
         ...state.players,
@@ -1213,7 +1311,7 @@ export function destroyCreature(
         ...state.actionLog,
         `${creature.card.name} was put into the mana zone instead of being destroyed.`
       ]
-    };
+    });
   }
 
   if (replacementDest === 'deck') {
@@ -1221,7 +1319,7 @@ export function destroyCreature(
       { instanceId: creature.instanceId, card: creature.card, owner },
       ...flattenEvolutionStack(creature.evolvedOn)
     ];
-    return {
+    return finalizeZoneReplacedDestroy({
       ...state,
       players: {
         ...state.players,
@@ -1235,7 +1333,7 @@ export function destroyCreature(
         ...state.actionLog,
         `${creature.card.name} was shuffled into ${owner}'s deck instead of being destroyed.`
       ]
-    };
+    });
   }
 
   if (replacementDest === 'dracodanceMana') {
@@ -1243,7 +1341,7 @@ export function destroyCreature(
       toManaCard(creature),
       ...flattenEvolutionStack(creature.evolvedOn).map((uc) => toManaCard(uc))
     ];
-    let afterPut = {
+    let afterPut: GameState = {
       ...state,
       players: {
         ...state.players,
@@ -1264,6 +1362,7 @@ export function destroyCreature(
     if (dragonsInMana.length > 0) {
       if (owner === 'player' && afterPut.interactiveHuman) {
         const dSet = new Set(dragonsInMana.map((d) => d.instanceId));
+        afterPut = triggerLeavesBattleZone(afterPut, owner, { ...creature, evolvedOn: [] });
         return enqueueInteraction(afterPut, {
           type: 'ZONE_SELECTION',
           player: 'player',
@@ -1297,7 +1396,7 @@ export function destroyCreature(
         ]
       };
     }
-    return afterPut;
+    return finalizeZoneReplacedDestroy(afterPut);
   }
 
   if (replacementDest === 'shields') {
@@ -1308,7 +1407,7 @@ export function destroyCreature(
       const sid = makeShieldId(owner, ownerState.shields.length + idx);
       return { id: sid, shieldId: sid, card: item.card, isBroken: false };
     });
-    return {
+    return finalizeZoneReplacedDestroy({
       ...state,
       players: {
         ...state.players,
@@ -1322,7 +1421,7 @@ export function destroyCreature(
         ...state.actionLog,
         `${creature.card.name} was added to shields instead of being destroyed.`
       ]
-    };
+    });
   }
 
   // 2. Standard Destruction -> Graveyard + Trigger
@@ -1364,6 +1463,11 @@ export function destroyCreature(
  * iterating to a fixed point so cascading aura losses resolve in full.
  */
 export function enforceZeroPowerDestruction(state: GameState): GameState {
+  const boardSig = (s: GameState) =>
+    s.players.player.battleZone.map((c) => c.instanceId).join(',') +
+    '|' +
+    s.players.opponent.battleZone.map((c) => c.instanceId).join(',');
+
   let cur = state;
   for (let pass = 0; pass < 8; pass++) {
     if (cur.winner || cur.pendingInteraction) return cur;
@@ -1386,7 +1490,10 @@ export function enforceZeroPowerDestruction(state: GameState): GameState {
       }
     }
     if (zeroIds.length === 0) break;
+    const before = boardSig(cur);
     cur = destroyCreaturesBatch(cur, zeroIds, { skipZeroPowerCheck: true });
+    // Stop immediately if prevention effects (e.g., Mihail) left every zero-power creature on board
+    if (boardSig(cur) === before) break;
   }
   return cur;
 }

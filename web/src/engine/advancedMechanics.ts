@@ -12,7 +12,12 @@ import {
   hasDragonRace
 } from './cardUtils.ts';
 import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
-import { getChoosableOpponentCreatures, pickExplicitOrFirstTarget } from './targeting.ts';
+import {
+  canOpponentTapCreature,
+  getChoosableOpponentCreatures,
+  pickExplicitOrFirstTarget,
+  tapCreaturesInZone
+} from './targeting.ts';
 import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
 import {
@@ -110,14 +115,16 @@ export function resolveWaveStrikerCIP(
 
   // 1. Aqua Trickster: tap 1 opponent creature
   if (nameLower.includes('aqua trickster')) {
-    const choosableOpp = getChoosableOpponentCreatures(state, player);
+    const choosableOpp = getChoosableOpponentCreatures(state, player, (c) =>
+      canOpponentTapCreature(c, player)
+    );
     if (choosableOpp.length === 0) return state;
     const prioritized = [...choosableOpp].sort(
       (a, b) => Number(Boolean(a.isTapped)) - Number(Boolean(b.isTapped))
     );
     const targetId = pickExplicitOrFirstTarget(prioritized, targets)?.instanceId;
     if (!targetId) return state;
-    const updatedOppBZ = oppBZ.map((c) => (c.instanceId === targetId ? { ...c, isTapped: true } : c));
+    const updatedOppBZ = tapCreaturesInZone(oppBZ, player, (c) => c.instanceId === targetId);
     return {
       ...state,
       players: {
@@ -658,16 +665,31 @@ export function resolveSilentSkill(
 
   if (nameLower.includes('flohdani')) {
     const oppBZ = nextState.players[opponent].battleZone;
-    const choosableOpp = getChoosableOpponentCreatures(nextState, player);
+    const choosableOpp = getChoosableOpponentCreatures(nextState, player, (c) =>
+      canOpponentTapCreature(c, player)
+    );
     if (choosableOpp.length > 0) {
+      if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+        const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
+        return enqueueInteraction(nextState, {
+          type: 'ZONE_SELECTION',
+          player: 'player',
+          sourceCardId: targetCreature.card.id,
+          sourceCardName: targetCreature.card.name,
+          actionKind: 'PLAYER_TAP_OPP_BZ',
+          prompt: `${targetCreature.card.name}: Choose up to 2 opponent creatures to tap.`,
+          options: buildZoneOptions(nextState, opponent, ['battleZone'], (o) => oppIds.has(o.instanceId)),
+          minSelections: 0,
+          maxSelections: Math.min(2, choosableOpp.length)
+        });
+      }
       const targetsToTap =
         targets && targets.length > 0
           ? targets.filter((id) => choosableOpp.some((c) => c.instanceId === id)).slice(0, 2)
           : choosableOpp.filter((c) => !c.isTapped).slice(0, 2).map((c) => c.instanceId);
       if (targetsToTap.length === 0) return nextState;
-      const updatedOppBZ = oppBZ.map((c) =>
-        targetsToTap.includes(c.instanceId) ? { ...c, isTapped: true } : c
-      );
+      const tapSet = new Set(targetsToTap);
+      const updatedOppBZ = tapCreaturesInZone(oppBZ, player, (c) => tapSet.has(c.instanceId));
       return {
         ...nextState,
         players: {

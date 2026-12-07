@@ -383,13 +383,21 @@ export function hasCreatureBlocker(
   playerState?: PlayerState
 ): boolean {
   const caps = getCardCapabilities(creature.card);
-  if (caps.isBlocker) return true;
+  if (caps.isBlocker || creature.tempBlocker) return true;
 
   if (caps.isSurvivor && getSurvivorSharedAbilities(friendlyBattleZone).hasBlocker) {
     return true;
   }
 
   if (hasWaveStrikerBlocker(creature, friendlyBattleZone, opponentBattleZone)) {
+    return true;
+  }
+
+  // Lemik, Vizier of Thought (DM10-019): "Each of your water creatures and nature creatures has 'blocker.'"
+  if (
+    getCardCivilizations(creature.card).some((civ) => civ === 'Water' || civ === 'Nature') &&
+    friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('lemik'))
+  ) {
     return true;
   }
 
@@ -457,10 +465,35 @@ export function hasCreatureSlayer(
   creature: CreatureInstance,
   friendlyBattleZone: CreatureInstance[] = [],
   opponentBattleZone: CreatureInstance[] = [],
-  playerState?: PlayerState
+  playerState?: PlayerState,
+  battlingCreature?: CreatureInstance
 ): boolean {
   const caps = getCardCapabilities(creature.card);
-  if (caps.isSlayer || creature.tempSlayer) return true;
+  const isNatureLightConditionalSlayer =
+    caps.nameLower.includes('gigakail') ||
+    caps.nameLower.includes('wisp howler') ||
+    /\bnature and light slayer\b/i.test(creature.card.rulesText || '');
+
+  if (isNatureLightConditionalSlayer) {
+    if (
+      battlingCreature &&
+      getCardCivilizations(battlingCreature.card).some((civ) => civ === 'Nature' || civ === 'Light')
+    ) {
+      return true;
+    }
+  } else if (caps.isSlayer) {
+    return true;
+  }
+
+  if (creature.tempSlayer) return true;
+
+  // Hourglass Mutant (DM10-050): "Each of your water creatures and fire creatures has 'slayer.'"
+  if (
+    getCardCivilizations(creature.card).some((civ) => civ === 'Water' || civ === 'Fire') &&
+    friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('hourglass mutant'))
+  ) {
+    return true;
+  }
 
   if (caps.isSurvivor && getSurvivorSharedAbilities(friendlyBattleZone).hasSlayer) {
     return true;
@@ -529,6 +562,15 @@ export function hasCreatureSpeedAttacker(
 
   // Magmadragon Jagalzor Turbo Rush (ONLY when another friendly creature broke shields this turn!)
   const owner = playerId ?? creature.owner;
+
+  // Mykee's Pliers (DM10-072): "Each of your darkness creatures and nature creatures has 'speed attacker.'"
+  if (
+    getCardCivilizations(creature.card).some((civ) => civ === 'Darkness' || civ === 'Nature') &&
+    friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes("mykee's pliers"))
+  ) {
+    return true;
+  }
+
   if (state && isTurboRushSpeedAttacker(state, owner, creature)) {
     return true;
   }
@@ -1264,10 +1306,20 @@ export function getCreatureEffectivePower(
 
 export function checkStealth(
   attacker: CreatureInstance,
-  defenderManaZone: ManaCardInstance[]
+  defenderManaZone: ManaCardInstance[],
+  friendlyBattleZone: CreatureInstance[] = [],
+  defendingBattleZone: CreatureInstance[] = []
 ): boolean {
   if (!defenderManaZone || defenderManaZone.length === 0) return false;
-  const { stealthCivs } = getCardCapabilities(attacker.card);
+  const caps = getCardCapabilities(attacker.card);
+  const stealthCivs: Civilization[] = [...caps.stealthCivs];
+  if (
+    caps.nameLower.includes('saliva worm') &&
+    isWaveStrikerConditionMet([friendlyBattleZone, defendingBattleZone]) &&
+    !stealthCivs.includes('Darkness')
+  ) {
+    stealthCivs.push('Darkness');
+  }
   if (stealthCivs.length === 0) return false;
 
   for (const civ of stealthCivs) {
@@ -1388,7 +1440,15 @@ export function isCreatureUnblockable(
       return true;
     }
   }
-  if (checkStealth(attacker, defendingManaZone)) {
+  if (checkStealth(attacker, defendingManaZone, friendlyBattleZone, defendingBattleZone)) {
+    return true;
+  }
+
+  // Fluorogill Manta (DM10-034): "Your light creatures and darkness creatures can't be blocked."
+  if (
+    getCardCivilizations(attacker.card).some((civ) => civ === 'Light' || civ === 'Darkness') &&
+    friendlyBattleZone.some((c) => getCardCapabilities(c.card).nameLower.includes('fluorogill manta'))
+  ) {
     return true;
   }
 
@@ -1470,6 +1530,32 @@ export function canCreatureIndividuallyBlock(
     !hasDragonRace(getCreatureRaces(attacker))
   ) {
     return false;
+  }
+
+  // Lurking Eel (DM05-018): "Fire and nature blocker" — can only block Fire or Nature creatures
+  // (unless granted unconditional Blocker externally via tempBlocker/Sieg Balicula/Full Defensor/Kilstine/etc.)
+  const blockerCaps = getCardCapabilities(blocker.card);
+  const isLurkingEel =
+    blockerCaps.nameLower.includes('lurking eel') ||
+    /\bfire and nature blocker\b/i.test(blocker.card.rulesText || '');
+  if (
+    isLurkingEel &&
+    !getCardCivilizations(attacker.card).some((civ) => civ === 'Fire' || civ === 'Nature')
+  ) {
+    const hasExternalUnconditionalBlocker =
+      Boolean(blocker.tempBlocker) ||
+      Boolean(defenderState.tempAllBlockersUntilNextTurn) ||
+      (Boolean(defenderState.tempRaceBlockersUntilNextTurn?.length) &&
+        creatureHasAnyNormalizedRace(blocker, defenderState.tempRaceBlockersUntilNextTurn!)) ||
+      (isWaveStrikerConditionMet([defenderState.battleZone, attackerState.battleZone]) &&
+        defenderState.battleZone.some(
+          (c) =>
+            c.instanceId !== blocker.instanceId &&
+            getCardCapabilities(c.card).nameLower.includes('kilstine')
+        ));
+    if (!hasExternalUnconditionalBlocker) {
+      return false;
+    }
   }
 
   if (
@@ -1656,7 +1742,7 @@ export function canCreatureAttack(
   }
 
   const ignorePreventionForPlayers =
-    Boolean(activePlayer.tempIgnoreAttackPrevention) &&
+    (Boolean(activePlayer.tempIgnoreAttackPrevention) || Boolean(attacker.tempIgnoreAttackPrevention)) &&
     (!target || target.type === 'shield' || target.type === 'player');
 
   const hasSickness = isCreatureSummoningSick(
@@ -1695,7 +1781,8 @@ export function canCreatureAttack(
   if (
     defendingPlayer.tempProtectedFromAttackCivs &&
     defendingPlayer.tempProtectedFromAttackCivs.length > 0 &&
-    (!target || target.type === 'shield' || target.type === 'player') &&
+    target &&
+    (target.type === 'shield' || target.type === 'player') &&
     !ignorePreventionForPlayers
   ) {
     const attCivs = getCardCivilizations(attacker.card);
@@ -1868,7 +1955,13 @@ export function canCreatureAttack(
   }
 
   // General eligibility (no specific target given): check at least ONE legal target exists!
-  const canHitShieldOrPlayer = !cantAttackPlayers && !caps.onlyAttackBlockers;
+  const isBlockedByTruce =
+    Boolean(defendingPlayer.tempProtectedFromAttackCivs?.length) &&
+    !ignorePreventionForPlayers &&
+    getCardCivilizations(attacker.card).some((c) =>
+      defendingPlayer.tempProtectedFromAttackCivs!.includes(c)
+    );
+  const canHitShieldOrPlayer = !cantAttackPlayers && !caps.onlyAttackBlockers && !isBlockedByTruce;
   if (canHitShieldOrPlayer) {
     return { valid: true };
   }

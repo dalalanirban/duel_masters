@@ -309,11 +309,16 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
     if (stripped.trim()) sentences.push(stripped.trim());
   }
 
-  // Extract stealth civs anywhere in rules
+  // Extract stealth civs from non-Wave-Striker, non-Turbo-Rush base rules
+  // (Saliva Worm's Darkness stealth requires 3 Wave Strikers in battle zone -> handled in checkStealth)
+  const baseRulesForStealth = stripTurboRushAbilityText(rules).replace(
+    /wave striker(?:\s*\([^)]*\))?\s*:[^\n]*/gi,
+    ''
+  );
   const stealthCivs: Civilization[] = [];
   const stealthRegex = /(light|water|darkness|fire|nature)\s+stealth/gi;
   let sMatch: RegExpExecArray | null;
-  while ((sMatch = stealthRegex.exec(rules)) !== null) {
+  while ((sMatch = stealthRegex.exec(baseRulesForStealth)) !== null) {
     const c = parseCivList(sMatch[1])[0];
     if (c && !stealthCivs.includes(c)) stealthCivs.push(c);
   }
@@ -427,7 +432,7 @@ export function getCardCapabilities(card: CardDefinition): CardCapabilities {
 
   const hasConditionalBlocker =
     !blockerFromSentence &&
-    /\b(?:turbo rush|wave striker|silent skill|while you have no shields|while all the cards in your mana zone|each of your|other creatures)\b/i.test(cleanRules) &&
+    /\b(?:turbo rush|wave striker|silent skill|while you have no shields|while all the cards in your mana zone|each of your|other creatures|until the end of)\b/i.test(cleanRules) &&
     /\bblocker\b/i.test(cleanRules);
   const hasConditionalSlayer =
     !slayerFromSentence &&

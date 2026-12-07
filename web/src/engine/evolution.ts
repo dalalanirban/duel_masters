@@ -224,6 +224,14 @@ export function summonCreature(
   );
   const silentSkillTapped = hasMysticMagician && getCardCapabilities(handCard.card).hasSilentSkill;
 
+  // Lu Gila, Silver Rift Guardian (DM06-002): "Evolution creatures are put into the battle zone tapped."
+  const hasLuGila = [...state.players.player.battleZone, ...state.players.opponent.battleZone].some(
+    (c) =>
+      getCardCapabilities(c.card).nameLower.includes('lu gila') ||
+      /evolution creatures are put into the battle zone tapped/i.test(c.card.rulesText || '')
+  );
+  const luGilaTapped = (isEvo || isVortex) && hasLuGila;
+
   if (isVortex && baitCreature1 && baitCreature2) {
     const bait1CardInstance: CardInstance = {
       instanceId: baitCreature1.instanceId,
@@ -246,7 +254,7 @@ export function summonCreature(
 
     evolvedOnStack = [bait1CardInstance, bait2CardInstance];
 
-    enterTapped = baitCreature1.isTapped || baitCreature2.isTapped || silentSkillTapped;
+    enterTapped = baitCreature1.isTapped || baitCreature2.isTapped || silentSkillTapped || luGilaTapped;
   } else if (isEvo && baitCreature1) {
     const baitCardInstance: CardInstance = {
       instanceId: baitCreature1.instanceId,
@@ -259,7 +267,7 @@ export function summonCreature(
     };
 
     evolvedOnStack = [baitCardInstance];
-    enterTapped = baitCreature1.isTapped || silentSkillTapped;
+    enterTapped = baitCreature1.isTapped || silentSkillTapped || luGilaTapped;
   } else {
     enterTapped = silentSkillTapped;
   }
