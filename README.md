@@ -76,9 +76,33 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   - **Procedural Web Audio Engine:** Zero-asset synthesizer with 5 civilization timbre signatures, pre-baked hall reverb, dynamics compressor limiter, staggered multi-break cues, `visibilitychange` suspend/resume, Mute, and squared-curve volume persistence.
   - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
 - **Verification Suites:**
-  - Full Test Sweep (`2,159` tests / `663` suites across engine, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
+  - Full Test Sweep (`2,192` tests / `671` suites across engine, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
   - Strict 890-Unique-Card Effect Audit (`LIKELY_MISSING: 0`): `node scripts/audit_card_effects.mjs --strict`
   - TypeScript & Production Build (isolated `vendor-three` split): `npm --prefix web run build`
+
+## Player Profiles
+
+Signed-in duelist accounts backed by the Ktor/PostgreSQL backend: register & login (hand-rolled HS256 JWT + PBKDF2-HMAC-SHA256 password hashing), a profile page with avatar presets, win/loss record, win rate, current streak, and favorite civilization, server-side match history, public profiles, and a global rankings board.
+
+### Running the profile backend
+
+The backend reads its configuration from `backend/.env` (template: `backend/.env.example`):
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL connection; Flyway migrations (`V1`, `V2`) run automatically on boot |
+| `JWT_SECRET` | HS256 signing secret. If unset, a random per-boot secret is generated and every token expires on restart — always set this in production |
+| `PBKDF2_ITERATIONS` | Password-hashing work factor (default `310000`) |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the profile API (defaults: `http://localhost:3000,http://localhost:5173,http://localhost:4173`) |
+
+Start the server with `./gradlew :backend:run` — it listens on `http://localhost:8080`.
+
+### Connecting the web app
+
+- **Development:** `npm run dev` proxies every `/api/*` request to `http://localhost:8080` (configured in `web/vite.config.ts`), so no CORS setup or extra configuration is needed.
+- **Production builds:** set `VITE_API_BASE_URL` at build time when the API is not served from the same origin as the web app (defaults to `/api`).
+
+Finished duels are synced to the server profile history while signed in (fire-and-forget; the local match history stays the source of truth). Previously stored local match history is **not** migrated to the server — only new duels are synced; migrating local history is future work.
 
 ## Documentation
 
@@ -98,7 +122,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - [x] Local single-player Duel Arena vs AI
 - [ ] Room persistence for decks and match history
 - [ ] Online matchmaking and real-time sync via Ktor WebSockets
-- [ ] PostgreSQL-backed player accounts and rankings
+- [x] PostgreSQL-backed player accounts and rankings
 
 ## License
 
