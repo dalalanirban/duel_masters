@@ -1,26 +1,48 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, History } from 'lucide-react';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, History, User } from 'lucide-react';
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
+import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
+import { AvatarBadge } from './components/profile/AvatarBadge';
 
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
 const loadMatchHistory = () => import('./components/match/MatchHistory');
+const loadProfilePage = () => import('./components/profile/ProfilePage');
 
 const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
 const LazyMatchHistory = React.lazy(loadMatchHistory);
+const LazyProfilePage = React.lazy(loadProfilePage);
 
-type ActiveTab = 'explorer' | 'duel' | 'matchHistory';
+type ActiveTab = 'explorer' | 'duel' | 'matchHistory' | 'profile';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
   const tab = new URLSearchParams(window.location.search).get('tab');
   if (tab === 'duel') return 'duel';
   if (tab === 'matchHistory') return 'matchHistory';
+  if (tab === 'profile') return 'profile';
   return 'explorer';
+}
+
+/**
+ * Preloads a tab's lazy chunk so navigation feels instant. Failures are
+ * swallowed here — ChunkErrorBoundary surfaces retry controls if the lazy
+ * component rejects.
+ */
+function preloadTabChunk(tab: ActiveTab): void {
+  const loader =
+    tab === 'duel'
+      ? loadDuelArena()
+      : tab === 'profile'
+        ? loadProfilePage()
+        : tab === 'matchHistory'
+          ? loadMatchHistory()
+          : loadExplorerWorkspace();
+  void loader.catch(() => {});
 }
 
 const ExplorerLoadingSkeleton: React.FC = () => (
@@ -79,6 +101,24 @@ const MatchHistoryLoadingSkeleton: React.FC = () => (
         className="h-32 rounded-2xl bg-slate-900/70 border border-slate-800/70"
       />
     ))}
+  </div>
+);
+
+const ProfileLoadingSkeleton: React.FC = () => (
+  <div
+    data-testid="profile-loading-skeleton"
+    className="flex flex-col gap-4 animate-pulse max-w-4xl mx-auto w-full"
+  >
+    <div className="h-36 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      {Array.from({ length: 6 }).map((_, idx) => (
+        <div
+          key={idx}
+          className="h-20 rounded-xl bg-slate-900/70 border border-slate-800/70"
+        />
+      ))}
+    </div>
+    <div className="h-32 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
   </div>
 );
 
@@ -195,15 +235,25 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
         {activeTab !== 'duel' && (
           <ChunkErrorBoundary
             key={`${activeTab}-${tabRetryKey}`}
-            label={activeTab === 'matchHistory' ? 'Match History' : 'Card Explorer'}
+            label={
+              activeTab === 'matchHistory'
+                ? 'Match History'
+                : activeTab === 'profile'
+                  ? 'Player Profile'
+                  : 'Card Explorer'
+            }
             fullViewport={false}
             onRetry={onRetryTab}
           >
             <Suspense
               fallback={
-                activeTab === 'matchHistory'
-                  ? <MatchHistoryLoadingSkeleton />
-                  : <ExplorerLoadingSkeleton />
+                activeTab === 'matchHistory' ? (
+                  <MatchHistoryLoadingSkeleton />
+                ) : activeTab === 'profile' ? (
+                  <ProfileLoadingSkeleton />
+                ) : (
+                  <ExplorerLoadingSkeleton />
+                )
               }
             >
               {activeTab === 'explorer' ? (
@@ -230,14 +280,57 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   onExportText={handleExportText}
                   onNotify={onNotify}
                 />
-              ) : (
+              ) : activeTab === 'matchHistory' ? (
                 <LazyMatchHistory onRematch={handleRematch} />
+              ) : (
+                <LazyProfilePage />
               )}
             </Suspense>
           </ChunkErrorBoundary>
         )}
       </main>
     </>
+  );
+};
+
+interface HeaderAccountProps {
+  onSelectTab: (tab: ActiveTab) => void;
+}
+
+/**
+ * Header account chip. Consumes the auth context directly so AppHeader stays
+ * prop-driven: authed → avatar + display name, guest → Sign in. Both navigate
+ * to the profile tab, which owns the auth modal.
+ */
+const HeaderAccount: React.FC<HeaderAccountProps> = ({ onSelectTab }) => {
+  const { status, user } = useAuth();
+
+  if (status === 'authed' && user) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSelectTab('profile')}
+        title={`Signed in as ${user.displayName}`}
+        className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors"
+      >
+        <AvatarBadge avatarId={user.avatarId} size="sm" />
+        <span className="hidden sm:block font-cinzel font-bold text-xs text-slate-200 max-w-[120px] truncate">
+          {user.displayName}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelectTab('profile')}
+      title="Sign in to track your duels"
+      className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-amber-500/50 text-amber-400 hover:bg-amber-500/10 font-cinzel font-bold text-xs transition-colors whitespace-nowrap"
+    >
+      <User className="w-3.5 h-3.5 shrink-0" />
+      <span className="hidden sm:inline">Sign in</span>
+    </button>
   );
 };
 
@@ -315,6 +408,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <span className="hidden lg:inline">Match History</span>
           <span className="lg:hidden">History</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('profile')}
+          className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
+            activeTab === 'profile'
+              ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <User className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">Player Profile</span>
+          <span className="lg:hidden">Profile</span>
+        </button>
       </nav>
 
       {/* Quick Stats Pill */}
@@ -345,12 +452,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <span className="hidden sm:inline">GitHub</span>
           <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
         </a>
+
+        <HeaderAccount onSelectTab={onSelectTab} />
       </div>
     </div>
   </header>
 );
 
-export const App: React.FC = () => {
+const AppShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>(resolveInitialTab);
   const [catalog, setCatalog] = useState<CardCatalog | null>(null);
   const [catalogError, setCatalogError] = useState(false);
@@ -363,9 +472,7 @@ export const App: React.FC = () => {
     let cancelled = false;
     setCatalogError(false);
 
-    void (activeTab === 'duel' ? loadDuelArena() : loadExplorerWorkspace()).catch(() => {
-      // ChunkErrorBoundary will surface retry controls if React.lazy rejects
-    });
+    preloadTabChunk(activeTab);
 
     loadCardCatalog()
       .then((loaded) => {
@@ -386,7 +493,7 @@ export const App: React.FC = () => {
   }, [catalogAttempt]);
 
   const handleSelectTab = (tab: ActiveTab) => {
-    void (tab === 'duel' ? loadDuelArena() : loadExplorerWorkspace()).catch(() => {});
+    preloadTabChunk(tab);
     setActiveTab(tab);
   };
 
@@ -465,3 +572,9 @@ export const App: React.FC = () => {
     </div>
   );
 };
+
+export const App: React.FC = () => (
+  <AuthProvider>
+    <AppShell />
+  </AuthProvider>
+);
