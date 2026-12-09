@@ -2,9 +2,17 @@ import { api } from './apiClient.ts';
 import type { RecordMatchPayload } from '../types/profile.ts';
 import type { MatchRecord } from '../types/match.ts';
 
-/** Maps a locally persisted `MatchRecord` to the server's `RecordMatchPayload`. */
+/**
+ * Match fields shared by persisted records and the server upload — the
+ * local-only `id`/`timestamp` are deliberately excluded (the server assigns
+ * its own). Structurally identical to `RecordMatchParams` and to what
+ * `buildMatchRecord` produces.
+ */
+export type SyncableMatchRecord = Omit<MatchRecord, 'id' | 'timestamp'>;
+
+/** Maps a match record to the server's `RecordMatchPayload`. */
 export function buildRecordMatchPayload(
-  record: MatchRecord,
+  record: SyncableMatchRecord,
   primaryCivilization: string | null
 ): RecordMatchPayload {
   return {
@@ -23,7 +31,7 @@ export function buildRecordMatchPayload(
  * NEVER throws and never blocks the caller: the local record stays the source of
  * truth, so sync failures are logged and ignored.
  */
-export function syncMatchToServer(record: MatchRecord, primaryCivilization: string | null): void {
+export function syncMatchToServer(record: SyncableMatchRecord, primaryCivilization: string | null): void {
   api
     .recordMatch(buildRecordMatchPayload(record, primaryCivilization))
     .catch((err) => console.warn('[profiles] match sync failed', err));

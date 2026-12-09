@@ -5,7 +5,15 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
-    open: false
+    open: false,
+    // Dev-only: forward API calls to the Ktor backend (localhost:8080) so the
+    // web app can use the same-origin '/api' base without CORS setup.
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      }
+    }
   },
   build: {
     rollupOptions: {
