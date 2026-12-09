@@ -1,0 +1,191 @@
+package com.duelmasters.backend.model
+
+import kotlinx.serialization.Serializable
+import java.time.Instant
+
+// ---------------------------------------------------------------------------
+// Domain models
+// ---------------------------------------------------------------------------
+
+data class Player(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val avatarId: String,
+    val createdAt: Instant,
+    val passwordHash: String?,
+)
+
+data class DuelResultRecord(
+    val id: String,
+    val playerId: String,
+    val result: String,
+    val playerDeckName: String,
+    val opponentDeckName: String,
+    val primaryCivilization: String?,
+    val turns: Int,
+    val playerShieldsLeft: Int,
+    val opponentShieldsLeft: Int,
+    val createdAt: Instant,
+)
+
+data class ProfileStats(
+    val games: Int,
+    val wins: Int,
+    val losses: Int,
+    val winRate: Double,
+    val favoriteCivilization: String?,
+    val currentStreak: Int,
+)
+
+// ---------------------------------------------------------------------------
+// Wire DTOs (all JSON-facing; createdAt is an ISO-8601 string)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class PlayerDto(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val avatarId: String,
+    val createdAt: String,
+)
+
+@Serializable
+data class StatsDto(
+    val games: Int,
+    val wins: Int,
+    val losses: Int,
+    val winRate: Double,
+    val favoriteCivilization: String?,
+    val currentStreak: Int,
+)
+
+@Serializable
+data class MatchDto(
+    val id: String,
+    val result: String,
+    val playerDeckName: String,
+    val opponentDeckName: String,
+    val primaryCivilization: String?,
+    val turns: Int,
+    val playerShieldsLeft: Int,
+    val opponentShieldsLeft: Int,
+    val createdAt: String,
+)
+
+@Serializable
+data class RankingEntryDto(
+    val rank: Int,
+    val username: String,
+    val displayName: String,
+    val avatarId: String,
+    val games: Int,
+    val wins: Int,
+    val losses: Int,
+    val winRate: Double,
+)
+
+@Serializable
+data class RegisterRequest(
+    val username: String,
+    val password: String,
+    val displayName: String? = null,
+    val avatarId: String? = null,
+)
+
+@Serializable
+data class LoginRequest(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class AuthResponse(
+    val token: String,
+    val player: PlayerDto,
+)
+
+@Serializable
+data class MeResponse(
+    val player: PlayerDto,
+    val stats: StatsDto,
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val displayName: String? = null,
+    val avatarId: String? = null,
+)
+
+@Serializable
+data class RecordMatchRequest(
+    val result: String,
+    val playerDeckName: String = "",
+    val opponentDeckName: String = "",
+    val turns: Int = 0,
+    val playerShieldsLeft: Int = 0,
+    val opponentShieldsLeft: Int = 0,
+    val primaryCivilization: String? = null,
+)
+
+@Serializable
+data class MatchListResponse(
+    val matches: List<MatchDto>,
+    val total: Int,
+)
+
+@Serializable
+data class PublicProfileResponse(
+    val player: PlayerDto,
+    val stats: StatsDto,
+)
+
+@Serializable
+data class RankingsResponse(
+    val rankings: List<RankingEntryDto>,
+)
+
+@Serializable
+data class ErrorBody(
+    val code: String,
+    val message: String,
+)
+
+@Serializable
+data class ErrorResponse(
+    val error: ErrorBody,
+)
+
+// ---------------------------------------------------------------------------
+// Mappers
+// ---------------------------------------------------------------------------
+
+fun Player.toDto(): PlayerDto = PlayerDto(
+    id = id,
+    username = username,
+    displayName = displayName,
+    avatarId = avatarId,
+    createdAt = createdAt.toString(),
+)
+
+fun DuelResultRecord.toDto(): MatchDto = MatchDto(
+    id = id,
+    result = result,
+    playerDeckName = playerDeckName,
+    opponentDeckName = opponentDeckName,
+    primaryCivilization = primaryCivilization,
+    turns = turns,
+    playerShieldsLeft = playerShieldsLeft,
+    opponentShieldsLeft = opponentShieldsLeft,
+    createdAt = createdAt.toString(),
+)
+
+fun ProfileStats.toDto(): StatsDto = StatsDto(
+    games = games,
+    wins = wins,
+    losses = losses,
+    winRate = winRate,
+    favoriteCivilization = favoriteCivilization,
+    currentStreak = currentStreak,
+)
