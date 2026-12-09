@@ -1,0 +1,143 @@
+package com.duelmasters.backend.routes
+
+import com.duelmasters.backend.model.DuelResultRecord
+import com.duelmasters.backend.model.MatchListResponse
+import com.duelmasters.backend.model.RecordMatchRequest
+import com.duelmasters.backend.model.UpdateProfileRequest
+import com.duelmasters.backend.model.toDto
+import com.duelmasters.backend.security.Validation
+import com.duelmasters.backend.security.ValidationException
+import com.duelmasters.backend.services.AppServices
+import com.duelmasters.backend.stats.StatsCalculator
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import kotlinx.coroutines.CancellationException
+import java.time.Instant
+import java.util.UUID
+
+private val CIVILIZATIONS = setOf("Light", "Water", "Darkness", "Fire", "Nature")
+
+/** Authenticated player surface: profile edit, stats, match history. */
+fun Route.meRoutes(services: AppServices) {
+
+    put("/api/me/profile") {
+        val player = call.requirePlayer(services) ?: return@put
+        val request = try {
+            call.receive<UpdateProfileRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@put
+        }
+
+        // Partial-update semantics: null/blank fields keep the current value.
+        val displayName: String
+        val avatarId: String
+        try {
+            val trimmedDisplay = request.displayName?.trim()
+            displayName = if (trimmedDisplay.isNullOrEmpty()) {
+                player.displayName
+            } else {
+                Validation.displayName(trimmedDisplay, player.displayName)
+            }
+            val trimmedAvatar = request.avatarId?.trim()
+            avatarId = if (trimmedAvatar.isNullOrEmpty()) {
+                player.avatarId
+            } else {
+                Validation.avatarId(trimmedAvatar)
+            }
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@put
+        }
+
+        val updated = services.players.updateProfile(player.id, displayName, avatarId)
+        if (updated == null) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")
+            return@put
+        }
+        call.respond(HttpStatusCode.OK, updated.toDto())
+    }
+
+    get("/api/me/stats") {
+        val player = call.requirePlayer(services) ?: return@get
+        val stats = StatsCalculator.compute(services.results.allForPlayer(player.id))
+        call.respond(HttpStatusCode.OK, stats.toDto())
+    }
+
+    get("/api/me/matches") {
+        val player = call.requirePlayer(services) ?: return@get
+        val limitParam = call.request.queryParameters["limit"]
+        val offsetParam = call.request.queryParameters["offset"]
+        if ((limitParam != null && limitParam.toIntOrNull() == null) ||
+            (offsetParam != null && offsetParam.toIntOrNull() == null)
+        ) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "limit and offset must be integers")
+            return@get
+        }
+        val limit = (limitParam?.toIntOrNull() ?: 20).coerceIn(1, 100)
+        val offset = (offsetParam?.toIntOrNull() ?: 0).coerceAtLeast(0)
+        val matches = services.results.listForPlayer(player.id, limit, offset)
+        val total = services.results.countForPlayer(player.id)
+        call.respond(HttpStatusCode.OK, MatchListResponse(matches.map { it.toDto() }, total))
+    }
+
+    post("/api/me/matches") {
+        val player = call.requirePlayer(services) ?: return@post
+        val request = try {
+            call.receive<RecordMatchRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val result: String
+        val civilization: String?
+        try {
+            result = Validation.matchResult(request.result)
+            val rawCiv = request.primaryCivilization?.trim()
+            civilization = when {
+                rawCiv.isNullOrEmpty() -> null
+                rawCiv in CIVILIZATIONS -> rawCiv
+                else -> throw ValidationException("unknown civilization: $rawCiv")
+            }
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        val record = DuelResultRecord(
+            id = UUID.randomUUID().toString(),
+            playerId = player.id,
+            result = result,
+            playerDeckName = request.playerDeckName,
+            opponentDeckName = request.opponentDeckName,
+            primaryCivilization = civilization,
+            turns = request.turns,
+            playerShieldsLeft = request.playerShieldsLeft,
+            opponentShieldsLeft = request.opponentShieldsLeft,
+            createdAt = Instant.now(),
+        )
+        services.results.add(record)
+        call.respond(HttpStatusCode.Created, record.toDto())
+    }
+
+    delete("/api/me/matches/{id}") {
+        val player = call.requirePlayer(services) ?: return@delete
+        val id = call.parameters["id"]
+        val deleted = id != null && services.results.delete(id, player.id)
+        if (!deleted) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "match not found")
+            return@delete
+        }
+        call.respondText("", status = HttpStatusCode.NoContent)
+    }
+}
