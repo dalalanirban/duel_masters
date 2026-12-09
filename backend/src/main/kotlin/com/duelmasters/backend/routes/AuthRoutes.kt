@@ -19,6 +19,10 @@ import io.ktor.server.routing.post
 import io.ktor.server.response.respond
 import kotlinx.coroutines.CancellationException
 
+/** PBKDF2 work factor; overridable per deployment via the PBKDF2_ITERATIONS env var. */
+val PBKDF2_ITERATIONS: Int =
+    System.getenv("PBKDF2_ITERATIONS")?.toIntOrNull() ?: PasswordHasher.DEFAULT_ITERATIONS
+
 /** Register / login / me — the JWT-issuing surface. */
 fun Route.authRoutes(services: AppServices) {
 
@@ -46,7 +50,7 @@ fun Route.authRoutes(services: AppServices) {
         }
 
         val player = try {
-            services.players.create(username, PasswordHasher.hash(password), displayName, avatarId)
+            services.players.create(username, PasswordHasher.hash(password, PBKDF2_ITERATIONS), displayName, avatarId)
         } catch (_: DuplicateUsernameException) {
             call.respondError(HttpStatusCode.Conflict, "username_taken", "that username is already taken")
             return@post
