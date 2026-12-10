@@ -190,6 +190,10 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
 - **Verification Suites:**
   - Full Test Sweep (`2,192` tests / `671` suites across engine, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
+- **Simulation-Backed Master AI & Verification Suites:**
+  - **Master AI (`web/src/engine/ai/`):** Anti-cheat hidden-info masking (`maskHiddenInfo.ts`), joint charge-to-main beam search with pass-baseline rejection (`aiPlanner.ts`), lethal & crack-back combat solver (`aiCombat.ts`), and card/board evaluator (`aiEvaluator.ts`), achieving a **76.0% (`38-12`)** mirrored win rate against the legacy heuristic baseline (`avg 3.22ms` latency).
+  - Full Test Sweep (`2,179` tests / `670` suites across engine, AI tactical contracts, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
+  - Mirrored 50-Game AI Benchmark: `node scripts/benchmark_ai.mjs`
   - Strict 890-Unique-Card Effect Audit (`LIKELY_MISSING: 0`): `node scripts/audit_card_effects.mjs --strict`
   - TypeScript & Production Build (isolated `vendor-three` split): `npm --prefix web run build`
 
@@ -219,6 +223,7 @@ Finished duels are synced to the server profile history while signed in (fire-an
 
 ## Documentation
 
+- [Simulation-Backed Master AI Architecture](docs/superpowers/specs/2026-12-10-master-ai-simulation-upgrade-design.md)
 - [Removal & Bounce Spec-First Sweep (DM-01–DM-12)](docs/superpowers/specs/2026-12-02-removal-bounce-spec-sweep-design.md)
 - [Engine Primitive Audit & Consolidation Spec](docs/superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md)
 - [Battle Arena v2 (Lite + Anime Drama) Design Spec](docs/superpowers/specs/2026-11-27-battle-arena-ui-vfx-design.md)
