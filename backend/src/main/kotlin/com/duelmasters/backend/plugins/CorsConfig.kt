@@ -1,5 +1,6 @@
 package com.duelmasters.backend.plugins
 
+import com.duelmasters.backend.config.Env
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
@@ -39,7 +40,7 @@ fun parseAllowedOrigins(raw: String?): List<String> {
  * Bearer tokens in the `Authorization` header, not cookies.
  */
 fun Application.configureCors(allowedOrigins: List<String>? = null) {
-    val allowed = (allowedOrigins ?: parseAllowedOrigins(System.getenv("CORS_ALLOWED_ORIGINS"))).toSet()
+    val allowed = (allowedOrigins ?: parseAllowedOrigins(Env.get("CORS_ALLOWED_ORIGINS"))).toSet()
     install(CORS) {
         allowOrigins { origin -> origin in allowed }
         allowMethod(HttpMethod.Options)

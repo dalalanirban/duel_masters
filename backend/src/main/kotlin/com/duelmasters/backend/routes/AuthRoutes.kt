@@ -4,6 +4,7 @@ import com.duelmasters.backend.model.AuthResponse
 import com.duelmasters.backend.model.LoginRequest
 import com.duelmasters.backend.model.MeResponse
 import com.duelmasters.backend.model.RegisterRequest
+import com.duelmasters.backend.config.Env
 import com.duelmasters.backend.model.toDto
 import com.duelmasters.backend.security.PasswordHasher
 import com.duelmasters.backend.security.Validation
@@ -21,7 +22,7 @@ import kotlinx.coroutines.CancellationException
 
 /** PBKDF2 work factor; overridable per deployment via the PBKDF2_ITERATIONS env var. */
 val PBKDF2_ITERATIONS: Int =
-    System.getenv("PBKDF2_ITERATIONS")?.toIntOrNull() ?: PasswordHasher.DEFAULT_ITERATIONS
+    Env.getInt("PBKDF2_ITERATIONS", PasswordHasher.DEFAULT_ITERATIONS)
 
 /** Register / login / me — the JWT-issuing surface. */
 fun Route.authRoutes(services: AppServices) {

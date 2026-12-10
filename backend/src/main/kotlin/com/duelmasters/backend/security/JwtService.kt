@@ -1,5 +1,6 @@
 package com.duelmasters.backend.security
 
+import com.duelmasters.backend.config.Env
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
@@ -30,7 +31,7 @@ class JwtService(
         private val logger = LoggerFactory.getLogger(JwtService::class.java)
 
         fun fromEnv(): JwtService {
-            val raw = System.getenv("JWT_SECRET")
+            val raw = Env.get("JWT_SECRET")
             if (!raw.isNullOrBlank()) {
                 return JwtService(raw.toByteArray(Charsets.UTF_8))
             }
