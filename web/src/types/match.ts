@@ -19,4 +19,10 @@ export interface MatchRecord {
   playerShieldsLeft: number;
   /** Shields remaining for the opponent at game end. */
   opponentShieldsLeft: number;
+  /**
+   * Optional play-by-play log for the match (the duel's `actionLog`).
+   * Present only for matches recorded after the log-viewer feature landed, so
+   * older persisted records may omit it. Kept bounded by MAX_MATCH_LOG_LINES.
+   */
+  log?: string[];
 }

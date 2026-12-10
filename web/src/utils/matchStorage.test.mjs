@@ -48,6 +48,23 @@ describe('Match Storage', () => {
     });
   });
 
+  it('round-trips a record that carries a match log', () => {
+    withMockStorage(() => {
+      const recs = addMatch({
+        result: 'win',
+        playerDeckName: 'A',
+        opponentDeckName: 'B',
+        turns: 9,
+        playerShieldsLeft: 1,
+        opponentShieldsLeft: 0,
+        log: ['charged mana', ' summoned Bramma']
+      }, []);
+      saveMatches(recs);
+      const loaded = loadMatches();
+      assert.deepEqual(loaded[0].log, ['charged mana', ' summoned Bramma']);
+    });
+  });
+
   it('assigns id and timestamp to a new record', () => {
     const recs = addMatch({ result: 'loss', playerDeckName: 'A', opponentDeckName: 'B', turns: 5, playerShieldsLeft: 1, opponentShieldsLeft: 3 }, []);
     assert.equal(typeof recs[0].id, 'string');

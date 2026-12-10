@@ -6,12 +6,14 @@ import {
   Trash2,
   Swords,
   History,
-  Filter
+  Filter,
+  ScrollText
 } from 'lucide-react';
 import type { ResultFilter } from './matchFilters';
 import { filterMatches, uniquePlayerDecks } from './matchFilters';
 import { useMatchHistory } from '../../hooks/useMatchHistory';
 import type { MatchRecord } from '../../types/match';
+import { MatchLogViewer } from './MatchLogViewer';
 
 const RESULT_LABELS: Record<MatchRecord['result'], string> = {
   win: 'Victory',
@@ -60,6 +62,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
 
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all');
   const [deckFilter, setDeckFilter] = useState<string>('');
+  const [viewingMatch, setViewingMatch] = useState<MatchRecord | null>(null);
 
   const decks = useMemo(() => uniquePlayerDecks(matches), [matches]);
 
@@ -87,7 +90,8 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
   const hasActiveFilters = resultFilter !== 'all' || deckFilter.length > 0;
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <>
+      <div className="relative flex flex-col h-full min-h-0">
       {/* Header + tally */}
       <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5 mb-4 shrink-0">
         <div className="flex items-start justify-between gap-4 mb-4">
@@ -287,6 +291,15 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
                 </div>
 
                 <div className="flex items-center gap-2 pt-2 border-t border-slate-800/70">
+                  {match.log && match.log.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setViewingMatch(match)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-sky-500/15 border border-slate-700/60 hover:border-sky-500/30 text-slate-300 hover:text-sky-300 text-xs font-cinzel font-bold transition-all"
+                    >
+                      <ScrollText className="w-3.5 h-3.5" /> View Log
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onRematch(match.opponentDeckName)}
@@ -308,6 +321,11 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
         )}
       </div>
     </div>
+
+    {viewingMatch && (
+      <MatchLogViewer match={viewingMatch} onClose={() => setViewingMatch(null)} />
+    )}
+  </>
   );
 };
 

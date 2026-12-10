@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMatchRecord } from './matchRecordFactory.ts';
+import { buildMatchRecord, MAX_MATCH_LOG_LINES } from './matchRecordFactory.ts';
 
 describe('buildMatchRecord', () => {
   const state = {
@@ -38,5 +38,27 @@ describe('buildMatchRecord', () => {
     }, 'P', 'O');
     assert.equal(rec.playerShieldsLeft, 0);
     assert.equal(rec.opponentShieldsLeft, 1);
+  });
+
+  it('captures the play-by-play action log', () => {
+    const log = ['Turn 1: charged mana', 'Turn 2: summoned Bramma'];
+    const rec = buildMatchRecord(state, 'A', 'B', log);
+    assert.deepEqual(rec.log, log);
+  });
+
+  it('keeps the log bounded to MAX_MATCH_LOG_LINES, preserving the tail', () => {
+    const log = Array.from({ length: MAX_MATCH_LOG_LINES + 40 }, (_, i) => `line ${i}`);
+    const rec = buildMatchRecord(state, 'A', 'B', log);
+    assert.equal(rec.log?.length, MAX_MATCH_LOG_LINES);
+    // Most-recent lines kept (the decisive end-game beats sit at the tail).
+    assert.equal(rec.log?.[0], 'line 40');
+    assert.equal(rec.log?.[MAX_MATCH_LOG_LINES - 1], `line ${log.length - 1}`);
+  });
+
+  it('does not mutate the caller actionLog array', () => {
+    const log = ['a', 'b'];
+    const before = log.slice();
+    buildMatchRecord(state, 'A', 'B', log);
+    assert.deepEqual(log, before);
   });
 });
