@@ -19,7 +19,7 @@ Level 3  triggers.ts, tapAbilities.ts, advancedMechanics.ts, zoneSelection.ts
             │
 Level 4  evolution.ts, spells.ts, combat.ts, turn.ts
             │
-Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), index.ts
+Level 5  reducer.ts (master step dispatcher), ai.ts -> ai/ (Master AI planner, evaluator, combat, anti-cheat masking), index.ts
 ```
 
 ### Core Engine Modules
@@ -45,7 +45,7 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 | [combat.ts](file:///d:/Duel_Masters/web/src/engine/combat.ts) | Attack legality (`canDeclareAttack`), `declareAttack`, blocker interception (`declareBlock`), shield break & Shield Trigger queues, `shouldDestroyAfterBattle`, `resumeCombatAfterInteraction` |
 | [turn.ts](file:///d:/Duel_Masters/web/src/engine/turn.ts) | `startTurn` (incl. `Evil Incarnate` start-of-turn sacrifice), `completeHumanSilentSkills`, `passToMainPhase`, `endTurn`, `finalizeEndTurn` |
 | [reducer.ts](file:///d:/Duel_Masters/web/src/engine/reducer.ts) | Master `step(state, action)` reducer and `advancePendingState` queue drain |
-| [ai.ts](file:///d:/Duel_Masters/web/src/engine/ai.ts) | Heuristic AI (`getAiAction`) handling mana charge, summons, spells, `$tap`, combat, blocking, Silent Skills, optional choices, and zone selections |
+| [ai.ts](file:///d:/Duel_Masters/web/src/engine/ai.ts), [ai/](file:///d:/Duel_Masters/web/src/engine/ai/aiPlanner.ts) | Simulation-backed Master AI facade & modular planner/evaluator/combat/masking engine (`getAiAction`, `shouldUseTapAbility`, `AiDifficulty`) |
 
 ---
 
@@ -109,6 +109,12 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
   - **Synthetic & Structured Modals ([ZoneSelectionModal.tsx](file:///d:/Duel_Masters/web/src/components/duel/ZoneSelectionModal.tsx), [DeckSearchModal.tsx](file:///d:/Duel_Masters/web/src/components/duel/DeckSearchModal.tsx)):** `formatSyntheticOptionLabel` renders unit labels for `CHOOSE_NUMBER` (*Mechadragon's Breath* power, *Roulette of Ruin* cost, *Astral Warper* draw count); Civilization options show `CivilizationIcon` badges; long race lists include live filter search (`> 8` entries); `MIRACULOUS_PLAGUE_OPP_MANA` shows `1: Hand` / `2: GY` badges; *Warped Lunatron* (`WARPED_LUNATRON_TAP_MANA`) enforces even-pair mana validation; *Zombie Carnival* attaches `raceOptions` + `requireSharedRace` with race filter pills & validator; `DeckSearchModal` resets `searchFilter` on `[isOpen, interaction]`.
   - **Arena Targeting, Keyword Sync & AI Pause ([BattleZoneView.tsx](file:///d:/Duel_Masters/web/src/components/duel/BattleZoneView.tsx), [CardInspectorPane.tsx](file:///d:/Duel_Masters/web/src/components/duel/CardInspectorPane.tsx), [MidlineControlAnchor.tsx](file:///d:/Duel_Masters/web/src/components/duel/MidlineControlAnchor.tsx), [DuelArena.tsx](file:///d:/Duel_Masters/web/src/components/duel/DuelArena.tsx)):** `canBeAttacked` syncs directly to `canCreatureAttack(gameState, ...)` (matching *Bodacious Giant*, *Forbidding Totem*, *Nariel*, and *Miracle Portal*); tap-spell highlights and *Jil Warka* destruction taps exclude opponent *Ulex, the Dauntless*; mandatory attackers surface `MUST ATK` board tiles and `Must Attack` badges; `CardInspectorPane` displays live board-granted keywords/auras (`tempBlocker`, *Lemik*, *Fluorogill Manta*, granted `$tap` sources) within the `w-72` / `≤ 50px` stats bar budget; `Laser Wing` honors explicit 0-target Arena confirms (`targets: []`) without re-prompting; and `shouldAiActForState` / `resolvePendingInteractionPlayer` pause the AI loop cleanly whenever an AI turn opens a human prompt.
 
+### 2.11 Simulation-Backed Master AI (`web/src/engine/ai/`)
+- **Anti-Cheat Hidden Information Boundary ([maskHiddenInfo.ts](file:///d:/Duel_Masters/web/src/engine/ai/maskHiddenInfo.ts)):** Masks face-down (`!isFaceUp`) shields on both sides, opponent hand/deck, `isHidden: true` `ZoneCardOption` entries, and AI's own unpeeked deck during non-tutor lookahead (`MASKED_OWN_DECK_CARD`), using deterministic seeded simulation (`computePublicStateSeed`, `withDeterministicRandom`) and canonical sorted own deck strictly for legal tutor actions.
+- **Board Evaluator & Difficulty Presets ([aiEvaluator.ts](file:///d:/Duel_Masters/web/src/engine/ai/aiEvaluator.ts)):** Exports `AiDifficulty = 'master' | 'tactical' | 'casual'` (defaulting to `'master'`), scoring non-linear shield tiers, deck-out proximity, creature combat readiness and static locks/auras, crack-back lethal threats (`estimateCrackBackLethalRisk`), diminishing mana utility past curve, 0-mana stranded-hand checks, and satisfied-civilization parity on drawn deck placeholders.
+- **Combat, Lethal & Tap Solver ([aiCombat.ts](file:///d:/Duel_Masters/web/src/engine/ai/aiCombat.ts)):** Implements `hasGuaranteedLethalThisTurn` / `findBestLethalAttackAction` (multi-breaker & unblockable ordering), rational blocker simulation (`chooseBlockAction`), Shield-Break Discipline on vulnerable single-chip shield attacks, crack-back blocker preservation, *Ulex* exclusion, and `abilitySource`-explicit evaluation across all 5 shared `$tap` evolution auras.
+- **Joint Charge-to-Main Beam Search ([aiPlanner.ts](file:///d:/Duel_Masters/web/src/engine/ai/aiPlanner.ts), [ai.ts](file:///d:/Duel_Masters/web/src/engine/ai.ts)):** Searches joint `CHARGE_MANA` / `PASS_PHASE` -> `MAIN` sequences against a `PASS_PHASE` baseline to reject self-sabotaging plays, credits combat & lethal unlocked (`+500_000` guaranteed lethal bonus + `runAttackPhasePreview`), uses order-blind hypergeometric deck statistics (`computeTopNHitProb`) for filtered top-`N` reveals (*Rise and Shine*, *Psychic Shaper*, *Marinomancer*), groups *Zombie Carnival* picks by shared race, and caches verified turn plans keyed by `getPublicStateFingerprint`. See [2026-12-10-master-ai-simulation-upgrade-design.md](superpowers/specs/2026-12-10-master-ai-simulation-upgrade-design.md).
+
 ---
 
 ## 3. UI & Presentation Component Inventory
@@ -125,8 +131,11 @@ Level 5  reducer.ts (master step dispatcher), ai.ts (rule-guided bot agent), ind
 ## 4. Verification & Knowledge Graph Maintenance
 
 ```bash
-# Run full test sweep (2,159 tests / 663 suites: engine + data + presentation + audio + VFX + utils + UI seam contracts)
+# Run full test sweep (2,179 tests / 670 suites: engine + AI tactical contracts + data + presentation + audio + VFX + utils + UI seam contracts)
 node --test "web/src/**/*.test.mjs"
+
+# Mirrored 50-game Master AI vs legacy heuristic benchmark (win rate + latency stats)
+node scripts/benchmark_ai.mjs
 
 # Strict 890-unique-card (900-printing) effect & runtime parity audit
 node scripts/audit_card_effects.mjs --strict
