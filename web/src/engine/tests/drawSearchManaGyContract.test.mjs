@@ -1450,8 +1450,8 @@ describe('Parameterized Draw, Deck Search, Top-Deck, Mana & Graveyard Spec Contr
       const afterForbos = triggerCIP(nonInt, 'player', forbos);
       assert.equal(afterForbos.pendingInteraction, null);
 
-      // AI casts Boomerang Comet, Mana Crisis, Enchanted Soil, Divine Riptide, Submarine Project instead of skipping
-      for (const spellName of ['Boomerang Comet', 'Mana Crisis', 'Enchanted Soil', 'Divine Riptide', 'Submarine Project', 'Rise and Shine', 'Psychic Shaper']) {
+      // AI casts Boomerang Comet, Mana Crisis, Submarine Project instead of skipping
+      for (const spellName of ['Boomerang Comet', 'Mana Crisis', 'Submarine Project']) {
         const aiState = createBaseState({ phase: 'MAIN', activePlayer: 'opponent' });
         const spell = findCard(spellName);
         const hInst = createCardInstance(spell, 'opponent', 'ai-spell');
@@ -1469,6 +1469,153 @@ describe('Parameterized Draw, Deck Search, Top-Deck, Mana & Graveyard Spec Contr
         aiState.players.player.manaZone = [{ instanceId: 'pm-0', card: fillerFireCreature, isTapped: false }];
         const act = getAiAction(aiState, 'opponent');
         assert.equal(act?.type, 'CAST_SPELL', `AI must cast ${spellName} instead of skipping`);
+      }
+
+      // Enchanted Soil: Master AI casts when ramping from 4 mana with 2 GY creatures, and holds at 10 mana with 1 GY creature
+      {
+        const enchantedSoil = findCard('Enchanted Soil');
+        const soilRampState = createBaseState({ phase: 'MAIN', activePlayer: 'opponent' });
+        soilRampState.players.opponent.hand = [createCardInstance(enchantedSoil, 'opponent', 'ai-soil')];
+        soilRampState.players.opponent.graveyard = [
+          createCardInstance(fillerFireCreature, 'opponent', 'o-gy-1'),
+          createCardInstance(lightBlocker, 'opponent', 'o-gy-2')
+        ];
+        soilRampState.players.opponent.manaZone = Array.from({ length: 4 }, (_, idx) => ({
+          instanceId: `om-${idx}`,
+          card: natureCreature,
+          isTapped: false
+        }));
+        assert.equal(
+          getAiAction(soilRampState, 'opponent')?.type,
+          'CAST_SPELL',
+          'AI must cast Enchanted Soil at 4 mana with 2 GY creatures to ramp'
+        );
+
+        const soilLateState = {
+          ...soilRampState,
+          players: {
+            ...soilRampState.players,
+            opponent: {
+              ...soilRampState.players.opponent,
+              graveyard: [createCardInstance(fillerFireCreature, 'opponent', 'o-gy-1')],
+              manaZone: Array.from({ length: 10 }, (_, idx) => ({
+                instanceId: `om-${idx}`,
+                card: natureCreature,
+                isTapped: false
+              }))
+            }
+          }
+        };
+        assert.equal(
+          getAiAction(soilLateState, 'opponent')?.type,
+          'PASS_PHASE',
+          'Master AI holds Enchanted Soil at 10 mana with only 1 GY creature instead of wasting card advantage'
+        );
+      }
+
+      // Divine Riptide: Master AI holds when throwing away a 10-vs-1 mana lead, yet casts at 10-vs-10 mana when opponent already holds a full hand
+      {
+        const divineRiptide = findCard('Divine Riptide');
+        const ripLeadState = createBaseState({ phase: 'MAIN', activePlayer: 'opponent' });
+        ripLeadState.players.opponent.hand = [createCardInstance(divineRiptide, 'opponent', 'ai-rip')];
+        ripLeadState.players.opponent.manaZone = Array.from({ length: 10 }, (_, idx) => ({
+          instanceId: `om-${idx}`,
+          card: waterCreature,
+          isTapped: false
+        }));
+        ripLeadState.players.player.manaZone = [{ instanceId: 'pm-0', card: fillerFireCreature, isTapped: false }];
+        assert.equal(
+          getAiAction(ripLeadState, 'opponent')?.type,
+          'PASS_PHASE',
+          'Master AI holds Divine Riptide when ahead 10 mana to 1'
+        );
+
+        const ripParityState = {
+          ...ripLeadState,
+          players: {
+            ...ripLeadState.players,
+            player: {
+              ...ripLeadState.players.player,
+              hand: Array.from({ length: 6 }, (_, idx) => createCardInstance(fillerFireCreature, 'player', `ph-${idx}`)),
+              manaZone: Array.from({ length: 12 }, (_, idx) => ({
+                instanceId: `pm-${idx}`,
+                card: fillerFireCreature,
+                isTapped: false
+              }))
+            }
+          }
+        };
+        assert.equal(
+          getAiAction(ripParityState, 'opponent')?.type,
+          'CAST_SPELL',
+          'Master AI casts Divine Riptide when erasing opponent 12-mana & 6-card lead'
+        );
+      }
+
+      // Rise and Shine: Master AI skips when deck has 0 blockers, yet casts when deck contains blockers
+      {
+        const riseAndShine = findCard('Rise and Shine');
+        const riseZeroState = createBaseState({ phase: 'MAIN', activePlayer: 'opponent' });
+        riseZeroState.players.opponent.hand = [createCardInstance(riseAndShine, 'opponent', 'ai-rise')];
+        riseZeroState.players.opponent.manaZone = Array.from({ length: 4 }, (_, idx) => ({
+          instanceId: `om-${idx}`,
+          card: idx < 2 ? lightBlocker : waterCreature,
+          isTapped: false
+        }));
+        assert.equal(
+          getAiAction(riseZeroState, 'opponent')?.type,
+          'PASS_PHASE',
+          'Master AI holds Rise and Shine when deck contains 0 blockers'
+        );
+
+        const riseBlockerState = {
+          ...riseZeroState,
+          players: {
+            ...riseZeroState.players,
+            opponent: {
+              ...riseZeroState.players.opponent,
+              deck: Array.from({ length: 12 }, (_, idx) => createCardInstance(lightBlocker, 'opponent', `od-${idx}`))
+            }
+          }
+        };
+        assert.equal(
+          getAiAction(riseBlockerState, 'opponent')?.type,
+          'CAST_SPELL',
+          'Master AI casts Rise and Shine when deck contains blockers'
+        );
+      }
+
+      // Psychic Shaper: Master AI skips on 0-Water deck, casts when deck contains Water cards
+      {
+        const psychicShaper = findCard('Psychic Shaper');
+        const shaperZeroState = createBaseState({ phase: 'MAIN', activePlayer: 'opponent' });
+        shaperZeroState.players.opponent.hand = [createCardInstance(psychicShaper, 'opponent', 'ai-ps')];
+        shaperZeroState.players.opponent.manaZone = Array.from({ length: 6 }, (_, idx) => ({
+          instanceId: `om-${idx}`,
+          card: waterCreature,
+          isTapped: false
+        }));
+        assert.equal(
+          getAiAction(shaperZeroState, 'opponent')?.type,
+          'PASS_PHASE',
+          'Master AI holds Psychic Shaper when deck contains 0 Water cards'
+        );
+
+        const shaperWaterState = {
+          ...shaperZeroState,
+          players: {
+            ...shaperZeroState.players,
+            opponent: {
+              ...shaperZeroState.players.opponent,
+              deck: Array.from({ length: 16 }, (_, idx) => createCardInstance(waterCreature, 'opponent', `ow-${idx}`))
+            }
+          }
+        };
+        assert.equal(
+          getAiAction(shaperWaterState, 'opponent')?.type,
+          'CAST_SPELL',
+          'Master AI casts Psychic Shaper when deck contains Water cards'
+        );
       }
 
       // Counts as draw -> Gigavrand triggers when Cosmic Nebula + Turn Draw >= 2, does NOT trigger on Psychic Shaper
