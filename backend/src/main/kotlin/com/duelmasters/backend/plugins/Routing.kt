@@ -1,5 +1,9 @@
 package com.duelmasters.backend.plugins
 
+import com.duelmasters.backend.routes.authRoutes
+import com.duelmasters.backend.routes.meRoutes
+import com.duelmasters.backend.routes.publicRoutes
+import com.duelmasters.backend.services.AppServices
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.response.respondText
@@ -18,10 +22,13 @@ fun Application.configureSockets() {
     }
 }
 
-fun Application.configureRouting() {
+fun Application.configureRouting(services: AppServices) {
     routing {
         get("/health") {
             call.respondText("ok")
         }
+        authRoutes(services)
+        meRoutes(services)
+        publicRoutes(services)
     }
 }

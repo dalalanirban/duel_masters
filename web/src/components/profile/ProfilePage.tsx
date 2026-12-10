@@ -1,0 +1,539 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  History,
+  Loader2,
+  LogOut,
+  Pencil,
+  RotateCcw,
+  Skull,
+  Swords,
+  Trash2,
+  Trophy,
+  User
+} from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth.tsx';
+import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
+import { api } from '../../utils/apiClient.ts';
+import { AVATAR_PRESETS } from '../../utils/avatarPresets.ts';
+import type { AvatarId, ServerMatch } from '../../types/profile.ts';
+import { AvatarBadge } from './AvatarBadge.tsx';
+import { AuthModal } from './AuthModal.tsx';
+import { RankingsPanel } from './RankingsPanel.tsx';
+
+type ProfileView = 'profile' | 'rankings';
+
+const LABEL_CLASS = 'block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1';
+
+const INPUT_CLASS =
+  'w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60';
+
+function formatPercent(rate: number): string {
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
+function formatServerDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Unknown date';
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+/** W/L chip mirroring MatchHistory's ResultBadge visual language. */
+const ResultChip: React.FC<{ result: 'win' | 'loss' }> = ({ result }) => {
+  const isWin = result === 'win';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-cinzel font-bold tracking-wider uppercase shrink-0 ${
+        isWin
+          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+      }`}
+    >
+      {isWin ? <Trophy className="w-3 h-3" /> : <Skull className="w-3 h-3" />}
+      {isWin ? 'W' : 'L'}
+    </span>
+  );
+};
+
+interface StatTileProps {
+  label: string;
+  value: string;
+  labelClass?: string;
+  valueClass?: string;
+}
+
+/** Stat tile in the MatchHistory stats-grid style. */
+const StatTile: React.FC<StatTileProps> = ({
+  label,
+  value,
+  labelClass = 'text-slate-400',
+  valueClass = 'text-white text-xl'
+}) => (
+  <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
+    <p className={`text-[10px] font-cinzel tracking-wider uppercase ${labelClass}`}>{label}</p>
+    <p
+      className={`font-cinzel font-bold mt-1 tabular-nums truncate ${valueClass}`}
+      title={value}
+    >
+      {value}
+    </p>
+  </div>
+);
+
+const LoadingView: React.FC = () => (
+  <div className="flex items-center justify-center py-24" aria-busy="true">
+    <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+  </div>
+);
+
+/**
+ * Profile tab: guest hero + local device stats, or the full authenticated
+ * profile (header, stats grid, inline edit form, server duel history) with a
+ * My Profile / Rankings sub-navigation. Fetch failures render inline notices
+ * with retry and never crash the page.
+ */
+export const ProfilePage: React.FC = () => {
+  const { status, user, stats, logout, updateProfile, refresh } = useAuth();
+  const { matches: localMatches } = useMatchHistory();
+
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [view, setView] = useState<ProfileView>('profile');
+
+  // Server match history (authed only).
+  const [serverMatches, setServerMatches] = useState<ServerMatch[] | null>(null);
+  const [matchesLoading, setMatchesLoading] = useState(false);
+  const [matchesError, setMatchesError] = useState<string | null>(null);
+  const [matchesReloadKey, setMatchesReloadKey] = useState(0);
+  const [deletingMatchId, setDeletingMatchId] = useState<string | null>(null);
+
+  // Inline profile edit form.
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editAvatar, setEditAvatar] = useState<AvatarId>('duelist');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Load server duels whenever the session is authed (and after mutations).
+  useEffect(() => {
+    if (status !== 'authed') return;
+    let cancelled = false;
+    setMatchesLoading(true);
+    setMatchesError(null);
+    api
+      .fetchMatches()
+      .then((res) => {
+        if (!cancelled) setServerMatches(res.matches);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setMatchesError(err instanceof Error ? err.message : 'Failed to load your duels.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setMatchesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, matchesReloadKey]);
+
+  const handleDeleteMatch = useCallback(
+    async (id: string): Promise<void> => {
+      setDeletingMatchId(id);
+      try {
+        await api.deleteMatch(id);
+        setMatchesReloadKey((key) => key + 1);
+        // Keep the header stats in sync; a stats failure must not block the UI.
+        await refresh().catch(() => undefined);
+      } catch (err) {
+        setMatchesError(err instanceof Error ? err.message : 'Failed to delete that duel.');
+      } finally {
+        setDeletingMatchId(null);
+      }
+    },
+    [refresh]
+  );
+
+  const startEditing = useCallback((): void => {
+    if (!user) return;
+    setEditName(user.displayName);
+    setEditAvatar(user.avatarId);
+    setEditError(null);
+    setEditing(true);
+  }, [user]);
+
+  const cancelEditing = useCallback((): void => {
+    setEditing(false);
+    setEditError(null);
+  }, []);
+
+  const handleSaveProfile = useCallback(async (): Promise<void> => {
+    setSavingProfile(true);
+    setEditError(null);
+    try {
+      await updateProfile(editName.trim(), editAvatar);
+      setEditing(false);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to save your profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }, [updateProfile, editName, editAvatar]);
+
+  const localStats = useMemo(() => {
+    const games = localMatches.length;
+    const wins = localMatches.filter((match) => match.result === 'win').length;
+    const losses = games - wins;
+    return { games, wins, losses, winRate: games > 0 ? wins / games : 0 };
+  }, [localMatches]);
+
+  const memberYear = useMemo(() => {
+    if (!user) return null;
+    const date = new Date(user.createdAt);
+    return Number.isNaN(date.getTime()) ? null : date.getFullYear();
+  }, [user]);
+
+  if (status === 'loading' || !user) {
+    return <LoadingView />;
+  }
+
+  if (status === 'guest') {
+    return (
+      <div className="max-w-3xl mx-auto space-y-4">
+        {/* Hero */}
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-10 text-center space-y-5">
+          <div className="mx-auto flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+            <Swords className="w-8 h-8" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="font-cinzel font-extrabold text-2xl tracking-wider text-white">
+              Duel Masters Profile
+            </h1>
+            <p className="text-sm text-slate-400">
+              Sign in to track your win/loss record, pick an avatar, and climb the global
+              rankings.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-sm shadow-md shadow-amber-500/20 hover:brightness-110 transition-all"
+          >
+            <User className="w-4 h-4" /> Sign in / Register
+          </button>
+        </div>
+
+        {/* Local device stats */}
+        <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+          <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white mb-1">
+            Local Stats
+          </h2>
+          <p className="text-xs text-amber-300/90 mb-4">
+            Local device stats — sign in to sync across devices.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <StatTile label="Games" value={String(localStats.games)} />
+            <StatTile
+              label="Wins"
+              value={String(localStats.wins)}
+              labelClass="text-emerald-400"
+              valueClass="text-emerald-300 text-xl"
+            />
+            <StatTile
+              label="Losses"
+              value={String(localStats.losses)}
+              labelClass="text-rose-400"
+              valueClass="text-rose-300 text-xl"
+            />
+            <StatTile
+              label="Win Rate"
+              value={formatPercent(localStats.winRate)}
+              labelClass="text-amber-400"
+              valueClass="text-amber-300 text-xl"
+            />
+          </div>
+        </div>
+
+        <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-4">
+      {/* Sub-navigation + sign out */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
+          {(
+            [
+              { id: 'profile' as ProfileView, label: 'My Profile', icon: User },
+              { id: 'rankings' as ProfileView, label: 'Rankings', icon: Trophy }
+            ]
+          ).map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setView(option.id)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold tracking-wider uppercase transition-all ${
+                view === option.id
+                  ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+              }`}
+            >
+              <option.icon className="w-3.5 h-3.5" />
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-rose-300 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Sign out
+        </button>
+      </div>
+
+      {view === 'rankings' ? (
+        <RankingsPanel />
+      ) : (
+        <>
+          {/* Header card: avatar, identity, stats grid, edit form */}
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+            <div className="flex items-center gap-4">
+              <AvatarBadge avatarId={user.avatarId} size="lg" />
+              <div className="min-w-0">
+                <h1 className="font-cinzel font-extrabold text-xl tracking-wider text-white truncate">
+                  {user.displayName}
+                </h1>
+                <p className="text-sm text-slate-400 truncate">@{user.username}</p>
+                {memberYear !== null && (
+                  <p className="text-xs text-slate-500 mt-0.5">Duelist since {memberYear}</p>
+                )}
+              </div>
+            </div>
+
+            {stats ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-5">
+                <StatTile label="Games" value={String(stats.games)} />
+                <StatTile
+                  label="Wins"
+                  value={String(stats.wins)}
+                  labelClass="text-emerald-400"
+                  valueClass="text-emerald-300 text-xl"
+                />
+                <StatTile
+                  label="Losses"
+                  value={String(stats.losses)}
+                  labelClass="text-rose-400"
+                  valueClass="text-rose-300 text-xl"
+                />
+                <StatTile
+                  label="Win Rate"
+                  value={formatPercent(stats.winRate)}
+                  labelClass="text-amber-400"
+                  valueClass="text-amber-300 text-xl"
+                />
+                <StatTile
+                  label="Win streak"
+                  value={String(stats.currentStreak)}
+                  labelClass="text-orange-400"
+                  valueClass="text-orange-300 text-xl"
+                />
+                <StatTile
+                  label="Favorite Civilization"
+                  value={stats.favoriteCivilization ?? '—'}
+                  labelClass="text-sky-400"
+                  valueClass="text-sky-300 text-base"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-5 animate-pulse" aria-busy="true">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-[74px] rounded-xl bg-slate-800/50 border border-slate-700/50"
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Edit profile: inline form or toggle button */}
+            <div className="mt-5 border-t border-slate-800 pt-4">
+              {editing ? (
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="profile-display-name" className={LABEL_CLASS}>
+                      Display name
+                    </label>
+                    <input
+                      id="profile-display-name"
+                      type="text"
+                      value={editName}
+                      onChange={(event) => setEditName(event.target.value)}
+                      maxLength={32}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <p className={LABEL_CLASS}>Avatar</p>
+                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                      {AVATAR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setEditAvatar(preset.id)}
+                          title={preset.label}
+                          aria-pressed={editAvatar === preset.id}
+                          className={`flex items-center justify-center p-2 rounded-xl border transition-all ${
+                            editAvatar === preset.id
+                              ? 'border-amber-500/70 bg-amber-500/10'
+                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                          }`}
+                        >
+                          <AvatarBadge avatarId={preset.id} size="sm" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {editError && (
+                    <p className="text-xs text-rose-400" role="alert">
+                      {editError}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveProfile()}
+                      disabled={savingProfile}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-xs shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {savingProfile ? 'Saving…' : 'Save'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEditing}
+                      disabled={savingProfile}
+                      className="px-4 py-2 rounded-xl text-xs font-cinzel font-bold tracking-wider uppercase text-slate-300 border border-slate-700/60 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={startEditing}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-amber-300 border border-amber-500/40 hover:bg-amber-500/10 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit profile
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Server duel history */}
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                  <History className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                    Server Duels
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Duels synced from your account.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMatchesReloadKey((key) => key + 1)}
+                disabled={matchesLoading}
+                title="Refresh"
+                aria-label="Refresh duel history"
+                className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors disabled:opacity-40"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            </div>
+
+            {matchesError ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
+                <p className="text-sm text-rose-200">{matchesError}</p>
+                <button
+                  type="button"
+                  onClick={() => setMatchesReloadKey((key) => key + 1)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold uppercase tracking-wider text-rose-200 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Retry
+                </button>
+              </div>
+            ) : matchesLoading ? (
+              <div className="space-y-2 animate-pulse" aria-busy="true">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-16 rounded-xl bg-slate-800/40 border border-slate-700/40"
+                  />
+                ))}
+              </div>
+            ) : serverMatches && serverMatches.length > 0 ? (
+              <ul className="space-y-2">
+                {serverMatches.map((match) => (
+                  <li
+                    key={match.id}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700/40"
+                  >
+                    <ResultChip result={match.result} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-slate-300 truncate">
+                        <span className="font-medium text-white">{match.playerDeckName}</span>
+                        <span className="text-slate-500"> vs </span>
+                        {match.opponentDeckName}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {match.turns} turns · {formatServerDate(match.createdAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteMatch(match.id)}
+                      disabled={deletingMatchId === match.id}
+                      aria-label={`Delete duel against ${match.opponentDeckName}`}
+                      title="Delete"
+                      className="shrink-0 p-2 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition-colors disabled:opacity-40"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
+                <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-800/60 border border-slate-700/50 text-slate-500">
+                  <Swords className="w-7 h-7" />
+                </div>
+                <p className="font-cinzel font-bold text-sm text-slate-300">
+                  No duels recorded yet.
+                </p>
+                <p className="text-xs text-slate-500">
+                  Play a duel in the Battle Arena — results sync here automatically.
+                </p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default ProfilePage;

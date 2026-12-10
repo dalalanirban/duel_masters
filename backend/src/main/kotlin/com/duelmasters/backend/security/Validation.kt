@@ -1,0 +1,59 @@
+package com.duelmasters.backend.security
+
+class ValidationException(message: String) : IllegalArgumentException(message)
+
+/**
+ * Input validation for profile requests. Every rule throws [ValidationException]
+ * with a user-presentable message; routes map that to HTTP 400.
+ */
+object Validation {
+
+    val AVATAR_IDS: Set<String> = linkedSetOf(
+        "duelist", "fire", "water", "nature", "light", "darkness", "crown"
+    )
+
+    private val USERNAME_REGEX = Regex("^[A-Za-z0-9_]{3,32}$")
+
+    /** Validates and normalizes to the lowercase storage form. */
+    fun username(raw: String): String {
+        val candidate = raw.trim()
+        if (!USERNAME_REGEX.matches(candidate)) {
+            throw ValidationException("Username must be 3-32 characters using letters, numbers, or underscores")
+        }
+        return candidate.lowercase()
+    }
+
+    fun password(raw: String): String {
+        if (raw.length < 8 || raw.length > 128) {
+            throw ValidationException("Password must be between 8 and 128 characters")
+        }
+        return raw
+    }
+
+    /** Trimmed 1-32 chars; falls back to the username when null or blank. */
+    fun displayName(raw: String?, username: String): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return username
+        if (trimmed.length > 32) {
+            throw ValidationException("Display name must be at most 32 characters")
+        }
+        return trimmed
+    }
+
+    /** Defaults to "duelist"; must be one of [AVATAR_IDS]. */
+    fun avatarId(raw: String?): String {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return "duelist"
+        if (value !in AVATAR_IDS) {
+            throw ValidationException("Unknown avatar: $value")
+        }
+        return value
+    }
+
+    fun matchResult(raw: String): String {
+        if (raw != "win" && raw != "loss") {
+            throw ValidationException("Result must be 'win' or 'loss'")
+        }
+        return raw
+    }
+}

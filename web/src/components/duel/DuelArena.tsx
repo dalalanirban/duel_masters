@@ -73,6 +73,9 @@ import {
 import { StageAnchorRegistry } from '../../vfx/anchorRegistry.ts';
 import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
 import { buildMatchRecord } from './matchRecordFactory.ts';
+import { useAuth } from '../../hooks/useAuth.tsx';
+import { syncMatchToServer } from '../../utils/matchSync.ts';
+import { getPrimaryCivilization } from '../../utils/deckStats.ts';
 
 const LazyThreeVfxStage = React.lazy(() => import('../../vfx/ThreeVfxStage.tsx'));
 
@@ -315,6 +318,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
+  const { status: authStatus } = useAuth();
   const recordedMatchRef = useRef<boolean>(false);
 
   // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
@@ -330,14 +334,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   }, [state.winner]);
 
   // Record a match the moment a winner is decided (null -> value transition).
+  // When signed in, also fire-and-forget the result to the server profile
+  // history; sync failures never affect the local record.
   useEffect(() => {
     if (state.winner !== null && !recordedMatchRef.current) {
       recordedMatchRef.current = true;
-      recordMatch(
-        buildMatchRecord(state, selectedPlayerDeck.name, selectedOpponentDeck.name)
+      const record = buildMatchRecord(
+        state,
+        selectedPlayerDeck.name,
+        selectedOpponentDeck.name
       );
+      recordMatch(record);
+      if (authStatus === 'authed') {
+        syncMatchToServer(record, getPrimaryCivilization(selectedPlayerDeck, cardMap));
+      }
     }
-  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck]);
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, authStatus, cardMap]);
 
   // Resolve a pending rematch deck requested from the Match History tab.
   // Matches by name against available opponent decks; falls back to the first
