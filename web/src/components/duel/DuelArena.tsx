@@ -342,7 +342,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       const record = buildMatchRecord(
         state,
         selectedPlayerDeck.name,
-        selectedOpponentDeck.name
+        selectedOpponentDeck.name,
+        state.actionLog
       );
       recordMatch(record);
       if (authStatus === 'authed') {
