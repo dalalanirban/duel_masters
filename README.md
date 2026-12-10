@@ -20,42 +20,155 @@ duel-masters-game-android/
 └── docs/         # Architecture and setup notes
 ```
 
-## Prerequisites
+## Getting started — step by step
 
-- **Android Studio** (Ladybug or newer recommended)
-- **JDK 17+**
-- **PostgreSQL 15+** (for online multiplayer backend)
-- **Gradle 8.9+** (wrapper included)
+This guide walks a complete beginner through running the **web game** (Card Explorer, Deck Builder, AI Duel Arena) together with its **player-profile backend**. Commands are shown for Windows PowerShell (verified on Windows 11); macOS/Linux equivalents are noted wherever a command differs.
 
-## Getting started
+### What you'll be running
 
-### Android app
+| Piece | What it is | Where it runs |
+|-------|-----------|---------------|
+| **Web app** (`web/`) | The game itself: card explorer, deck builder, duels vs AI, player profiles | Your browser, served at http://localhost:3000 |
+| **Backend** (`backend/`) | Ktor REST API for accounts, profiles, match history & rankings, backed by PostgreSQL | Your machine, at http://localhost:8080 |
+| **Android app** (`app/`) | Still in development. Once complete it will ship as downloadable **APK releases**, so no Android Studio setup is needed for now. | — |
 
-1. Open this repository in Android Studio.
-2. Sync Gradle when prompted.
-3. Run the `app` configuration on an emulator or device.
+### Step 0 — Install the tools
 
-### Backend (Ktor)
+Install these four things, in this order. After each install, open a **new** terminal window so the commands below can find them.
 
-1. Start PostgreSQL and create a database:
+1. **Git** (downloads the code) → https://git-scm.com/downloads — accept the defaults.
+   - Verify: `git --version` prints something like `git version 2.x`.
+2. **JDK 17 or newer** (runs the backend and Gradle) → https://adoptium.net — pick **JDK 17** (or 21), Windows x64, `.msi` installer, accept all defaults (it configures `JAVA_HOME` for you).
+   - Verify: `java -version` prints `openjdk version "17..."` or newer. If it already does, skip this install.
+3. **Node.js 20 LTS or newer** (runs the web app's tooling) → https://nodejs.org — pick the **LTS** `.msi` installer, accept defaults.
+   - Verify: `node --version` prints `v20...` or newer.
+4. **PostgreSQL 16** (the game's database) — choose **one**:
+   - **Docker Desktop (recommended, no installer fuss):** https://www.docker.com/products/docker-desktop/ — install, launch it once, then use *Option A* in Step 2.
+   - **Native install:** https://www.postgresql.org/download/windows/ — run the installer, keep the default port `5432`, and **remember the password you set for the `postgres` user** (you'll need it in Step 3). Use *Option B* in Step 2.
 
-```sql
-CREATE DATABASE duel_masters;
+You do **not** need to install Gradle separately — the repository bundles the Gradle wrapper (`gradlew.bat`). You do **not** need Android Studio unless you want to build the Android app from source.
+
+### Step 1 — Get the code
+
+```powershell
+git clone https://github.com/dalalanirban/duel_masters.git
+cd duel_masters
 ```
 
-2. Copy the backend env template and set your connection details:
+(If you already have the repository downloaded, just `cd` into its folder. Every command below runs **from the repository root** unless stated otherwise.)
 
-```bash
-cp backend/.env.example backend/.env
+### Step 2 — Start PostgreSQL
+
+The backend needs a database called `duel_masters`.
+
+**Option A — Docker (recommended):**
+
+```powershell
+docker run --name duel-masters-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=duel_masters -p 5432:5432 -d postgres:16
 ```
 
-3. Run the server:
+This creates the database **and** the `postgres`/`postgres` login that the backend's default settings expect. Verify with `docker ps` — you should see `duel-masters-db` listed as *Up*. On later days, start it again with `docker start duel-masters-db`.
 
-```bash
-./gradlew :backend:run
+**Option B — native PostgreSQL:**
+
+Create the database once:
+
+```powershell
+psql -U postgres -c "CREATE DATABASE duel_masters;"
 ```
 
-The server starts on `http://localhost:8080` by default.
+It will ask for the `postgres` password you set during installation. (`psql` lives in the PostgreSQL `bin` folder; if PowerShell can't find it, use **pgAdmin** instead — it ships with the installer: connect, right-click *Databases* → *Create* → *Database* → name it `duel_masters`.) Verify the server is running: the PostgreSQL service should be active (check *Services* for `postgresql-*`, or just proceed — Step 4 will tell you if it isn't).
+
+### Step 3 — Configure the backend
+
+The backend reads its settings from `backend/.env`. Copy the template, then open the copy in any text editor (Notepad is fine):
+
+```powershell
+Copy-Item backend\.env.example backend\.env    # macOS/Linux: cp backend/.env.example backend/.env
+notepad backend\.env
+```
+
+What to check in the file:
+
+| Setting | Usually leave as-is… | …change it when |
+|---------|----------------------|-----------------|
+| `DATABASE_URL` | you're using the local database from Step 2 | your PostgreSQL runs on another machine/port |
+| `DATABASE_USER`, `DATABASE_PASSWORD` | you used Docker (Option A), or your native `postgres` password is also `postgres` | your native install uses a different password — **this is the #1 cause of backend startup failures** |
+| `JWT_SECRET` | — | set a long random string **now**; without it, every login is invalidated whenever the backend restarts |
+| `SERVER_PORT`, `PBKDF2_ITERATIONS`, `CORS_ALLOWED_ORIGINS` | almost always | only if you know why |
+
+Real OS environment variables always take precedence over the file, so Docker/CI deployments can skip `.env` entirely. `backend/.env` is git-ignored — your passwords never get committed.
+
+### Step 4 — Run the backend
+
+```powershell
+.\gradlew.bat :backend:run     # macOS/Linux: ./gradlew :backend:run
+```
+
+- **The first run is slow** (several minutes): Gradle downloads itself plus all dependencies. Later runs take seconds. Keep internet connected.
+- **Leave this terminal open** — it *is* the server. Open a **second** terminal for the web app.
+- **Success looks like:** a log line `Loading backend configuration from .env` (your file was picked up), Flyway applying migrations `V1` and `V2`, then the server reporting it listens on port `8080`.
+- **Verify:** open http://localhost:8080/api/rankings in your browser — you should see JSON like `{"rankings":[]}`.
+
+If the backend crashes instead, the console prints exactly why — match it against the Troubleshooting table below.
+
+### Step 5 — Run the web app
+
+In the second terminal, from the repository root:
+
+```powershell
+npm.cmd --prefix web install     # first time only (~1-2 minutes)
+npm.cmd --prefix web run dev
+```
+
+Then open **http://localhost:3000** — you should see the Card Explorer with 900 cards.
+
+Why `npm.cmd` instead of `npm`? On some Windows setups PowerShell blocks npm's script wrapper; see Troubleshooting. On macOS/Linux plain `npm` works.
+
+The dev server automatically forwards every `/api/*` call to the backend on port 8080 — no other configuration needed.
+
+### Step 6 — Test it end to end
+
+1. **Create an account.** Click the amber **Sign in** button (header, top right) → switch to register → choose a username (3–32 letters/digits/underscores), a password (8+ characters), an optional display name, and an avatar → submit. The header chip should now show your avatar and name.
+2. **Win a duel.** Card Explorer → pick a deck (preset decks are ready-made) → Duel Arena → play until someone wins. While signed in, the finished duel uploads to your server profile automatically.
+3. **Check your profile.** Open the **Player Profile** tab: win/loss record, win rate, current streak, favorite civilization, and your just-played duel in the match history. Try **Edit** to change display name or avatar.
+4. **Deep link.** Visit http://localhost:3000/?tab=profile directly — the profile tab should open.
+5. **Rankings.** Open the site in a private/incognito window, register a second account, win a duel there, then check the **Rankings** panel on either profile — both players appear, ordered by wins, then win rate, then oldest account first.
+6. **Log out.** The header chip returns to "Sign in"; new duels still record locally but stop syncing to the server.
+
+**Optional — poke the API directly (PowerShell):**
+
+```powershell
+$body = @{ username = 'tester1'; password = 'password123'; displayName = 'Tester'; avatarId = 'fire' } | ConvertTo-Json
+$reg = Invoke-RestMethod -Uri http://localhost:8080/api/auth/register -Method Post -Body $body -ContentType 'application/json'
+$reg.token    # your JWT
+Invoke-RestMethod -Uri http://localhost:8080/api/auth/me -Headers @{ Authorization = "Bearer $($reg.token)" }
+Invoke-RestMethod -Uri http://localhost:8080/api/rankings
+```
+
+### Step 7 — Run the automated checks (optional)
+
+| What | Command (from repo root) | Expected |
+|------|--------------------------|----------|
+| Backend tests | `.\gradlew.bat :backend:test --console=plain` | `BUILD SUCCESSFUL` (62 tests) |
+| Web test sweep | `node --test "web/src/**/*.test.mjs"` | `2,192` pass / `0` fail |
+| Type-check + production build | `npm.cmd --prefix web run build` | `✓ built in ...` with no `error TS` lines |
+
+### Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| `npm : File ...npm.ps1 cannot be loaded because running scripts is disabled` | PowerShell execution policy blocks npm's wrapper script | Use `npm.cmd` instead of `npm` (as shown above), or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once |
+| `'npm' is not recognized` | Node.js not installed, or terminal opened before installing | Install Node.js LTS, then open a **new** terminal |
+| `'java' is not recognized`, or Gradle complains about Java | JDK not installed | Install Temurin JDK 17+, open a new terminal, re-check `java -version` |
+| Backend exits with `Connection to localhost:5432 refused` | PostgreSQL isn't running | Native: start the `postgresql-*` service. Docker: `docker start duel-masters-db` |
+| Backend exits with `database "duel_masters" does not exist` | Database not created | Do Step 2 — Option A creates it automatically; Option B needs the `CREATE DATABASE` command |
+| Backend exits with `password authentication failed for user "postgres"` | `.env` credentials don't match your PostgreSQL | Fix `DATABASE_USER`/`DATABASE_PASSWORD` in `backend/.env` |
+| `Port 8080 is already in use` | Another app occupies the port | Close it, or set `SERVER_PORT` in `.env` — and update the proxy target in `web/vite.config.ts` to match |
+| Sign-up/sign-in fails with a network error in the browser | Backend isn't running | Complete Step 4 first — the web app proxies `/api` to it |
+| You're logged out every time the backend restarts | `JWT_SECRET` unset → random secret per boot | Set a long random `JWT_SECRET` in `backend/.env` |
+| First `gradlew` run takes many minutes | Gradle + dependencies downloading | Normal, happens once — keep internet connected |
+| Web app opens on a port other than 3000 | Port 3000 busy | Vite picks the next free port; use the URL printed in the terminal |
 
 ## Web Application (Card Explorer, Deck Builder & AI Duel Arena)
 
@@ -86,7 +199,7 @@ Signed-in duelist accounts backed by the Ktor/PostgreSQL backend: register & log
 
 ### Running the profile backend
 
-The backend reads its configuration from `backend/.env` (template: `backend/.env.example`):
+The backend reads its configuration from `backend/.env` (template: `backend/.env.example`); real OS environment variables always take precedence over file values:
 
 | Variable | Purpose |
 |----------|---------|
