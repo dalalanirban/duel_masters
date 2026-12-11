@@ -12,12 +12,15 @@ WORKDIR /build
 # Copy only what is needed to build the backend (wrapper, settings, backend module).
 COPY gradle/ ./gradle/
 COPY gradlew.bat ./
-COPY settings.gradle.kts ./
+COPY docker-settings.gradle.kts ./
 COPY backend/ ./backend/
 
 # Build the installable distribution.
-# Produces backend/build/install/backend/backend.jar (a self-contained jar).
-RUN gradle :backend:installDist --no-daemon
+# Uses docker-settings.gradle.kts, which scopes the build to the backend module
+# only (the root settings.gradle.kts also includes the Android ":app" module,
+# whose com.android.application plugin needs the Android SDK unavailable here).
+# Produces backend/build/install/backend (bin/backend launcher + lib/*.jar).
+RUN gradle :backend:installDist --settings-file docker-settings.gradle.kts --no-daemon
 
 # ---- Runtime stage ----
 FROM eclipse-temurin:17-jre
