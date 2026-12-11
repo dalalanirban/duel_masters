@@ -28,14 +28,14 @@ export class ApiError extends Error {
   }
 }
 
-interface ImportMetaWithEnv {
-  env?: { VITE_API_BASE_URL?: string };
+interface ViteEnv {
+  VITE_API_BASE_URL?: string;
 }
 
-/** `/api` by default; overridable via VITE_API_BASE_URL at build time. Guarded so Node test runs don't explode. */
+/** `/api` by default; overridable via VITE_API_BASE_URL at build time (inlined by the Prisma/Alchemy frontend build). Guarded so Node test runs don't explode. */
 export function getApiBaseUrl(): string {
-  const meta = import.meta as unknown as ImportMetaWithEnv;
-  return meta.env?.VITE_API_BASE_URL ?? '/api';
+  const viteEnv = import.meta.env as unknown as ViteEnv;
+  return viteEnv?.VITE_API_BASE_URL ?? '/api';
 }
 
 export function getAuthToken(): string | null {

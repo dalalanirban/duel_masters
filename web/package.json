@@ -18,12 +18,14 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@alchemy.run/frontend-frameworks": "^2.0.0-beta.88",
     "@alchemy.run/prisma": "^2.0.0-beta.88",
     "@effect/platform-bun": "^4.2.1",
     "@effect/platform-node": "^4.2.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.187.0",
+    "@vercel/nft": "^1.11.22",
     "@vitejs/plugin-react": "^4.3.4",
     "alchemy": "^2.0.0-beta.88",
     "autoprefixer": "^10.4.20",
