@@ -221,6 +221,56 @@ Start the server with `./gradlew :backend:run` — it listens on `http://localho
 
 Finished duels are synced to the server profile history while signed in (fire-and-forget; the local match history stays the source of truth). Previously stored local match history is **not** migrated to the server — only new duels are synced; migrating local history is future work.
 
+## Deployment (production hosting)
+
+Production hosting is split across two providers, matching the stack:
+
+| Layer | Hosted on | How it runs |
+|-------|-----------|-------------|
+| **Backend** (`backend/`) | **Render** | Docker-built web service from `backend/Dockerfile`; reads env vars Render provides natively; Flyway migrates on boot |
+| **Frontend** (`web/`) + **database** | **Prisma** | Alchemy stack (`web/alchemy.run.ts`) deploys the Vite SPA to Prisma Compute and a Prisma Postgres database |
+
+The backend connects to the Prisma Postgres database over JDBC (`?sslmode=require`); Flyway applies migrations `V1`/`V2` automatically on boot.
+
+### Tag-driven deploy pipeline
+
+A single manual GitHub Actions workflow deploys a specific git tag and **replaces the previous production deployment**:
+
+```yaml
+# .github/workflows/deploy.yml
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Git tag to deploy (must already exist, e.g. 1.0.1)'
+        required: true
+```
+
+Run it from the **Actions → Workflows → Deploy** tab, entering the tag to ship. The workflow:
+
+1. Checks out the given tag and resolves its commit SHA.
+2. **Backend → Render:** triggers a deploy of that commit (`POST /v1/services/{id}/deploys` with `commitId`). Render rebuilds the Docker image and replaces the running service.
+3. **Frontend + DB → Prisma:** runs `npx alchemy deploy --stage prod --yes`, which reconciles the stack (frontend + database) to the current `alchemy.run.ts`.
+
+Each new tag supersedes the previous one. **Auto-deploy is disabled on the Render service** so the pipeline is the only thing that triggers backend deploys.
+
+### One-time setup (first production deploy)
+
+The pipeline is ready to run, but the services and secrets must be wired up once:
+
+1. **Create the Render backend service** (once): a git-linked Docker web service pointing at `backend/Dockerfile`, with auto-deploy **off**. This yields a `RENDER_SERVICE_ID` and the backend's public URL.
+2. **Store repository secrets** (Settings → Secrets and variables → Secrets) — never commit these:
+   - `RENDER_API_KEY` — a Render key scoped to **Deploys: Run**
+   - `PRISMA_SERVICE_TOKEN` — Prisma CI service token
+   - `JWT_SECRET` — a long random string (the backend's HS256 signing secret)
+   - `FRONTEND_API_BASE_URL` — the frontend's public URL once deployed (baked into the build via `VITE_API_BASE_URL`)
+   - and a repository **variable** `RENDER_SERVICE_ID` (Settings → Variables).
+3. **First Alchemy deploy:** run `npx alchemy deploy --stage prod --yes` from `web/` once (with `PRISMA_SERVICE_TOKEN` set) to provision the database and frontend. It prints the database connection string and the frontend URL.
+4. **Point the backend at the database:** set these as Render env vars on the backend service — `DATABASE_URL` (the Prisma JDBC string, with `?sslmode=require`), `DATABASE_USER`, `DATABASE_PASSWORD`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `SERVER_PORT=10000`, and `JWT_SECRET`. Then trigger a backend deploy.
+
+After these steps, the `Deploy` workflow can ship any tag with a single click.
+
 ## Documentation
 
 - [Simulation-Backed Master AI Architecture](docs/superpowers/specs/2026-12-10-master-ai-simulation-upgrade-design.md)

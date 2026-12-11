@@ -18,11 +18,16 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@alchemy.run/prisma": "^2.0.0-beta.88",
+    "@effect/platform-bun": "^4.2.1",
+    "@effect/platform-node": "^4.2.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "alchemy": "^2.0.0-beta.88",
     "autoprefixer": "^10.4.20",
+    "effect": "^4.2.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.6.3",

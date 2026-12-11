@@ -46,6 +46,9 @@ node_modules/
 dist/
 .vite/
 
+# Prisma/Alchemy local state (holds database credentials) — never commit
+.alchemy/
+
 # Raw cached datasets
 data/raw_cards.json
 

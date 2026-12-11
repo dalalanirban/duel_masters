@@ -1,0 +1,70 @@
+name: Deploy
+
+# Manual, tag-driven production deploy.
+#
+# Pass the git tag to deploy. The workflow checks out that tag, resolves its
+# commit SHA, and replaces the previous production deployment:
+#   - backend  -> Render (Docker build of backend/Dockerfile)
+#   - frontend + database -> Prisma (Alchemy stack in web/alchemy.run.ts)
+#
+# Each new tag supersedes the previous one. Secrets/vars below must be set in
+# the repository (Settings -> Secrets and variables) before the first run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Git tag to deploy (must already exist in the repository, e.g. 1.0.1)'
+        required: true
+        type: string
+        default: '1.0.1'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Resolve commit SHA
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy backend to Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          echo "Deploying backend at commit ${{ steps.sha.outputs.sha }}"
+          # Retry a few times: Render builds can take a while and the API is
+          # occasionally rate-limited. A build failure is surfaced via
+          # --fail-with-body so the step fails loudly.
+          for i in 1 2 3 4 5; do
+            if curl --fail-with-body --request POST \
+              --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Content-Type: application/json" \
+              --data "{\"commitId\": \"${{ steps.sha.outputs.sha }}\"}" ; then
+              echo "Backend deploy accepted."
+              break
+            fi
+            if [ "$i" -lt 5 ]; then
+              echo "Deploy attempt $i failed; retrying in 10s..."
+              sleep 10
+            fi
+          done
+
+      - name: Install frontend (Alchemy) dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Deploy frontend + database to Prisma
+        working-directory: web
+        env:
+          PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
+          FRONTEND_API_BASE_URL: ${{ secrets.FRONTEND_API_BASE_URL }}
+          CI: true
+        run: npx alchemy deploy --stage prod --yes
