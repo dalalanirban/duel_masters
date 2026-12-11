@@ -59,7 +59,7 @@ jobs:
 
       - name: Install frontend (Alchemy) dependencies
         working-directory: web
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       - name: Deploy frontend + database to Prisma
         working-directory: web
