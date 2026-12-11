@@ -17,7 +17,7 @@ on:
         description: 'Git tag to deploy (must already exist in the repository, e.g. 1.0.1)'
         required: true
         type: string
-        default: '1.0.1'
+        default: '1.0.2'
 
 jobs:
   deploy:
@@ -67,4 +67,4 @@ jobs:
           PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
           FRONTEND_API_BASE_URL: ${{ secrets.FRONTEND_API_BASE_URL }}
           CI: true
-        run: npx alchemy deploy --stage prod --yes
+        run: npx alchemy deploy --stage prod --yes --adopt
