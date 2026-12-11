@@ -10,6 +10,16 @@
 
 pluginManagement {
     repositories {
+        // The root build.gradle.kts declares com.android.application (apply false)
+        // in its plugins {} block, so Gradle must resolve that artifact even when
+        // only :backend is included. It is published to Google's Maven repo.
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -18,6 +28,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        google()
         mavenCentral()
     }
 }
