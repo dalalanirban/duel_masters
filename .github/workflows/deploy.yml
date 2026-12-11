@@ -29,6 +29,34 @@ jobs:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
 
+      # Alchemy keeps the deployed Prisma stack's identity in web/.alchemy/.
+      # Without it every deploy provisions a brand-new stack (duplicate
+      # database + frontend). Restore the previous state so deploys update the
+      # existing stack in place. The ALCHEMY_STATE_B64 secret (a tarball of
+      # web/.alchemy) is a fallback for when the cache is empty or evicted.
+      - name: Restore Alchemy state
+        id: alchemy-cache
+        uses: actions/cache@v4
+        with:
+          path: web/.alchemy
+          key: alchemy-state-${{ github.run_id }}
+          restore-keys: alchemy-state-
+
+      - name: Bootstrap Alchemy state from secret
+        if: steps.alchemy-cache.outputs.cache-hit != 'true'
+        env:
+          ALCHEMY_STATE_B64: ${{ secrets.ALCHEMY_STATE_B64 }}
+        run: |
+          if [ -z "$ALCHEMY_STATE_B64" ]; then
+            echo "::error::No Alchemy state cache and no ALCHEMY_STATE_B64 secret."
+            echo "Refusing to deploy: a stateless deploy would provision a duplicate Prisma stack."
+            echo "Seed the secret with a tarball of web/.alchemy, then re-run."
+            exit 1
+          fi
+          mkdir -p web
+          printf '%s' "$ALCHEMY_STATE_B64" | base64 -d | tar -xzf - -C web
+          ls -la web/.alchemy/state
+
       - name: Resolve commit SHA
         id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -42,12 +70,14 @@ jobs:
           # Retry a few times: Render builds can take a while and the API is
           # occasionally rate-limited. A build failure is surfaced via
           # --fail-with-body so the step fails loudly.
+          ok=0
           for i in 1 2 3 4 5; do
             if curl --fail-with-body --request POST \
               --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
               --header "Authorization: Bearer ${RENDER_API_KEY}" \
               --header "Content-Type: application/json" \
               --data "{\"commitId\": \"${{ steps.sha.outputs.sha }}\"}" ; then
+              ok=1
               echo "Backend deploy accepted."
               break
             fi
@@ -56,6 +86,10 @@ jobs:
               sleep 10
             fi
           done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Render deploy was not accepted after 5 attempts."
+            exit 1
+          fi
 
       - name: Install frontend (Alchemy) dependencies
         working-directory: web
