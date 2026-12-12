@@ -16,6 +16,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.response.respond
+import com.duelmasters.backend.plugins.pvpSocket
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -95,4 +96,8 @@ fun Route.pvpRoutes(services: AppServices, rooms: PvpRoomStore) {
         }
         call.respond(HttpStatusCode.OK, room.toDto(player.id))
     }
+
+    // Live 1v1 signaling: the engine owns the rules, so this relays actions,
+    // seeds the initial state, and handles disconnect/forfeit over WebSockets.
+    pvpSocket(services, rooms)
 }

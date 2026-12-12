@@ -34,5 +34,6 @@ dependencies {
     implementation("ch.qos.logback:logback-classic:1.5.12")
 
     testImplementation("io.ktor:ktor-server-test-host-jvm")
+    testImplementation("io.ktor:ktor-client-websockets-jvm")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.0.21")
 }

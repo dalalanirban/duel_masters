@@ -14,6 +14,17 @@
 - TEST BUGS FIXED (production was correct): `deckJson` helper had a trailing `"` (`}""""`) corrupting the `deck` value; assertions compared `hostId`/`challengerId` to usernames but those are player UUIDs — added `playerId(token)` JWT-`sub` decoder and asserted on real ids.
 - Commit: `feat: add pvp HTTP routes, DTOs, and route tests`
 
+## Task 3 (DONE) — WebSocket `/ws/pvp` signaling relay + relay tests
+- Files: `plugins/PvpSockets.kt` (new: `PvpWebSocketHandler` + `Route.pvpSocket(...)`), `routes/PvpRoutes.kt` (wired `pvpSocket(services, rooms)` into `pvpRoutes`), `build.gradle.kts` (added `ktor-client-websockets-jvm` test dep), `plugins/PvpSocketsTest.kt` (new, 7 tests).
+- Server treats `GameState`/`GameAction` as opaque JSON: relays `ACTION` to the opponent, seeds `INIT` to a late-connecting challenger, awards `FORFEIT`/`opponent_disconnected` after the reconnect window to the sole survivor, and sends `ROOM_CLOSED` on `LEAVE`.
+- TEST BUGS FIXED (test-side, not production):
+  - `testApplication` block receiver is `ApplicationTestBuilder` (NOT a `CoroutineScope`), so `async { }` could not resolve; ran the background receiver on `CoroutineScope(Dispatchers.Default).async { }` and `testApplication(Dispatchers.Default) { }` to avoid the virtual-test-dispatcher deadlock.
+  - `createClient` uses the in-process `DelegatingTestClientEngine`; installed the client `WebSockets` plugin via `createClient { install(ClientWebSockets) }` and used **relative** URLs (no `host`/`protocol` override) so the delegating engine routes in-process.
+  - Shared a single `AppServices` instance between the test server and the player factory — a fresh `services()` per call meant `authenticate()` could not resolve the minted tokens (`unauthorized`).
+- PRODUCTION BUG FIXED: `handleLeave` called `removeSession(session.id)` **before** `occupantsExcluding(session.id)`, but that helper resolves the excluded session's code via `sessions[sessionId]?.code` (now null after removal) → `ROOM_CLOSED` was never delivered; the disconnect path then awarded `FORFEIT` instead. Reordered to compute `others` before removal.
+- Full backend suite: **97/0 green** (was 90 before Task 3). `PvpSocketsTest`: 7/0 green (state-seed→INIT, action relay, disconnect→FORFEIT after reconnect window, LEAVE→ROOM_CLOSED, unauthorized/invalid_request/not_found rejections).
+- Commit: `feat: add pvp websocket relay, initial-state seed, and disconnect-forfeit`
+
 ## Pre-flight: shared-interface conflicts
 - Task 2 (routes) consumes `PvpRoomStore` produced by Task 1. Found: identical `PvpRoomStore` interface contract; Task 1 produces it, Task 2 consumes it. Ruling: no conflict — Task 1's `PvpRoomStore`/`PvpRoom` types are the shared contract Task 2 builds against.
 - Task 5 (frontend `api.*`) and Task 6 (`NetworkedDuelArena`) both consume backend DTO shapes (`PvpRoomDto`, `DeckInput`). Ruling: `PvpRoomDto`/`DeckInput` field names are pinned by Task 2's backend DTOs; Task 5 mirrors them. No conflict.
