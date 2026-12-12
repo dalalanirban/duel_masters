@@ -5,6 +5,7 @@ import type {
   OpenRoomsDto,
   PvpRoomDto,
   JoinRoomParams,
+  LoginPayload,
   MatchListResponse,
   MeResponse,
   Player,

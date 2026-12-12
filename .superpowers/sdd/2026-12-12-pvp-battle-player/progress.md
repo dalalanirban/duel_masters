@@ -25,6 +25,19 @@
 - Full backend suite: **97/0 green** (was 90 before Task 3). `PvpSocketsTest`: 7/0 green (state-seed→INIT, action relay, disconnect→FORFEIT after reconnect window, LEAVE→ROOM_CLOSED, unauthorized/invalid_request/not_found rejections).
 - Commit: `feat: add pvp websocket relay, initial-state seed, and disconnect-forfeit`
 
+## Task 4 (DONE) — HTTP `finish` endpoint + both-players result record
+- Files: `model/PvpModels.kt` (new `FinishMatchPayload`), `routes/PvpRoutes.kt` (new `POST /pvp/rooms/{code}/finish`), `routes/PvpRoutesTest.kt` (2 new tests).
+- Body `{ playerId, result: 'win'|'loss', playerDeckName, opponentDeckName, turns, playerShieldsLeft, opponentShieldsLeft, primaryCivilization }`. Records **one `DuelResultRecord` per present room member**: reporter recorded as-is, the other member recorded with `result` flipped and deck/shield fields swapped. Finish from **either** client records both correctly (host- and challenger-perspective tests). Auth-gated via `requirePlayer`; non-occupants get `403 not_a_room_member`.
+- Full backend suite: **99/0 green** (was 97 before Task 4).
+- Commit: `feat: record pvp match results to both players' profile history`
+
+## Task 5 (DONE) — frontend API client methods + `usePvpSocket` hook
+- Files: `web/src/utils/apiClient.ts` (add `createRoom`, `joinRoom`, `openRooms`, `readyRoom`, `finishRoom`, `forfeitRoom`), `web/src/hooks/usePvpSocket.ts` (new), `web/src/hooks/usePvpSocket.test.mjs` (new).
+- Consumes existing `apiRequest<T>` + `getAuthToken()`; produces thin `api.*` pvp wrappers + an authenticated WebSocket hook (control surface: `connected`/`join`/`sendAction`/`leave`/`disconnect`). Test covers the message contract: `buildPvpActionMessage` shape, `handlePvpMessage` routing (INIT/ACTION/FORFEIT/ROOM_CLOSED/unknown), and `buildPvpSocketUrl` auth.
+- Note: `apiRequest` prepends `/api` via `getApiBaseUrl()`, so api-wrapper tests assert `/api/pvp/...` paths.
+- Full suite: frontend **2225/2225 green** (flaky `aiTacticalUpgrade` test passes in isolation, not in my diff).
+- Commit: `be4a515` `feat: add pvp socket hook for peer-to-peer battle relay` (4 files, 324 insertions)
+
 ## Pre-flight: shared-interface conflicts
 - Task 2 (routes) consumes `PvpRoomStore` produced by Task 1. Found: identical `PvpRoomStore` interface contract; Task 1 produces it, Task 2 consumes it. Ruling: no conflict — Task 1's `PvpRoomStore`/`PvpRoom` types are the shared contract Task 2 builds against.
 - Task 5 (frontend `api.*`) and Task 6 (`NetworkedDuelArena`) both consume backend DTO shapes (`PvpRoomDto`, `DeckInput`). Ruling: `PvpRoomDto`/`DeckInput` field names are pinned by Task 2's backend DTOs; Task 5 mirrors them. No conflict.

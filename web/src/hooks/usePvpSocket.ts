@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import type { GameAction } from '../engine/types.ts';
 
 /**
@@ -7,13 +7,18 @@ import type { GameAction } from '../engine/types.ts';
  * challenger with the initial game state. Auth is via the Bearer header; the
  * connection is scoped to a room code.
  */
-export interface PvpSocketOptions {
-  token: string;
-  code: string;
+/** Dispatch callbacks invoked on incoming server messages. */
+export interface PvpSocketCallbacks {
   onAction?: (action: GameAction) => void;
   onInit?: (state: unknown) => void;
   onForfeit?: (reason: string) => void;
   onRoomClosed?: () => void;
+}
+
+/** Mount options for the battle WebSocket. */
+export interface PvpSocketOptions extends PvpSocketCallbacks {
+  token: string;
+  code: string;
 }
 
 /** Control surface returned to the component. */
@@ -43,7 +48,7 @@ export function buildPvpActionMessage(
  */
 export function handlePvpMessage(
   msg: { type: string; [key: string]: unknown },
-  callbacks: PvpSocketOptions,
+  callbacks: PvpSocketCallbacks,
 ): void {
   switch (msg.type) {
     case 'INIT':
@@ -76,7 +81,7 @@ export function usePvpSocket(options: PvpSocketOptions): PvpSocketControl {
   useEffect(() => {
     const ws = new WebSocket(buildPvpSocketUrl(code), {
       headers: { Authorization: `Bearer ${token}` },
-    });
+    } as any);
     wsRef.current = ws;
 
     ws.onopen = () => setConnected(true);
