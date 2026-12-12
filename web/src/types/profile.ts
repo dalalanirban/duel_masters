@@ -1,7 +1,41 @@
 /**
- * Client-side mirror of the backend profile API contract.
+ * Client-side mirror of the backend profile + battle API contract.
  * Field names match the server DTOs exactly (camelCase on both sides).
  */
+
+/** Deck-size rule a room enforces. */
+export type DeckSizeRule = 'EXACT_40' | 'RANGE_40_60';
+
+/** Deck shape submitted by a client for room-rule validation. */
+export interface DeckInput {
+  name: string;
+  totalCards: number;
+  hasRainbow: boolean;
+}
+
+/** Params to create a room. */
+export interface CreateRoomParams {
+  deck: DeckInput;
+  deckSizeRule: DeckSizeRule;
+  allowRainbow: boolean;
+}
+
+/** Params to join an existing room. */
+export interface JoinRoomParams {
+  deck: DeckInput;
+}
+
+/** The reporting player's finish payload (from their own perspective). */
+export interface FinishMatchPayload {
+  playerId: string;
+  result: 'win' | 'loss';
+  playerDeckName: string;
+  opponentDeckName: string;
+  turns: number;
+  playerShieldsLeft: number;
+  opponentShieldsLeft: number;
+  primaryCivilization: string | null;
+}
 
 export type AvatarId = 'duelist' | 'fire' | 'water' | 'nature' | 'light' | 'darkness' | 'crown';
 
@@ -97,4 +131,19 @@ export interface PublicProfileResponse {
 
 export interface RankingsResponse {
   rankings: RankingEntry[];
+}
+
+export interface PvpRoomDto {
+  code: string;
+  status: 'waiting' | 'in_progress' | 'finished';
+  hostId: string;
+  challengerId: string | null;
+  isHost: boolean;
+  isChallenger: boolean;
+  ready: boolean;
+  createdAt: string;
+}
+
+export interface OpenRoomsDto {
+  rooms: PvpRoomDto[];
 }

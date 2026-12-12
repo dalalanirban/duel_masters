@@ -1,6 +1,10 @@
 import type {
   AuthResponse,
-  LoginPayload,
+  CreateRoomParams,
+  FinishMatchPayload,
+  OpenRoomsDto,
+  PvpRoomDto,
+  JoinRoomParams,
   MatchListResponse,
   MeResponse,
   Player,
@@ -170,5 +174,29 @@ export const api = {
   fetchRankings(limit?: number): Promise<RankingsResponse> {
     const query = typeof limit === 'number' ? `?limit=${limit}` : '';
     return apiRequest<RankingsResponse>(`/rankings${query}`);
+  },
+
+  createRoom(body: CreateRoomParams): Promise<PvpRoomDto> {
+    return apiRequest<PvpRoomDto>('/pvp/rooms', { method: 'POST', body });
+  },
+
+  joinRoom(code: string, body: JoinRoomParams): Promise<PvpRoomDto> {
+    return apiRequest<PvpRoomDto>(`/pvp/rooms/${encodeURIComponent(code)}/join`, { method: 'POST', body });
+  },
+
+  openRooms(): Promise<OpenRoomsDto> {
+    return apiRequest<OpenRoomsDto>('/pvp/rooms');
+  },
+
+  readyRoom(code: string): Promise<PvpRoomDto> {
+    return apiRequest<PvpRoomDto>(`/pvp/rooms/${encodeURIComponent(code)}/ready`, { method: 'POST' });
+  },
+
+  finishRoom(code: string, body: FinishMatchPayload): Promise<ServerMatch[]> {
+    return apiRequest<ServerMatch[]>(`/pvp/rooms/${encodeURIComponent(code)}/finish`, { method: 'POST', body });
+  },
+
+  forfeitRoom(code: string): Promise<void> {
+    return apiRequest<void>(`/pvp/rooms/${encodeURIComponent(code)}/forfeit`, { method: 'POST' });
   }
 };
