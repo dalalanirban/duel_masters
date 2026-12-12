@@ -15,7 +15,7 @@ class PvpRoomManager : PvpRoomStore {
 
     override fun create(hostId: String, deck: DeckInput, rule: DeckSizeRule, allowRainbow: Boolean): PvpRoom {
         val validation = validateDeck(deck, rule, allowRainbow)
-        require(validation.legal) { validation.reason ?: "invalid_deck" }
+        if (!validation.legal) throw InvalidDeckException(validation.reason ?: "invalid_deck")
 
         val code = generateCode()
         val room = PvpRoom(
@@ -42,7 +42,7 @@ class PvpRoomManager : PvpRoomStore {
             throw RoomFullException(code)
         }
         val validation = validateDeck(deck, room.deckSizeRule, room.allowRainbow)
-        require(validation.legal) { validation.reason ?: "invalid_deck" }
+        if (!validation.legal) throw InvalidDeckException(validation.reason ?: "invalid_deck")
 
         // A fresh deck means the challenger must re-ready.
         val updated = room.copy(

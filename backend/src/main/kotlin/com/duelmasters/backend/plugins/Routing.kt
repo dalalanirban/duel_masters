@@ -3,7 +3,9 @@ package com.duelmasters.backend.plugins
 import com.duelmasters.backend.routes.authRoutes
 import com.duelmasters.backend.routes.meRoutes
 import com.duelmasters.backend.routes.publicRoutes
+import com.duelmasters.backend.routes.pvpRoutes
 import com.duelmasters.backend.services.AppServices
+import com.duelmasters.backend.pvp.PvpRoomStore
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.response.respondText
@@ -22,7 +24,7 @@ fun Application.configureSockets() {
     }
 }
 
-fun Application.configureRouting(services: AppServices) {
+fun Application.configureRouting(services: AppServices, rooms: PvpRoomStore) {
     routing {
         get("/health") {
             call.respondText("ok")
@@ -30,5 +32,6 @@ fun Application.configureRouting(services: AppServices) {
         authRoutes(services)
         meRoutes(services)
         publicRoutes(services)
+        pvpRoutes(services, rooms)
     }
 }

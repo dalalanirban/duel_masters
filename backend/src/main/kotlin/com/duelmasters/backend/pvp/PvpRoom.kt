@@ -1,5 +1,6 @@
 package com.duelmasters.backend.pvp
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 
 // ---------------------------------------------------------------------------
@@ -12,6 +13,7 @@ import java.time.Instant
  * name (for records), the total card count (size rule), and whether it
  * contains a Rainbow (dual-civ) card.
  */
+@Serializable
 data class DeckInput(
     val name: String,
     val totalCards: Int,
@@ -19,6 +21,7 @@ data class DeckInput(
 )
 
 /** Deck-size rule a room enforces. */
+@Serializable
 enum class DeckSizeRule {
     EXACT_40,
     RANGE_40_60,
@@ -79,6 +82,13 @@ data class ValidationResult(
 
 /** Thrown when a third player tries to join a room that already has two occupants. */
 class RoomFullException(val code: String) : RuntimeException("room $code is full")
+
+/**
+ * Thrown when a submitted deck violates a room's size/Rainbow rule. Routes map
+ * this to a precise `invalid_deck` code so the client can surface the reason.
+ */
+class InvalidDeckException(val reason: String) :
+    RuntimeException(reason ?: "invalid_deck")
 
 /**
  * In-memory room lifecycle. Routes and the WebSocket layer depend on this
