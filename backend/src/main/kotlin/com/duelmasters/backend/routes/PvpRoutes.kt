@@ -5,6 +5,10 @@ import com.duelmasters.backend.model.JoinRoomRequest
 import com.duelmasters.backend.model.OpenRoomsDto
 import com.duelmasters.backend.model.PvpRoomDto
 import com.duelmasters.backend.model.toDto
+import com.duelmasters.backend.model.DuelResultRecord
+import com.duelmasters.backend.model.FinishMatchPayload
+import com.duelmasters.backend.security.Validation
+import com.duelmasters.backend.security.ValidationException
 import com.duelmasters.backend.pvp.InvalidDeckException
 import com.duelmasters.backend.pvp.PvpRoomManager
 import com.duelmasters.backend.pvp.PvpRoomStore
@@ -18,6 +22,8 @@ import io.ktor.server.routing.post
 import io.ktor.server.response.respond
 import com.duelmasters.backend.plugins.pvpSocket
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Two-player matchmaking surface: create / join / browse / ready / state. All
@@ -83,6 +89,80 @@ fun Route.pvpRoutes(services: AppServices, rooms: PvpRoomStore) {
         // to launch the battle.
         val started = if (readied.bothReady()) rooms.start(code) else readied
         call.respond(HttpStatusCode.OK, started.toDto(player.id))
+    }
+
+    post("/api/pvp/rooms/{code}/finish") {
+        val player = call.requirePlayer(services) ?: return@post
+        val code = requireNotNull(call.parameters["code"])
+
+        val request = try {
+            call.receive<FinishMatchPayload>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val room = rooms.get(code)
+        if (room == null) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "room not found")
+            return@post
+        }
+
+        val result: String
+        try {
+            result = Validation.matchResult(request.result)
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        // Only an occupant may report the outcome; a stranger guessing a code
+        // cannot write to another player's history.
+        if (request.playerId != room.hostId && request.playerId != room.challengerId) {
+            call.respondError(HttpStatusCode.Forbidden, "not_a_room_member", "you are not a member of that room")
+            return@post
+        }
+
+        // Record from the reporting player's own perspective first, then flip
+        // the result and swap the deck/shield fields for the other occupant.
+        val reporting = DuelResultRecord(
+            id = UUID.randomUUID().toString(),
+            playerId = request.playerId,
+            result = result,
+            playerDeckName = request.playerDeckName,
+            opponentDeckName = request.opponentDeckName,
+            primaryCivilization = request.primaryCivilization,
+            turns = request.turns,
+            playerShieldsLeft = request.playerShieldsLeft,
+            opponentShieldsLeft = request.opponentShieldsLeft,
+            createdAt = Instant.now(),
+        )
+
+        val otherId = when {
+            request.playerId == room.hostId -> room.challengerId
+            else -> room.hostId
+        }
+
+        val records = mutableListOf(reporting)
+        if (otherId != null && otherId != request.playerId) {
+            val flipped = if (result == "win") "loss" else "win"
+            records.add(DuelResultRecord(
+                id = UUID.randomUUID().toString(),
+                playerId = otherId,
+                result = flipped,
+                playerDeckName = request.opponentDeckName,
+                opponentDeckName = request.playerDeckName,
+                primaryCivilization = request.primaryCivilization,
+                turns = request.turns,
+                playerShieldsLeft = request.opponentShieldsLeft,
+                opponentShieldsLeft = request.playerShieldsLeft,
+                createdAt = Instant.now(),
+            ))
+        }
+
+        records.forEach { services.results.add(it) }
+        call.respond(HttpStatusCode.OK, records.map { it.toDto() })
     }
 
     get("/api/pvp/rooms/{code}") {

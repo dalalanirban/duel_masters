@@ -24,6 +24,24 @@ data class JoinRoomRequest(
     val deck: DeckInput,
 )
 
+/**
+ * `POST /api/pvp/rooms/{code}/finish` — the reporting player records the match
+ * outcome from their own perspective. The server writes one [DuelResultRecord]
+ * per room member, flipping `result` (and swapping the deck/shield fields) for
+ * the other member.
+ */
+@Serializable
+data class FinishMatchPayload(
+    val playerId: String,
+    val result: String,
+    val playerDeckName: String,
+    val opponentDeckName: String,
+    val turns: Int,
+    val playerShieldsLeft: Int,
+    val opponentShieldsLeft: Int,
+    val primaryCivilization: String? = null,
+)
+
 /** `GET /api/pvp/rooms` — browse currently open rooms. */
 @Serializable
 data class OpenRoomsDto(

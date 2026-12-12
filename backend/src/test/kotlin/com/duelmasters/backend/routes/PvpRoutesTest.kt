@@ -265,4 +265,101 @@ class PvpRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, res.status)
         assertEquals("invalid_deck", errorCode(res.bodyAsText()))
     }
+
+    @Test
+    fun finishRecordsWinForHostAndLossForChallenger() = testApplication {
+        val mgr = PvpRoomManager()
+        application { module(services(), roomManager = mgr) }
+        val alice = client.register("alice")
+        val code = client.post("/api/pvp/rooms") {
+            bearer(alice)
+            contentType(ContentType.Application.Json)
+            setBody("""{"deck":${deckJson("Fire", 40)},"deckSizeRule":"RANGE_40_60","allowRainbow":false}""")
+        }.let { Json.parseToJsonElement(it.bodyAsText()).jsonObject["code"]!!.jsonPrimitive.content }
+        val bob = client.register("bob")
+        client.post("/api/pvp/rooms/$code/join") {
+            bearer(bob)
+            contentType(ContentType.Application.Json)
+            setBody("""{"deck":${deckJson("Water", 40)}}""")
+        }
+
+        val finish = client.post("/api/pvp/rooms/$code/finish") {
+            bearer(alice)
+            contentType(ContentType.Application.Json)
+            setBody("""{"playerId":"${playerId(alice)}","result":"win","playerDeckName":"Fire","opponentDeckName":"Water","turns":7,"playerShieldsLeft":2,"opponentShieldsLeft":5,"primaryCivilization":"Fire"}""")
+        }
+        assertEquals(HttpStatusCode.OK, finish.status)
+
+        val aliceMatches = client.get("/api/me/matches") { bearer(alice) }
+        assertEquals(HttpStatusCode.OK, aliceMatches.status)
+        val aliceJson = Json.parseToJsonElement(aliceMatches.bodyAsText()).jsonObject
+        assertEquals(1, aliceJson["total"]!!.jsonPrimitive.content.toInt())
+        val aliceGame = aliceJson["matches"]!!.jsonArray.first().jsonObject
+        assertEquals("win", aliceGame["result"]!!.jsonPrimitive.content)
+        assertEquals("Fire", aliceGame["playerDeckName"]!!.jsonPrimitive.content)
+        assertEquals("Water", aliceGame["opponentDeckName"]!!.jsonPrimitive.content)
+        assertEquals(7, aliceGame["turns"]!!.jsonPrimitive.content.toInt())
+        assertEquals(2, aliceGame["playerShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals(5, aliceGame["opponentShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals("Fire", aliceGame["primaryCivilization"]!!.jsonPrimitive.content)
+
+        val bobMatches = client.get("/api/me/matches") { bearer(bob) }
+        assertEquals(HttpStatusCode.OK, bobMatches.status)
+        val bobJson = Json.parseToJsonElement(bobMatches.bodyAsText()).jsonObject
+        assertEquals(1, bobJson["total"]!!.jsonPrimitive.content.toInt())
+        val bobGame = bobJson["matches"]!!.jsonArray.first().jsonObject
+        assertEquals("loss", bobGame["result"]!!.jsonPrimitive.content)
+        assertEquals("Water", bobGame["playerDeckName"]!!.jsonPrimitive.content)
+        assertEquals("Fire", bobGame["opponentDeckName"]!!.jsonPrimitive.content)
+        assertEquals(7, bobGame["turns"]!!.jsonPrimitive.content.toInt())
+        assertEquals(5, bobGame["playerShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals(2, bobGame["opponentShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals("Fire", bobGame["primaryCivilization"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun finishFromChallengerFlipsCorrectlyForBoth() = testApplication {
+        val mgr = PvpRoomManager()
+        application { module(services(), roomManager = mgr) }
+        val alice = client.register("alice")
+        val code = client.post("/api/pvp/rooms") {
+            bearer(alice)
+            contentType(ContentType.Application.Json)
+            setBody("""{"deck":${deckJson("Fire", 40)},"deckSizeRule":"RANGE_40_60","allowRainbow":false}""")
+        }.let { Json.parseToJsonElement(it.bodyAsText()).jsonObject["code"]!!.jsonPrimitive.content }
+        val bob = client.register("bob")
+        client.post("/api/pvp/rooms/$code/join") {
+            bearer(bob)
+            contentType(ContentType.Application.Json)
+            setBody("""{"deck":${deckJson("Water", 40)}}""")
+        }
+
+        // Challenger (bob) reports his own loss; host (alice) is the winner.
+        val finish = client.post("/api/pvp/rooms/$code/finish") {
+            bearer(bob)
+            contentType(ContentType.Application.Json)
+            setBody("""{"playerId":"${playerId(bob)}","result":"loss","playerDeckName":"Water","opponentDeckName":"Fire","turns":7,"playerShieldsLeft":1,"opponentShieldsLeft":3,"primaryCivilization":"Fire"}""")
+        }
+        assertEquals(HttpStatusCode.OK, finish.status)
+
+        val bobMatches = client.get("/api/me/matches") { bearer(bob) }
+        val bobJson = Json.parseToJsonElement(bobMatches.bodyAsText()).jsonObject
+        assertEquals(1, bobJson["total"]!!.jsonPrimitive.content.toInt())
+        val bobGame = bobJson["matches"]!!.jsonArray.first().jsonObject
+        assertEquals("loss", bobGame["result"]!!.jsonPrimitive.content)
+        assertEquals("Water", bobGame["playerDeckName"]!!.jsonPrimitive.content)
+        assertEquals("Fire", bobGame["opponentDeckName"]!!.jsonPrimitive.content)
+        assertEquals(1, bobGame["playerShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals(3, bobGame["opponentShieldsLeft"]!!.jsonPrimitive.content.toInt())
+
+        val aliceMatches = client.get("/api/me/matches") { bearer(alice) }
+        val aliceJson = Json.parseToJsonElement(aliceMatches.bodyAsText()).jsonObject
+        assertEquals(1, aliceJson["total"]!!.jsonPrimitive.content.toInt())
+        val aliceGame = aliceJson["matches"]!!.jsonArray.first().jsonObject
+        assertEquals("win", aliceGame["result"]!!.jsonPrimitive.content)
+        assertEquals("Fire", aliceGame["playerDeckName"]!!.jsonPrimitive.content)
+        assertEquals("Water", aliceGame["opponentDeckName"]!!.jsonPrimitive.content)
+        assertEquals(3, aliceGame["playerShieldsLeft"]!!.jsonPrimitive.content.toInt())
+        assertEquals(1, aliceGame["opponentShieldsLeft"]!!.jsonPrimitive.content.toInt())
+    }
 }
