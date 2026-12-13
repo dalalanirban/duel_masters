@@ -1,6 +1,6 @@
 ﻿import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyNetworkedAction, buildFinishSummary } from './NetworkedDuelArena.ts';
+import { applyNetworkedAction, buildFinishSummary } from './NetworkedDuelArenaLogic.ts';
 import { initializeGame } from '../../engine/state.ts';
 
 function makeDeck(id, name) {

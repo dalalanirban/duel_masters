@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, History, User } from 'lucide-react';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, History, User, Cpu, Users } from 'lucide-react';
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
@@ -9,11 +9,16 @@ import { AvatarBadge } from './components/profile/AvatarBadge';
 
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
+const loadPvpLobby = () =>
+  import('./components/duel/PvpLobby').then((mod) => ({
+    default: mod.PvpLobby,
+  }));
 const loadMatchHistory = () => import('./components/match/MatchHistory');
 const loadProfilePage = () => import('./components/profile/ProfilePage');
 
 const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
+const LazyPvpLobby = React.lazy(loadPvpLobby);
 const LazyMatchHistory = React.lazy(loadMatchHistory);
 const LazyProfilePage = React.lazy(loadProfilePage);
 
@@ -122,6 +127,38 @@ const ProfileLoadingSkeleton: React.FC = () => (
   </div>
 );
 
+const BattleModeToggle: React.FC<{
+  mode: 'ai' | 'lobby';
+  onChange: (mode: 'ai' | 'lobby') => void;
+}> = ({ mode, onChange }) => (
+  <div className="flex overflow-hidden rounded-full border border-slate-700/80 bg-slate-950/80 backdrop-blur-md shadow-lg">
+    <button
+      type="button"
+      onClick={() => onChange('ai')}
+      className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors ${
+        mode === 'ai'
+          ? 'bg-amber-500 text-slate-950'
+          : 'text-slate-300 hover:text-white'
+      }`}
+    >
+      <Cpu className="w-3.5 h-3.5" />
+      <span className="hidden sm:inline">vs AI</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => onChange('lobby')}
+      className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors border-l border-slate-700/80 ${
+        mode === 'lobby'
+          ? 'bg-violet-500 text-white'
+          : 'text-slate-300 hover:text-white'
+      }`}
+    >
+      <Users className="w-3.5 h-3.5" />
+      <span className="hidden sm:inline">Online Lobby</span>
+    </button>
+  </div>
+);
+
 interface AppWorkspaceProps {
   catalog: CardCatalog;
   activeTab: ActiveTab;
@@ -172,6 +209,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
   // restarts with that deck, so the rematch itself is recorded too.
   const [rematchDeckName, setRematchDeckName] = useState<string | null>(null);
   const [hasOpenedDuel, setHasOpenedDuel] = useState<boolean>(activeTab === 'duel');
+  const [battleMode, setBattleMode] = useState<'ai' | 'lobby'>('ai');
 
   useEffect(() => {
     if (activeTab === 'duel') {
@@ -208,7 +246,12 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
         }
       >
         {hasOpenedDuel && (
-          <div className={activeTab === 'duel' ? 'h-full w-full' : 'hidden'}>
+          <div className="relative h-full w-full">
+            <div className="absolute inset-x-0 top-3 flex justify-center z-40 pointer-events-none">
+              <div className="pointer-events-auto">
+                <BattleModeToggle mode={battleMode} onChange={setBattleMode} />
+              </div>
+            </div>
             <ChunkErrorBoundary
               key={`duel-${tabRetryKey}`}
               label="Duel Battle Arena"
@@ -216,17 +259,27 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
               onRetry={onRetryTab}
             >
               <Suspense fallback={<DuelLoadingSkeleton />}>
-                <LazyDuelArena
-                  activeDeck={activeDeck}
-                  savedDecks={savedDecks}
-                  presetDecks={catalog.presetDecks}
-                  cardMap={catalog.cardMap}
-                  isTabActive={activeTab === 'duel'}
-                  onNavigateToBuilder={() => onSelectTab('explorer')}
-                  onNavigateToMatchHistory={() => onSelectTab('matchHistory')}
-                  pendingRematchDeckName={rematchDeckName}
-                  onRematchResolved={clearRematch}
-                />
+                {battleMode === 'ai' ? (
+                  <LazyDuelArena
+                    activeDeck={activeDeck}
+                    savedDecks={savedDecks}
+                    presetDecks={catalog.presetDecks}
+                    cardMap={catalog.cardMap}
+                    isTabActive={activeTab === 'duel'}
+                    onNavigateToBuilder={() => onSelectTab('explorer')}
+                    onNavigateToMatchHistory={() => onSelectTab('matchHistory')}
+                    pendingRematchDeckName={rematchDeckName}
+                    onRematchResolved={clearRematch}
+                  />
+                ) : (
+                  <LazyPvpLobby
+                    savedDecks={savedDecks}
+                    presetDecks={catalog.presetDecks}
+                    cardMap={catalog.cardMap}
+                    isMatchActive={activeTab !== 'duel'}
+                    onLeave={() => onSelectTab('explorer')}
+                  />
+                )}
               </Suspense>
             </ChunkErrorBoundary>
           </div>

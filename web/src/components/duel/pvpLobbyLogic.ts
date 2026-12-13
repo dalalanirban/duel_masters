@@ -65,7 +65,7 @@ export interface LaunchResolution {
 }
 
 /**
- * Resolve whether both parties have readied and, if so, the match parameters.
+ * Resolve whether both parties have ready, and, if so, the match parameters.
  * The host proceeds once the challenger readies; the challenger proceeds once
  * the host readies. Either side needs a known opponent deck to launch.
  */

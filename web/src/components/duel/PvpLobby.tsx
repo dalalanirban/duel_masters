@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, CheckCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 import type { Deck, CardDefinition } from '../../types/card';
-import type { DeckInput, DeckSizeRule, PvpRoomDto } from '../../types/profile';
+import type { DeckInput, DeckSizeRule, Player, PvpRoomDto } from '../../types/profile';
 import { api } from '../../utils/apiClient';
-import { validateDeck } from './PvpLobby';
+import { buildDeckInput, validateDeck } from './pvpLobbyLogic';
 import { NetworkedDuelArena } from './NetworkedDuelArena';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -29,12 +29,14 @@ function buildOpponentDeck(input: DeckInput | null): Deck {
 }
 
 function RoomStatus({
+  user,
   room,
   canAct,
   onCreate,
   onReady,
   onLeave,
 }: {
+  user: Player | null;
   room: PvpRoomDto | null;
   canAct: boolean;
   onCreate: () => void;
@@ -183,7 +185,6 @@ function OpenRoomsList({
 export function PvpLobby({
   savedDecks,
   presetDecks,
-  cardMap,
   isMatchActive,
   onLeave,
 }: PvpLobbyProps): React.ReactElement {
@@ -232,7 +233,7 @@ export function PvpLobby({
     try {
       const created = await api.createRoom({
         deck: buildDeckInput(myDeck),
-        deckRule: rule,
+        deckSizeRule: rule,
         allowRainbow: rainbow,
       });
       setRoom(created);
@@ -257,7 +258,7 @@ export function PvpLobby({
     try {
       const updated = await api.readyRoom(room.code);
       setRoom(updated);
-      if (updated.ready) setInBattle(true);
+      if (updated.hostReady) setInBattle(true);
     } catch (err) {
       setError('Ready signal was not acknowledged.');
     }
@@ -316,6 +317,7 @@ export function PvpLobby({
 
       <section className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4">
         <RoomStatus
+          user={user}
           room={room}
           canAct={canCreate}
           onCreate={handleCreate}

@@ -1,25 +1,24 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { Bot } from 'lucide-react';
 import type { GameState, GameAction } from '../../engine/types';
 import { step } from '../../engine/reducer';
-import { initializeGame } from '../../engine/state';
 import { usePresentationQueue } from '../../presentation/usePresentationQueue.ts';
 import { useAuth } from '../../hooks/useAuth.tsx';
 import { usePvpSocket } from '../../hooks/usePvpSocket';
-import { getAuthToken } from '../../utils/apiClient';
-import { getCivilization } from '../../utils/deckStats';
+import { api, getAuthToken } from '../../utils/apiClient';
+import { getPrimaryCivilization } from '../../utils/deckStats';
 import { HandView } from './HandView';
 import { BattleZoneView } from './BattleZoneView';
 import { ShieldsRow } from './ShieldsRow';
-import { buildFinishSummary } from './NetworkedDuelArena';
+import { buildFinishSummary } from './NetworkedDuelArenaLogic';
 
 export interface NetworkedDuelArenaProps {
   /** The peer-to-peer battle WebSocket room code. */
   code: string;
   /** The local player's deck. */
-  playerDeck: import('../types/card').Deck;
+  playerDeck: import('../../types/card').Deck;
   /** The opponent's deck. */
-  opponentDeck: import('../types/card').Deck;
+  opponentDeck: import('../../types/card').Deck;
   /** Invoked when the player leaves / the match concludes. */
   onLeave: () => void;
 }
@@ -51,7 +50,7 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
   const handleForfeit = useCallback(() => {}, []);
   const handleRoomClosed = useCallback(() => onLeave(), [onLeave]);
 
-  const socket = usePvpSocket({
+  usePvpSocket({
     token: getAuthToken() ?? '',
     code,
     onAction: handleInit,
@@ -61,13 +60,8 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
   });
 
   const {
-    canonicalState,
     viewState: state,
-    dispatch,
-    fastForward,
-    flush,
-    activeBeat,
-    isPresenting
+    dispatchWithPresentation
   } = usePresentationQueue<NetworkAction>({
     initialState: () => ({ type: 'noop' } as unknown as GameState),
     reducer: networkReducer,
@@ -154,7 +148,7 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
             phase={state.phase}
             isPlayerTurn={state.activePlayer === 'player'}
             onToggleManaTap={(id, tap) => {
-              dispatch({
+              dispatchWithPresentation({
                 type: 'TOGGLE_MANA_TAP',
                 player: 'player',
                 cardInstanceId: id,
@@ -172,9 +166,9 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
             isPlayerTurn={state.activePlayer === 'player'}
             phase={state.phase}
             manaChargedThisTurn={state.players?.player?.manaChargedThisTurn ?? false}
-            onChargeMana={(id) => dispatch({ type: 'CHARGE_MANA', player: 'player', cardInstanceId: id })}
-            onSummonCreature={(id) => dispatch({ type: 'SUMMON_CREATURE', player: 'player', cardInstanceId: id })}
-            onCastSpell={(id) => dispatch({ type: 'CAST_SPELL', player: 'player', cardInstanceId: id })}
+            onChargeMana={(id) => dispatchWithPresentation({ type: 'CHARGE_MANA', player: 'player', cardInstanceId: id })}
+            onSummonCreature={(id) => dispatchWithPresentation({ type: 'SUMMON_CREATURE', player: 'player', cardInstanceId: id })}
+            onCastSpell={(id) => dispatchWithPresentation({ type: 'CAST_SPELL', player: 'player', cardInstanceId: id })}
           />
         </div>
       </div>

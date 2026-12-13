@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeckInput, validateDeck, resolveLaunchParams } from './PvpLobby.ts';
+import { buildDeckInput, validateDeck, resolveLaunchParams } from './pvpLobbyLogic.ts';
 
 function makeDeck(id, name, total, rainbow) {
   const civs = rainbow
