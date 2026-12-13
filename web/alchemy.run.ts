@@ -7,7 +7,9 @@
 //
 // The frontend calls the Render backend, so its base URL is injected at build
 // time via the FRONTEND_API_BASE_URL environment variable (set as a GitHub
-// Actions secret). Without it, the build falls back to "/api".
+// Actions secret). Without it, the build falls back to a placeholder origin.
+// The Ktor backend mounts every route under `/api`, so the injected origin is
+// normalized to append that prefix (see `apiBaseUrl` below).
 //
 // Alchemy's local state (which holds database credentials) is git-ignored via
 // ".alchemy/" in the repo root — never commit it.
@@ -35,12 +37,21 @@ export default Alchemy.Stack(
       region: "us-east-1",
     });
 
+    // The Ktor backend mounts every route under `/api`, so the injected
+    // origin must carry that prefix. Normalize the configured base URL (strip
+    // trailing slashes, append `/api` only when it isn't already present).
+    const apiBaseUrl = (
+      process.env.FRONTEND_API_BASE_URL ?? "https://placeholder.onrender.com"
+    ).replace(/\/+$/, "");
+    const injectedApiBaseUrl = apiBaseUrl.endsWith("/api")
+      ? apiBaseUrl
+      : `${apiBaseUrl}/api`;
+
     // Vite single-page app on Prisma Compute.
     const site = yield* Prisma.Website.Vite("frontend", {
       project,
       env: {
-        VITE_API_BASE_URL:
-          process.env.FRONTEND_API_BASE_URL ?? "https://placeholder.onrender.com",
+        VITE_API_BASE_URL: injectedApiBaseUrl,
       },
     });
 

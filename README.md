@@ -217,7 +217,7 @@ Start the server with `./gradlew :backend:run` — it listens on `http://localho
 ### Connecting the web app
 
 - **Development:** `npm run dev` proxies every `/api/*` request to `http://localhost:8080` (configured in `web/vite.config.ts`), so no CORS setup or extra configuration is needed.
-- **Production builds:** set `VITE_API_BASE_URL` at build time when the API is not served from the same origin as the web app (defaults to `/api`).
+- **Production builds:** set `VITE_API_BASE_URL` at build time when the API is not served from the same origin as the web app (defaults to `/api`). The Ktor backend mounts every route under `/api`, so `front/alchemy.run.ts` normalizes the configured origin and appends `/api` automatically — pass the bare backend origin (e.g. `https://duel-masters-backend-s4z9.onrender.com`), not a URL that already includes `/api`.
 
 Finished duels are synced to the server profile history while signed in (fire-and-forget; the local match history stays the source of truth). Previously stored local match history is **not** migrated to the server — only new duels are synced; migrating local history is future work.
 
