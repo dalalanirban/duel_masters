@@ -138,9 +138,13 @@ export interface PvpRoomDto {
   status: 'waiting' | 'in_progress' | 'finished';
   hostId: string;
   challengerId: string | null;
-  isHost: boolean;
-  isChallenger: boolean;
-  ready: boolean;
+  deckSizeRule: DeckSizeRule;
+  allowRainbow: boolean;
+  hostDeck: DeckInput;
+  challengerDeck: DeckInput | null;
+  hostReady: boolean;
+  challengerReady: boolean;
+  winnerId: string | null;
   createdAt: string;
 }
 
