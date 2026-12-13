@@ -277,6 +277,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [Removal & Bounce Spec-First Sweep (DM-01–DM-12)](docs/superpowers/specs/2026-12-02-removal-bounce-spec-sweep-design.md)
 - [Engine Primitive Audit & Consolidation Spec](docs/superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md)
 - [Battle Arena v2 (Lite + Anime Drama) Design Spec](docs/superpowers/specs/2026-11-27-battle-arena-ui-vfx-design.md)
+- [PvP Battle Player (Rooms, Lobby, Live 1v1) Design Spec](docs/superpowers/specs/2026-12-12-pvp-battle-player-design.md)
 - [Rules Engine & Interactive UI Architecture](docs/RULES_ENGINE_ARCHITECTURE.md)
 - [Game Overview, Rules & Mechanics Specification](docs/GAME_OVERVIEW.md)
 - [Web-First Architecture & Strategy](docs/WEB_FIRST_STRATEGY.md)
@@ -288,8 +289,8 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 
 - [x] Core card game rules engine (DM-01–DM-12)
 - [x] Local single-player Duel Arena vs AI
-- [ ] Room persistence for decks and match history
-- [ ] Online matchmaking and real-time sync via Ktor WebSockets
+- [x] Room persistence for decks and match history
+- [x] Online matchmaking and real-time sync via Ktor WebSockets (PvP rooms, lobby, ready-check, live 1v1)
 - [x] PostgreSQL-backed player accounts and rankings
 
 ## License

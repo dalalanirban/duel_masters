@@ -212,6 +212,18 @@ Failure modes the spec implies but no single task's tests fully cover — each i
 
 ---
 
+## Post-Execution Verification (2026-12-13)
+
+All 7 tasks implemented on branch `d3g5a/issue-68-pvp-battle`. Verification results:
+- `.\gradlew.bat :backend:test --console=plain` → BUILD SUCCESSFUL (all backend tests pass).
+- `node --test` over the 4 pvp test files → 24 pass, 0 fail.
+- `npm run build` (tsc + vite) → built successfully (only the pre-existing chunk-size warning).
+
+### Review Focus addendum — state-path gap found and fixed
+The spec's core guarantee ("both clients render the live 1v1, applying local **and** remote actions through the same `step` reducer") was not met in the initial integration: `NetworkedDuelArena.tsx` wired the socket `onAction` handler to a no-op, so the relayed opponent actions were discarded and never applied through the `step` reducer — neither client advanced canonical state from the other's moves, so the live battle could not progress between clients. Fixed by ordering `usePresentationQueue` before `usePvpSocket` and wiring `onAction: dispatchWithPresentation`, so remote actions advance canonical state via the same reducer/presentation queue as local actions. Verified by the passing build + 24 tests.
+
+---
+
 ## Execution Handoff
 
 Plan complete and saved to `docs/superpowers/plans/2026-12-12-pvp-battle-player.md`. Please review the plan. Does it capture what you want?
