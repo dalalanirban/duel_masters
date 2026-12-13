@@ -46,19 +46,6 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
 
   const [recorded, setRecorded] = useState<boolean>(false);
 
-  const handleInit = useCallback((_raw: unknown) => {}, []);
-  const handleForfeit = useCallback(() => {}, []);
-  const handleRoomClosed = useCallback(() => onLeave(), [onLeave]);
-
-  usePvpSocket({
-    token: getAuthToken() ?? '',
-    code,
-    onAction: handleInit,
-    onInit: handleInit,
-    onForfeit: handleForfeit,
-    onRoomClosed: handleRoomClosed
-  });
-
   const {
     viewState: state,
     dispatchWithPresentation
@@ -68,6 +55,18 @@ export const NetworkedDuelArena: FC<NetworkedDuelArenaProps> = ({
     visualMode: 'lite',
     onBeatStart: () => {},
     onInstantUiTick: () => {}
+  });
+
+  const handleForfeit = useCallback(() => {}, []);
+  const handleRoomClosed = useCallback(() => onLeave(), [onLeave]);
+
+  usePvpSocket({
+    token: getAuthToken() ?? '',
+    code,
+    onAction: dispatchWithPresentation,
+    onInit: () => {},
+    onForfeit: handleForfeit,
+    onRoomClosed: handleRoomClosed
   });
 
   const playerDeckName = useMemo(() => playerDeck.name ?? '', [playerDeck]);
