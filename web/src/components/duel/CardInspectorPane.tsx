@@ -22,12 +22,14 @@ import {
   Layers,
   Eye,
   Info,
+  Users,
   X,
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
 import { PlayerClockBadge } from './PlayerClockBadge.tsx';
 import { RANDOM_AI_DECK_OPTION_VALUE } from './interactionUiHelpers';
+import type { ConnectionStatus } from '../../engine/transport';
 
 export interface CardInspectorPaneProps {
   inspectedCard: CardDefinition | null;
@@ -45,6 +47,12 @@ export interface CardInspectorPaneProps {
   onSelectOpponentDeck?: (deckId: string) => void;
   playerDeckName?: string;
   opponentDeckName?: string;
+  pvpInspectorMeta?: {
+    roomCode: string;
+    opponentDisplayName: string;
+    opponentDeckName: string;
+    connectionStatus: ConnectionStatus;
+  };
   onClose?: () => void;
   onCollapse?: () => void;
   isCollapsed?: boolean;
@@ -101,6 +109,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   availableOpponentDecks = [],
   isRandomOpponentDeck = false,
   onSelectOpponentDeck,
+  pvpInspectorMeta,
   onClose,
   onCollapse,
   isCollapsed = false,
@@ -256,8 +265,17 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
               </span>
             ) : (
               <span className="flex items-center gap-1 truncate">
-                <Bot className="w-2.5 h-2.5 shrink-0" />
-                <span>Opponent</span>
+                {pvpInspectorMeta ? (
+                  <>
+                    <Users className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">{pvpInspectorMeta.opponentDisplayName}</span>
+                  </>
+                ) : (
+                  <>
+                    <Bot className="w-2.5 h-2.5 shrink-0" />
+                    <span>Opponent</span>
+                  </>
+                )}
               </span>
             )}
           </div>
@@ -295,34 +313,46 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
           )}
         </div>
 
-        {/* AI Battle Deck Selector + Reserved Future Clock Slot */}
+        {/* PvP Room Info OR AI Battle Deck Selector + Reserved Future Clock Slot */}
         <div className="flex items-center gap-1.5 min-w-0">
-          {availableOpponentDecks.length > 0 && (
-            <div className="flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-900/90 border border-slate-800/80 text-[11px] shadow-xs">
-              <div className="flex items-center gap-1 text-slate-400 shrink-0 font-medium font-sans">
-                <Bot className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                <span className="text-[9.5px] uppercase font-bold tracking-wider text-slate-400 font-cinzel">AI:</span>
+          {pvpInspectorMeta ? (
+            <div className="flex-1 min-w-0 flex items-center justify-between gap-1.5 px-2 py-1 rounded-md bg-slate-900/90 border border-sky-500/30 text-[10.5px] shadow-xs">
+              <div className="flex items-center gap-1 text-sky-300 shrink-0 font-cinzel font-bold">
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-mono">{pvpInspectorMeta.roomCode}</span>
               </div>
-              <select
-                value={
-                  isRandomOpponentDeck
-                    ? RANDOM_AI_DECK_OPTION_VALUE
-                    : opponentDeck?.id || availableOpponentDecks[0]?.id || ''
-                }
-                onChange={(e) => onSelectOpponentDeck?.(e.target.value)}
-                className="flex-1 min-w-0 bg-slate-950 text-indigo-200 border border-indigo-500/30 rounded px-1.5 py-0.5 text-[10.5px] font-sans font-medium focus:outline-hidden focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 cursor-pointer transition-colors truncate"
-                title="Select AI opponent battle deck (Random rotates each duel)"
-              >
-                <option value={RANDOM_AI_DECK_OPTION_VALUE} className="bg-slate-950 text-indigo-200 py-1">
-                  Random ({opponentDeck?.name || 'Auto'})
-                </option>
-                {availableOpponentDecks.map((d) => (
-                  <option key={d.id} value={d.id} className="bg-slate-950 text-slate-200 py-1">
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <span className="text-slate-300 truncate font-sans">
+                {pvpInspectorMeta.opponentDisplayName}
+              </span>
             </div>
+          ) : (
+            onSelectOpponentDeck && availableOpponentDecks.length > 0 && (
+              <div className="flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-900/90 border border-slate-800/80 text-[11px] shadow-xs">
+                <div className="flex items-center gap-1 text-slate-400 shrink-0 font-medium font-sans">
+                  <Bot className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <span className="text-[9.5px] uppercase font-bold tracking-wider text-slate-400 font-cinzel">AI:</span>
+                </div>
+                <select
+                  value={
+                    isRandomOpponentDeck
+                      ? RANDOM_AI_DECK_OPTION_VALUE
+                      : opponentDeck?.id || availableOpponentDecks[0]?.id || ''
+                  }
+                  onChange={(e) => onSelectOpponentDeck?.(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-950 text-indigo-200 border border-indigo-500/30 rounded px-1.5 py-0.5 text-[10.5px] font-sans font-medium focus:outline-hidden focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 cursor-pointer transition-colors truncate"
+                  title="Select AI opponent battle deck (Random rotates each duel)"
+                >
+                  <option value={RANDOM_AI_DECK_OPTION_VALUE} className="bg-slate-950 text-indigo-200 py-1">
+                    Random ({opponentDeck?.name || 'Auto'})
+                  </option>
+                  {availableOpponentDecks.map((d) => (
+                    <option key={d.id} value={d.id} className="bg-slate-950 text-slate-200 py-1">
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )
           )}
           <PlayerClockBadge />
         </div>

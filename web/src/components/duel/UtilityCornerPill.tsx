@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  Flag,
+  Globe,
   Layers,
   RotateCcw,
   Sparkles,
@@ -11,6 +13,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import type { VisualMode } from '../../presentation/types.ts';
+import type { ConnectionStatus } from '../../engine/transport.ts';
 
 export interface UtilityCornerPillProps {
   visualMode: VisualMode;
@@ -27,6 +30,10 @@ export interface UtilityCornerPillProps {
   isLogExpanded?: boolean;
   onToggleLogRail?: () => void;
   logCount?: number;
+  isPvpMode?: boolean;
+  pvpConnectionStatus?: ConnectionStatus;
+  onOpenPvpLobby?: () => void;
+  onConcede?: () => void;
   className?: string;
 }
 
@@ -45,10 +52,21 @@ export const UtilityCornerPill: React.FC<UtilityCornerPillProps> = ({
   isLogExpanded,
   onToggleLogRail,
   logCount = 0,
+  isPvpMode = false,
+  pvpConnectionStatus = 'connected',
+  onOpenPvpLobby,
+  onConcede,
   className = ''
 }) => {
   const [isVolumeOpen, setIsVolumeOpen] = useState(false);
+  const [confirmingConcede, setConfirmingConcede] = useState(false);
   const volumePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!confirmingConcede) return;
+    const timer = setTimeout(() => setConfirmingConcede(false), 3000);
+    return () => clearTimeout(timer);
+  }, [confirmingConcede]);
 
   useEffect(() => {
     if (!isVolumeOpen) return;
@@ -210,16 +228,75 @@ export const UtilityCornerPill: React.FC<UtilityCornerPillProps> = ({
         </button>
       )}
 
-      {/* Restart Match */}
-      <button
-        type="button"
-        onClick={onRestart}
-        title="Restart Duel"
-        aria-label="Restart Duel"
-        className="flex items-center justify-center p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer"
-      >
-        <RotateCcw className="w-3 h-3" />
-      </button>
+      {/* PvP Online Mode Trigger / Live Connection Pill */}
+      {isPvpMode ? (
+        <span
+          data-testid="pvp-connection-pill"
+          className={`flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-mono font-bold ${
+            pvpConnectionStatus === 'connected'
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+              : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+          }`}
+          title={`Online PvP (${pvpConnectionStatus})`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              pvpConnectionStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+            }`}
+          />
+          <span>PvP</span>
+        </span>
+      ) : (
+        onOpenPvpLobby && (
+          <button
+            type="button"
+            data-testid="open-pvp-lobby-btn"
+            onClick={onOpenPvpLobby}
+            title="Play Online PvP Room"
+            aria-label="Online PvP"
+            className="flex items-center gap-1 px-2 py-1 rounded-full bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 transition-colors cursor-pointer"
+          >
+            <Globe className="w-3 h-3" />
+            <span className="font-cinzel font-bold text-[10px]">PvP</span>
+          </button>
+        )
+      )}
+
+      {/* Concede (PvP) or Restart Match (AI) */}
+      {isPvpMode && onConcede ? (
+        <button
+          type="button"
+          data-testid="pvp-concede-btn"
+          onClick={() => {
+            if (!confirmingConcede) {
+              setConfirmingConcede(true);
+              return;
+            }
+            setConfirmingConcede(false);
+            onConcede();
+          }}
+          title={confirmingConcede ? 'Click again to confirm concede' : 'Concede Duel'}
+          aria-label={confirmingConcede ? 'Confirm Concede' : 'Concede Duel'}
+          className={`flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-cinzel font-bold transition-colors cursor-pointer ${
+            confirmingConcede
+              ? 'bg-rose-600 border-rose-400 text-white'
+              : 'bg-slate-900 hover:bg-rose-950/50 border-slate-800 text-slate-300 hover:text-rose-300'
+          }`}
+        >
+          <Flag className="w-3 h-3" />
+          {confirmingConcede && <span>Confirm?</span>}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onRestart}
+          title="Restart Duel"
+          aria-label="Restart Duel"
+          className="flex items-center justify-center p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer"
+        >
+          <RotateCcw className="w-3 h-3" />
+        </button>
+      )}
     </div>
   );
 };

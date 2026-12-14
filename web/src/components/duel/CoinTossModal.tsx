@@ -1,6 +1,6 @@
 import React from 'react';
 import { m } from 'motion/react';
-import { Coins, Sparkles, User, Bot } from 'lucide-react';
+import { Coins, Sparkles, User, Bot, Globe } from 'lucide-react';
 import type { CoinTossOutcome } from '../../engine/coinToss';
 import type { PlayerId } from '../../engine/types';
 
@@ -9,13 +9,15 @@ interface CoinTossModalProps {
   outcome: CoinTossOutcome | null;
   isFlipping: boolean;
   onResolve: (headsChoice?: PlayerId) => void;
+  onOpenPvpLobby?: () => void;
 }
 
 export const CoinTossModal: React.FC<CoinTossModalProps> = ({
   isOpen,
   outcome,
   isFlipping,
-  onResolve
+  onResolve,
+  onOpenPvpLobby
 }) => {
   if (!isOpen || !outcome) return null;
 
@@ -134,6 +136,18 @@ export const CoinTossModal: React.FC<CoinTossModalProps> = ({
               </button>
             )}
           </div>
+        )}
+
+        {onOpenPvpLobby && (
+          <button
+            type="button"
+            data-testid="coin-toss-pvp-btn"
+            onClick={onOpenPvpLobby}
+            className="w-full pt-2 border-t border-slate-800/90 flex items-center justify-center gap-1.5 text-[11px] font-cinzel font-bold text-sky-300 hover:text-sky-200 transition-colors cursor-pointer"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Or Play Online PvP Room</span>
+          </button>
         )}
       </div>
     </div>

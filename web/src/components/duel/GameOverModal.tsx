@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Skull, RotateCcw, Swords, Shield, Layers, Eye, History } from 'lucide-react';
+import { Trophy, Skull, RotateCcw, Swords, Shield, Layers, Eye, History, LogOut } from 'lucide-react';
 import type { GameState, PlayerId } from '../../engine/types';
 
 interface GameOverModalProps {
@@ -7,7 +7,9 @@ interface GameOverModalProps {
   winner: PlayerId | null;
   state: GameState;
   localSeat?: PlayerId;
+  isPvpMode?: boolean;
   onRestart: () => void;
+  onLeavePvpRoom?: () => void;
   onChangeDecks?: () => void;
   onSeeBoard?: () => void;
   onViewMatchHistory?: () => void;
@@ -18,7 +20,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   winner,
   state,
   localSeat = 'player',
+  isPvpMode = false,
   onRestart,
+  onLeavePvpRoom,
   onChangeDecks,
   onSeeBoard,
   onViewMatchHistory
@@ -140,22 +144,33 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-          {onChangeDecks && (
+          {isPvpMode && onLeavePvpRoom ? (
             <button
               type="button"
-              onClick={onChangeDecks}
-              className="w-full sm:w-1/2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors"
+              onClick={onLeavePvpRoom}
+              className="w-full sm:w-1/2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors cursor-pointer"
             >
-              <Layers className="w-4 h-4 text-amber-400" />
-              <span>Change Decks</span>
+              <LogOut className="w-4 h-4 text-rose-400" />
+              <span>Leave Room</span>
             </button>
+          ) : (
+            onChangeDecks && (
+              <button
+                type="button"
+                onClick={onChangeDecks}
+                className="w-full sm:w-1/2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors cursor-pointer"
+              >
+                <Layers className="w-4 h-4 text-amber-400" />
+                <span>Change Decks</span>
+              </button>
+            )
           )}
 
           <button
             type="button"
             onClick={onRestart}
             className={`w-full ${
-              onChangeDecks ? 'sm:w-1/2' : ''
+              (isPvpMode && onLeavePvpRoom) || (!isPvpMode && onChangeDecks) ? 'sm:w-1/2' : ''
             } flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black font-cinzel tracking-wider shadow-lg transition-all cursor-pointer ${
               isPlayerWinner
                 ? 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 shadow-amber-500/30'
@@ -163,7 +178,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             }`}
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Play Again</span>
+            <span>{isPvpMode ? 'Rematch' : 'Play Again'}</span>
           </button>
         </div>
       </div>

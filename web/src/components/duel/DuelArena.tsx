@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
-import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History } from 'lucide-react';
+import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History, Users, Flag } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
 import type { Deck, CardDefinition } from '../../types/card';
 import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
@@ -11,7 +11,19 @@ import {
 } from '../../engine/coinToss';
 import { step } from '../../engine/reducer';
 import { isSeatHuman } from '../../engine/interactionHelpers';
-import type { MatchTransport } from '../../engine/transport';
+import type { ConnectionStatus, MatchTransport } from '../../engine/transport';
+import {
+  clearStoredPvpSession,
+  createSseMatchTransport,
+  loadStoredPvpSession,
+  pvpApi,
+  saveStoredPvpSession,
+  type PvpRoomViewPayload,
+  type SsePvpTransport,
+  type StoredPvpSession
+} from '../../utils/pvpClient.ts';
+import { ApiError } from '../../utils/apiClient.ts';
+import { PvpLobbyModal } from '../pvp/PvpLobbyModal.tsx';
 import { getAiAction } from '../../engine/ai';
 import {
   canPayManaCost,
@@ -86,6 +98,20 @@ import { getPrimaryCivilization } from '../../utils/deckStats.ts';
 
 const LazyThreeVfxStage = React.lazy(() => import('../../vfx/ThreeVfxStage.tsx'));
 
+export interface PvpMatchMetadata {
+  roomCode: string;
+  seat: PlayerId;
+  localDisplayName: string;
+  opponentDisplayName: string;
+  localDeckName: string;
+  opponentDeckName: string;
+  localDeck?: Deck | null;
+  connectionStatus: ConnectionStatus;
+  onConcede: () => void;
+  onRematch: () => void;
+  onLeaveRoom: () => void;
+}
+
 interface DuelArenaProps {
   activeDeck: Deck;
   savedDecks?: Deck[];
@@ -93,6 +119,10 @@ interface DuelArenaProps {
   cardMap?: Map<string, CardDefinition>;
   isTabActive?: boolean;
   transport?: MatchTransport;
+  initialRoomCode?: string | null;
+  pvpMeta?: PvpMatchMetadata;
+  externalToast?: { id: number; text: string } | null;
+  onOpenPvpLobby?: () => void;
   onNavigateToBuilder?: () => void;
   onNavigateToMatchHistory?: () => void;
   /**
@@ -129,13 +159,16 @@ const arenaReducer = (currentState: GameState, action: ArenaAction): GameState =
   return step(currentState, action as GameAction);
 };
 
-export const DuelArena: React.FC<DuelArenaProps> = ({
+const DuelArenaCore: React.FC<DuelArenaProps> = ({
   activeDeck,
   savedDecks,
   presetDecks,
   cardMap,
   isTabActive = true,
   transport,
+  pvpMeta,
+  externalToast,
+  onOpenPvpLobby,
   onNavigateToBuilder,
   onNavigateToMatchHistory,
   pendingRematchDeckName,
@@ -385,8 +418,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   useEffect(() => {
     if (state.winner !== null && !recordedMatchRef.current) {
       recordedMatchRef.current = true;
-      const localDeckName = localSeat === 'player' ? selectedPlayerDeck.name : selectedOpponentDeck.name;
-      const remoteDeckName = localSeat === 'player' ? selectedOpponentDeck.name : selectedPlayerDeck.name;
+      const localDeckName = pvpMeta
+        ? pvpMeta.localDeckName
+        : localSeat === 'player'
+        ? selectedPlayerDeck.name
+        : selectedOpponentDeck.name;
+      const remoteDeckName = pvpMeta
+        ? pvpMeta.opponentDeckName
+        : localSeat === 'player'
+        ? selectedOpponentDeck.name
+        : selectedPlayerDeck.name;
       const record = buildMatchRecord(
         state,
         localDeckName,
@@ -396,11 +437,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       );
       recordMatch(record);
       if (authStatus === 'authed') {
-        const primaryCivDeck = localSeat === 'player' ? selectedPlayerDeck : selectedOpponentDeck;
+        const primaryCivDeck = pvpMeta?.localDeck
+          ? pvpMeta.localDeck
+          : localSeat === 'player'
+          ? selectedPlayerDeck
+          : selectedOpponentDeck;
         syncMatchToServer(record, getPrimaryCivilization(primaryCivDeck, cardMap));
       }
     }
-  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, authStatus, cardMap]);
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, authStatus, cardMap, pvpMeta]);
 
   // Resolve a pending rematch deck requested from the Match History tab.
   // Matches by name against available opponent decks; falls back to the first
@@ -478,6 +523,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   }, []);
+
+  useEffect(() => {
+    if (externalToast?.text) {
+      showToast(externalToast.text);
+    }
+  }, [externalToast?.id, externalToast?.text, showToast]);
 
   const handleToggleVisualMode = useCallback(
     (next: VisualMode) => {
@@ -1680,6 +1731,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         availableOpponentDecks={availableOpponentDecks}
         isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
         onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
+        pvpInspectorMeta={
+          pvpMeta
+            ? {
+                roomCode: pvpMeta.roomCode,
+                opponentDisplayName: pvpMeta.opponentDisplayName,
+                opponentDeckName: pvpMeta.opponentDeckName,
+                connectionStatus: pvpMeta.connectionStatus
+              }
+            : undefined
+        }
       />
 
       {/* Center Column Wrapper: Playmat, Trauma Shake, Lazy Three.js VFX Stage & Anime Cut-Ins */}
@@ -1770,6 +1831,29 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {pvpMeta ? (
+              <button
+                type="button"
+                onClick={pvpMeta.onConcede}
+                title="Concede PvP Duel"
+                aria-label="Concede Duel"
+                className="p-1 rounded-md bg-rose-950/60 border border-rose-500/40 text-rose-300 cursor-pointer shrink-0"
+              >
+                <Flag className="w-3 h-3" />
+              </button>
+            ) : (
+              onOpenPvpLobby && (
+                <button
+                  type="button"
+                  onClick={onOpenPvpLobby}
+                  title="Play Online PvP"
+                  aria-label="Online PvP"
+                  className="px-1.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[9.5px] font-cinzel font-bold cursor-pointer shrink-0"
+                >
+                  PvP
+                </button>
+              )
+            )}
             <button
               type="button"
               onClick={() => handleToggleVisualMode(visualMode === 'lite' ? 'drama' : 'lite')}
@@ -1837,9 +1921,17 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           {/* Desktop Top Strip: Opponent HUD & Clock (L) | Opponent Hand (Center) | Floating Utility Pill (R) */}
           <div className="w-full flex items-center justify-between gap-2 min-w-0">
             <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-800/80 shrink-0">
-              <Bot className="w-3 h-3 text-rose-400 shrink-0" />
-              <span className="text-[10px] font-cinzel font-bold text-slate-300 max-w-[110px] truncate">
-                {localSeat === 'player' ? selectedOpponentDeck.name : selectedPlayerDeck.name}
+              {pvpMeta ? (
+                <Users className="w-3 h-3 text-sky-400 shrink-0" />
+              ) : (
+                <Bot className="w-3 h-3 text-rose-400 shrink-0" />
+              )}
+              <span className="text-[10px] font-cinzel font-bold text-slate-300 max-w-[130px] truncate">
+                {pvpMeta
+                  ? `${pvpMeta.opponentDisplayName} (${pvpMeta.opponentDeckName})`
+                  : localSeat === 'player'
+                  ? selectedOpponentDeck.name
+                  : selectedPlayerDeck.name}
               </span>
               <PlayerClockBadge className="!min-w-[48px] !py-0 !text-[9.5px]" />
             </div>
@@ -1878,6 +1970,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               isLogExpanded={isDesktopLogExpanded}
               onToggleLogRail={() => setIsDesktopLogExpanded((e) => !e)}
               logCount={state.actionLog.length}
+              isPvpMode={Boolean(pvpMeta)}
+              pvpConnectionStatus={pvpMeta?.connectionStatus}
+              onOpenPvpLobby={onOpenPvpLobby}
+              onConcede={pvpMeta?.onConcede}
             />
           </div>
 
@@ -2287,6 +2383,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         isAutoPlayOpponent={isAutoPlayOpponent}
         onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
         onRestart={handleRestart}
+        onConcede={pvpMeta?.onConcede}
+        onLeavePvpRoom={pvpMeta?.onLeaveRoom}
         onExit={onNavigateToBuilder}
         onInspectCard={handleInspectCard}
         onHoverCard={handleHoverCard}
@@ -2315,6 +2413,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 availableOpponentDecks={availableOpponentDecks}
                 isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
                 onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
+                pvpInspectorMeta={
+                  pvpMeta
+                    ? {
+                        roomCode: pvpMeta.roomCode,
+                        opponentDisplayName: pvpMeta.opponentDisplayName,
+                        opponentDeckName: pvpMeta.opponentDeckName,
+                        connectionStatus: pvpMeta.connectionStatus
+                      }
+                    : undefined
+                }
                 onClose={() => setActiveDrawer('none')}
               />
             </div>
@@ -2333,6 +2441,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   handleRestart();
                   setActiveDrawer('none');
                 }}
+                onConcede={
+                  pvpMeta
+                    ? () => {
+                        pvpMeta.onConcede();
+                        setActiveDrawer('none');
+                      }
+                    : undefined
+                }
+                onLeavePvpRoom={
+                  pvpMeta
+                    ? () => {
+                        pvpMeta.onLeaveRoom();
+                        setActiveDrawer('none');
+                      }
+                    : undefined
+                }
                 onExit={onNavigateToBuilder}
                 onInspectCard={(c) => {
                   handleInspectCard(c);
@@ -2381,7 +2505,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         winner={state.winner}
         state={state}
         localSeat={localSeat}
-        onRestart={handleRestart}
+        isPvpMode={Boolean(pvpMeta)}
+        onRestart={pvpMeta ? pvpMeta.onRematch : handleRestart}
+        onLeavePvpRoom={pvpMeta?.onLeaveRoom}
         onChangeDecks={onNavigateToBuilder}
         onSeeBoard={() => setInspectingFinishedBoard(true)}
         onViewMatchHistory={onNavigateToMatchHistory}
@@ -2415,11 +2541,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           )}
           <button
             type="button"
-            onClick={handleRestart}
+            onClick={pvpMeta ? pvpMeta.onRematch : handleRestart}
             className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Play Again
+            {pvpMeta ? 'Rematch' : 'Play Again'}
           </button>
         </div>
       )}
@@ -2542,6 +2668,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         outcome={coinToss?.outcome ?? null}
         isFlipping={coinToss?.isFlipping ?? false}
         onResolve={handleResolveCoinToss}
+        onOpenPvpLobby={onOpenPvpLobby}
       />
 
       {/* Floating Attack vs $tap Choice Bar */}
@@ -2748,6 +2875,339 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         </div>
       </LazyMotion>
     </MotionConfig>
+  );
+};
+
+export const DuelArena: React.FC<DuelArenaProps> = (props) => {
+  const { user: authUser } = useAuth();
+  const [pvpTransport, setPvpTransport] = useState<SsePvpTransport | null>(null);
+  const [pvpPayload, setPvpPayload] = useState<PvpRoomViewPayload | null>(null);
+  const [pvpConnStatus, setPvpConnStatus] = useState<ConnectionStatus>('disconnected');
+  const [pvpLocalDeck, setPvpLocalDeck] = useState<Deck | null>(null);
+  const [pvpMatchEpoch, setPvpMatchEpoch] = useState<number>(0);
+  const [isPvpLobbyOpen, setIsPvpLobbyOpen] = useState<boolean>(() =>
+    Boolean(!props.transport && props.initialRoomCode)
+  );
+  const [storedSession, setStoredSession] = useState<StoredPvpSession | null>(() =>
+    props.transport ? null : loadStoredPvpSession()
+  );
+  const [pvpBusy, setPvpBusy] = useState<boolean>(false);
+  const [pvpError, setPvpError] = useState<string | null>(null);
+  const [externalToast, setExternalToast] = useState<{ id: number; text: string } | null>(null);
+
+  const transportRef = useRef<SsePvpTransport | null>(null);
+  const lastRoomStatusRef = useRef<string | null>(null);
+
+  const detachTransport = useCallback((clearSessionStorage: boolean) => {
+    if (transportRef.current) {
+      transportRef.current.destroy();
+      transportRef.current = null;
+    }
+    setPvpTransport(null);
+    setPvpPayload(null);
+    setPvpConnStatus('disconnected');
+    setPvpLocalDeck(null);
+    lastRoomStatusRef.current = null;
+    if (clearSessionStorage) {
+      clearStoredPvpSession();
+      setStoredSession(null);
+    }
+  }, []);
+
+  const attachTransport = useCallback(
+    (session: StoredPvpSession, initialPayload: PvpRoomViewPayload, deck?: Deck | null) => {
+      if (transportRef.current) {
+        transportRef.current.destroy();
+      }
+      saveStoredPvpSession(session);
+      setStoredSession(session);
+      if (deck) {
+        setPvpLocalDeck(deck);
+      }
+
+      const nextTransport = createSseMatchTransport({
+        roomCode: session.roomCode,
+        seat: session.seat,
+        seatToken: session.seatToken,
+        initialPayload,
+        onActionError: (msg) => {
+          setExternalToast({ id: Date.now(), text: msg });
+        }
+      });
+
+      transportRef.current = nextTransport;
+      lastRoomStatusRef.current = initialPayload.status;
+      setPvpTransport(nextTransport);
+      setPvpPayload(initialPayload);
+      setPvpConnStatus(nextTransport.connectionStatus);
+
+      if (initialPayload.status === 'IN_PROGRESS' && initialPayload.state) {
+        setPvpMatchEpoch((e) => e + 1);
+        setIsPvpLobbyOpen(false);
+      } else {
+        setIsPvpLobbyOpen(true);
+      }
+
+      nextTransport.subscribeRoom((incoming, nextStatus) => {
+        setPvpPayload(incoming);
+        setPvpConnStatus(nextStatus);
+        const prevStatus = lastRoomStatusRef.current;
+        lastRoomStatusRef.current = incoming.status;
+        if (prevStatus !== 'IN_PROGRESS' && incoming.status === 'IN_PROGRESS' && incoming.state) {
+          setPvpMatchEpoch((e) => e + 1);
+          setIsPvpLobbyOpen(false);
+        } else if (
+          (incoming.status === 'DECK_SELECT' || incoming.status === 'WAITING_FOR_PLAYER') &&
+          prevStatus !== incoming.status
+        ) {
+          setIsPvpLobbyOpen(true);
+        }
+      });
+    },
+    []
+  );
+
+  // Auto-reconnect an existing active PvP session across browser refresh (unless joining a new ?room= link)
+  useEffect(() => {
+    if (props.transport || props.initialRoomCode) return;
+    const saved = loadStoredPvpSession();
+    if (!saved || transportRef.current) return;
+
+    let cancelled = false;
+    setPvpBusy(true);
+    pvpApi
+      .fetchRoomState(saved.roomCode, saved.seatToken)
+      .then((payload) => {
+        if (cancelled) return;
+        attachTransport(saved, payload);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
+          clearStoredPvpSession();
+          setStoredSession(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPvpBusy(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [props.transport, props.initialRoomCode, attachTransport]);
+
+  useEffect(() => {
+    return () => {
+      if (transportRef.current) {
+        transportRef.current.destroy();
+        transportRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCreateRoom = useCallback(
+    async (displayName: string) => {
+      setPvpBusy(true);
+      setPvpError(null);
+      try {
+        const res = await pvpApi.createRoom(displayName);
+        const session: StoredPvpSession = {
+          roomCode: res.roomCode,
+          seat: res.seat,
+          seatToken: res.seatToken,
+          displayName
+        };
+        const initialPayload: PvpRoomViewPayload = {
+          roomCode: res.roomCode,
+          seat: res.seat,
+          seq: res.seq,
+          status: res.room.status,
+          room: res.room,
+          state: null
+        };
+        attachTransport(session, initialPayload);
+      } catch (err) {
+        setPvpError(err instanceof Error ? err.message : 'Unable to create room.');
+      } finally {
+        setPvpBusy(false);
+      }
+    },
+    [attachTransport]
+  );
+
+  const handleJoinRoom = useCallback(
+    async (roomCode: string, displayName: string) => {
+      setPvpBusy(true);
+      setPvpError(null);
+      try {
+        const res = await pvpApi.joinRoom(roomCode, displayName);
+        const session: StoredPvpSession = {
+          roomCode: res.roomCode,
+          seat: res.seat,
+          seatToken: res.seatToken,
+          displayName
+        };
+        const initialPayload: PvpRoomViewPayload = {
+          roomCode: res.roomCode,
+          seat: res.seat,
+          seq: res.seq,
+          status: res.room.status,
+          room: res.room,
+          state: null
+        };
+        attachTransport(session, initialPayload);
+      } catch (err) {
+        setPvpError(err instanceof Error ? err.message : 'Unable to join room.');
+      } finally {
+        setPvpBusy(false);
+      }
+    },
+    [attachTransport]
+  );
+
+  const handleReconnectStored = useCallback(async () => {
+    if (!storedSession) return;
+    setPvpBusy(true);
+    setPvpError(null);
+    try {
+      const payload = await pvpApi.fetchRoomState(storedSession.roomCode, storedSession.seatToken);
+      attachTransport(storedSession, payload);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
+        clearStoredPvpSession();
+        setStoredSession(null);
+      }
+      setPvpError(err instanceof Error ? err.message : 'Unable to reconnect to previous room.');
+    } finally {
+      setPvpBusy(false);
+    }
+  }, [storedSession, attachTransport]);
+
+  const handleSetReady = useCallback(
+    async (deck: Deck | null, ready: boolean) => {
+      const t = transportRef.current;
+      if (!t) return;
+      setPvpBusy(true);
+      setPvpError(null);
+      try {
+        if (ready && deck) {
+          setPvpLocalDeck(deck);
+          const cur = loadStoredPvpSession();
+          if (cur) {
+            saveStoredPvpSession({ ...cur, deckId: deck.id, deckName: deck.name });
+          }
+        }
+        await t.setReady(deck, ready);
+      } catch (err) {
+        setPvpError(err instanceof Error ? err.message : 'Failed to update ready state.');
+      } finally {
+        setPvpBusy(false);
+      }
+    },
+    []
+  );
+
+  const handleLeaveRoom = useCallback(() => {
+    detachTransport(true);
+    setIsPvpLobbyOpen(false);
+    setPvpError(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('room')) {
+        url.searchParams.delete('room');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
+  }, [detachTransport]);
+
+  const handleConcedePvp = useCallback(() => {
+    const t = transportRef.current;
+    if (!t) return;
+    void t.dispatch({ type: 'CONCEDE', player: t.localSeat });
+  }, []);
+
+  const handleRematchPvp = useCallback(() => {
+    const t = transportRef.current;
+    if (!t) return;
+    void t.requestRematch().catch((err) => {
+      setExternalToast({
+        id: Date.now(),
+        text: err instanceof Error ? err.message : 'Unable to start rematch.'
+      });
+    });
+  }, []);
+
+  if (props.transport) {
+    return <DuelArenaCore {...props} />;
+  }
+
+  const isActiveOnlineMatch =
+    Boolean(pvpTransport && pvpPayload?.state) &&
+    (pvpPayload?.status === 'IN_PROGRESS' || pvpPayload?.status === 'FINISHED');
+
+  const resolvedPvpMeta: PvpMatchMetadata | undefined =
+    isActiveOnlineMatch && pvpPayload
+      ? (() => {
+          const seat = pvpPayload.seat;
+          const oppSeat: PlayerId = seat === 'player' ? 'opponent' : 'player';
+          return {
+            roomCode: pvpPayload.roomCode,
+            seat,
+            localDisplayName: pvpPayload.room.seats[seat].displayName,
+            opponentDisplayName: pvpPayload.room.seats[oppSeat].displayName,
+            localDeckName: pvpPayload.room.seats[seat].deckName ?? props.activeDeck.name,
+            opponentDeckName: pvpPayload.room.seats[oppSeat].deckName ?? 'Opponent Deck',
+            localDeck: pvpLocalDeck,
+            connectionStatus: pvpConnStatus,
+            onConcede: handleConcedePvp,
+            onRematch: handleRematchPvp,
+            onLeaveRoom: handleLeaveRoom
+          };
+        })()
+      : undefined;
+
+  return (
+    <>
+      <DuelArenaCore
+        key={isActiveOnlineMatch ? `pvp-${pvpMatchEpoch}` : 'local-ai'}
+        {...props}
+        transport={isActiveOnlineMatch ? pvpTransport ?? undefined : undefined}
+        pvpMeta={resolvedPvpMeta}
+        externalToast={externalToast}
+        onOpenPvpLobby={() => {
+          setPvpError(null);
+          setIsPvpLobbyOpen(true);
+        }}
+      />
+
+      <PvpLobbyModal
+        isOpen={isPvpLobbyOpen}
+        onClose={() => {
+          setPvpError(null);
+          setIsPvpLobbyOpen(false);
+        }}
+        defaultDisplayName={authUser?.displayName || authUser?.username || 'Duelist'}
+        activeDeck={props.activeDeck}
+        savedDecks={props.savedDecks ?? []}
+        presetDecks={props.presetDecks ?? []}
+        initialJoinCode={props.initialRoomCode}
+        storedSession={!pvpPayload ? storedSession : null}
+        activeRoomPayload={pvpPayload}
+        connectionStatus={pvpConnStatus}
+        errorMessage={pvpError}
+        isBusy={pvpBusy}
+        onCreateRoom={handleCreateRoom}
+        onJoinRoom={handleJoinRoom}
+        onReconnectStored={handleReconnectStored}
+        onDismissStoredSession={() => {
+          clearStoredPvpSession();
+          setStoredSession(null);
+        }}
+        onSetReady={handleSetReady}
+        onLeaveRoom={handleLeaveRoom}
+      />
+    </>
   );
 };
 

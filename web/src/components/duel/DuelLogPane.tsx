@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
+  Flag,
   RotateCcw,
   Bot,
   ScrollText,
@@ -44,6 +45,8 @@ export interface DuelLogPaneProps {
   isAutoPlayOpponent: boolean;
   onToggleAutoPlay: () => void;
   onRestart: () => void;
+  onConcede?: () => void;
+  onLeavePvpRoom?: () => void;
   onExit?: () => void;
   onInspectCard?: (card: CardDefinition) => void;
   onHoverCard?: (card: CardDefinition | null) => void;
@@ -60,6 +63,8 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
   isAutoPlayOpponent,
   onToggleAutoPlay,
   onRestart,
+  onConcede,
+  onLeavePvpRoom,
   onExit,
   onInspectCard,
   onHoverCard,
@@ -150,32 +155,46 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
           <span className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9px] font-mono font-bold text-amber-300 tabular-nums">
             #{actionLog.length}
           </span>
-          <button
-            type="button"
-            onClick={onToggleAutoPlay}
-            title={isAutoPlayOpponent ? 'AI Auto-Play ON (click to pause)' : 'AI Auto-Play OFF (click to enable)'}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-              isAutoPlayOpponent
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-200'
-            }`}
-          >
-            <Bot className="w-3.5 h-3.5" />
-          </button>
+          {!onConcede && (
+            <button
+              type="button"
+              onClick={onToggleAutoPlay}
+              title={isAutoPlayOpponent ? 'AI Auto-Play ON (click to pause)' : 'AI Auto-Play OFF (click to enable)'}
+              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                isAutoPlayOpponent
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                  : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-200'
+              }`}
+            >
+              <Bot className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <div className="writing-mode-vertical text-[9px] font-cinzel tracking-[0.2em] uppercase text-slate-500 pointer-events-none">
           DUEL LOG
         </div>
         <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onRestart}
-            title="Restart Duel"
-            aria-label="Restart Duel"
-            className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-amber-300 border border-slate-800 transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          {onConcede ? (
+            <button
+              type="button"
+              onClick={onConcede}
+              title="Concede Duel"
+              aria-label="Concede Duel"
+              className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-slate-800 transition-colors cursor-pointer"
+            >
+              <Flag className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRestart}
+              title="Restart Duel"
+              aria-label="Restart Duel"
+              className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-amber-300 border border-slate-800 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </aside>
     );
@@ -202,59 +221,72 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons: Auto-Play, Restart, Exit, Drawer Close */}
+        {/* Action Buttons: Auto-Play/Concede, Restart/Leave, Exit, Drawer Close */}
         <div className="flex items-center gap-1 shrink-0">
-          {/* AI Auto-Play Toggle */}
-          <button
-            type="button"
-            onClick={onToggleAutoPlay}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold transition-all border cursor-pointer ${
-              isAutoPlayOpponent
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-sm hover:bg-emerald-500/25'
-                : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-700/80'
-            }`}
-            title={
-              isAutoPlayOpponent
-                ? 'AI Auto-Play is ON (Click to disable)'
-                : 'AI Auto-Play is OFF (Click to enable)'
-            }
-          >
-            {isAutoPlayOpponent ? (
-              <>
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-                </span>
-                <Bot className="w-3 h-3 text-emerald-400 animate-pulse" />
-                <span className="font-mono text-[10px] whitespace-nowrap">Auto: ON</span>
-              </>
-            ) : (
-              <>
-                <Bot className="w-3 h-3 text-slate-500" />
-                <span className="font-mono text-[10px] whitespace-nowrap">Auto: OFF</span>
-              </>
-            )}
-          </button>
-
-          {/* Restart Match Button */}
-          <button
-            type="button"
-            onClick={onRestart}
-            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-amber-400 border border-slate-700 transition-colors cursor-pointer"
-            title="Restart Duel"
-            aria-label="Restart Duel"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Exit Match Button (if onExit provided) */}
-          {onExit && (
+          {!onConcede && (
             <button
               type="button"
-              onClick={onExit}
+              onClick={onToggleAutoPlay}
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold transition-all border cursor-pointer ${
+                isAutoPlayOpponent
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-sm hover:bg-emerald-500/25'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-700/80'
+              }`}
+              title={
+                isAutoPlayOpponent
+                  ? 'AI Auto-Play is ON (Click to disable)'
+                  : 'AI Auto-Play is OFF (Click to enable)'
+              }
+            >
+              {isAutoPlayOpponent ? (
+                <>
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+                  </span>
+                  <Bot className="w-3 h-3 text-emerald-400 animate-pulse" />
+                  <span className="font-mono text-[10px] whitespace-nowrap">Auto: ON</span>
+                </>
+              ) : (
+                <>
+                  <Bot className="w-3 h-3 text-slate-500" />
+                  <span className="font-mono text-[10px] whitespace-nowrap">Auto: OFF</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {onConcede ? (
+            <button
+              type="button"
+              onClick={onConcede}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-950/50 hover:bg-rose-900/70 text-rose-200 border border-rose-500/40 text-[10px] font-cinzel font-bold cursor-pointer"
+              title="Concede Online Duel"
+              aria-label="Concede Duel"
+            >
+              <Flag className="w-3 h-3" />
+              <span>Concede</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRestart}
+              className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-amber-400 border border-slate-700 transition-colors cursor-pointer"
+              title="Restart Duel"
+              aria-label="Restart Duel"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Leave PvP or Exit Match Button */}
+          {(onLeavePvpRoom || onExit) && (
+            <button
+              type="button"
+              onClick={onLeavePvpRoom ?? onExit}
               className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-red-950/40 text-slate-300 hover:text-red-400 border border-slate-700 hover:border-red-800/50 transition-colors cursor-pointer"
-              title="Exit to Deck Explorer"
-              aria-label="Exit to Deck Explorer"
+              title={onLeavePvpRoom ? 'Leave PvP Room' : 'Exit to Deck Explorer'}
+              aria-label={onLeavePvpRoom ? 'Leave PvP Room' : 'Exit to Deck Explorer'}
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
