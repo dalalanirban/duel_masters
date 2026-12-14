@@ -246,6 +246,29 @@ export function resolvePendingInteractionPlayer(interaction: PendingInteraction)
   return interaction.player;
 }
 
+export const RANDOM_AI_DECK_OPTION_VALUE = '__random__';
+
+/**
+ * Picks a random legal AI opponent deck, optionally excluding the currently selected deck
+ * on restarts when multiple choices exist so Play Again / Restart rotates matchups.
+ */
+export function pickRandomOpponentDeck<T extends { id: string }>(
+  availableDecks: readonly T[],
+  options: { excludeDeckId?: string; rng?: () => number } = {}
+): T | undefined {
+  if (availableDecks.length === 0) return undefined;
+  const { excludeDeckId, rng = Math.random } = options;
+  const candidates =
+    excludeDeckId && availableDecks.length > 1
+      ? availableDecks.filter((deck) => deck.id !== excludeDeckId)
+      : availableDecks;
+  const pool = candidates.length > 0 ? candidates : availableDecks;
+  const raw = rng();
+  const clamped = Number.isFinite(raw) ? Math.min(0.999999999999, Math.max(0, raw)) : 0;
+  const index = Math.floor(clamped * pool.length);
+  return pool[index] ?? pool[0];
+}
+
 /**
  * Returns true iff the AI driver should execute an automatic step for `state`.
  * Crucial: when an AI action pauses for a human prompt (e.g. Static Warp defender keep,

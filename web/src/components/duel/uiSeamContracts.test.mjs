@@ -28,6 +28,8 @@ import {
   hasCommonRace,
   isCivilizationOption,
   isRacePickerActionKind,
+  pickRandomOpponentDeck,
+  RANDOM_AI_DECK_OPTION_VALUE,
   resolvePendingInteractionPlayer,
   shouldAiActForState,
   validateZoneSelectionState
@@ -545,6 +547,33 @@ describe('UI Interactive Seam Contracts', () => {
       assert.equal(
         shouldAiActForState(makeBaseState({ activePlayer: 'opponent', winner: 'player' })),
         false
+      );
+    });
+  });
+
+  describe('5. Random Default AI Opponent Deck Helper', () => {
+    it('selects uniformly across available decks and rotates cleanly on restart without repeating', () => {
+      const decks = [
+        { id: 'preset-shobu', name: 'Shobu' },
+        { id: 'preset-kokujo', name: 'Kokujo' },
+        { id: 'preset-hakuoh', name: 'Hakuoh' }
+      ];
+      assert.equal(RANDOM_AI_DECK_OPTION_VALUE, '__random__');
+      assert.equal(pickRandomOpponentDeck([], { rng: () => 0.5 }), undefined);
+      assert.equal(pickRandomOpponentDeck([decks[0]], { excludeDeckId: decks[0].id, rng: () => 0.9 })?.id, 'preset-shobu');
+      assert.equal(pickRandomOpponentDeck(decks, { rng: () => 0 })?.id, 'preset-shobu');
+      assert.equal(pickRandomOpponentDeck(decks, { rng: () => 0.5 })?.id, 'preset-kokujo');
+      assert.equal(pickRandomOpponentDeck(decks, { rng: () => 0.99 })?.id, 'preset-hakuoh');
+      assert.equal(pickRandomOpponentDeck(decks, { rng: () => Number.NaN })?.id, 'preset-shobu');
+
+      // Excluding current deck ensures Play Again / Restart rotates cleanly among remaining decks
+      assert.equal(
+        pickRandomOpponentDeck(decks, { excludeDeckId: 'preset-kokujo', rng: () => 0.25 })?.id,
+        'preset-shobu'
+      );
+      assert.equal(
+        pickRandomOpponentDeck(decks, { excludeDeckId: 'preset-kokujo', rng: () => 0.75 })?.id,
+        'preset-hakuoh'
       );
     });
   });

@@ -33,7 +33,12 @@ import {
 import { getSpellTargetRequirement } from '../../engine/targeting';
 import { canCastSpell } from '../../engine/spells';
 import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
-import { resolvePendingInteractionPlayer, shouldAiActForState } from './interactionUiHelpers';
+import {
+  pickRandomOpponentDeck,
+  RANDOM_AI_DECK_OPTION_VALUE,
+  resolvePendingInteractionPlayer,
+  shouldAiActForState
+} from './interactionUiHelpers';
 import {
   getRegisteredCardCatalog,
   getRegisteredCardById,
@@ -207,9 +212,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const [selectedPlayerDeck, setSelectedPlayerDeck] = useState<Deck>(() =>
     isActiveDeckIllegal ? fallbackPresetDeck : defaultPlayerDeck
   );
+  const [opponentDeckSelectionMode, setOpponentDeckSelectionMode] = useState<'random' | 'manual'>('random');
   const [selectedOpponentDeck, setSelectedOpponentDeck] = useState<Deck>(
-    () => availableOpponentDecks[1] ?? availableOpponentDecks[0] ?? resolvedPresetDecks[1]
-  ); // Kokujo Control default
+    () => pickRandomOpponentDeck(availableOpponentDecks) ?? availableOpponentDecks[0] ?? resolvedPresetDecks[1]
+  ); // Random AI deck by default; user can lock or re-randomize via dropdown
 
   // Visual mode, lazy WebGL fallback & procedural audio state
   const supportsWebGL2 = useMemo(() => probeWebGL2(), []);
@@ -368,6 +374,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (!target) return;
 
     setVfxClearSignal((s) => s + 1);
+    setOpponentDeckSelectionMode('manual');
     setSelectedPlayerDeck(defaultPlayerDeck);
     setSelectedOpponentDeck(target);
     setSelectedAttackerId(null);
@@ -706,13 +713,53 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setManaPaymentCandidate(null);
     setInspectedCreature(null);
     setHoveredCreature(null);
-    dispatch({ type: 'RESET_GAME', playerDeck: selectedPlayerDeck, opponentDeck: selectedOpponentDeck });
+    const nextOpponentDeck =
+      opponentDeckSelectionMode === 'random'
+        ? pickRandomOpponentDeck(availableOpponentDecks, { excludeDeckId: selectedOpponentDeck.id }) ??
+          selectedOpponentDeck
+        : selectedOpponentDeck;
+    if (nextOpponentDeck.id !== selectedOpponentDeck.id) {
+      setSelectedOpponentDeck(nextOpponentDeck);
+    }
+    dispatch({ type: 'RESET_GAME', playerDeck: selectedPlayerDeck, opponentDeck: nextOpponentDeck });
     startNewCoinToss();
-  }, [selectedPlayerDeck, selectedOpponentDeck, dispatch, startNewCoinToss]);
+  }, [
+    selectedPlayerDeck,
+    selectedOpponentDeck,
+    opponentDeckSelectionMode,
+    availableOpponentDecks,
+    dispatch,
+    startNewCoinToss
+  ]);
 
   // AI Battle Deck selection handler
   const handleSelectOpponentDeck = useCallback(
     (deckId: string) => {
+      if (deckId === RANDOM_AI_DECK_OPTION_VALUE) {
+        const nextRandomDeck =
+          pickRandomOpponentDeck(availableOpponentDecks, { excludeDeckId: selectedOpponentDeck.id }) ??
+          availableOpponentDecks[0];
+        if (!nextRandomDeck) return;
+        setVfxClearSignal((s) => s + 1);
+        setOpponentDeckSelectionMode('random');
+        setSelectedOpponentDeck(nextRandomDeck);
+        setSelectedAttackerId(null);
+        setSelectedShieldIndices([]);
+        setEvolutionCandidate(null);
+        setSpellCandidate(null);
+        setBlockerArenaSelection(false);
+        setTriggerTargetSelection(null);
+        setManaPaymentCandidate(null);
+        dispatch({
+          type: 'RESET_GAME',
+          playerDeck: selectedPlayerDeck,
+          opponentDeck: nextRandomDeck
+        });
+        startNewCoinToss();
+        showToast(`AI Battle Deck set to Random (${nextRandomDeck.name}). Match restarted.`);
+        return;
+      }
+
       const chosen = availableOpponentDecks.find((d) => d.id === deckId);
       if (!chosen) return;
       const chosenLegality = validateDeckLegality(chosen, { requiredTotalCards: null });
@@ -721,6 +768,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         return;
       }
       setVfxClearSignal((s) => s + 1);
+      setOpponentDeckSelectionMode('manual');
       setSelectedOpponentDeck(chosen);
       setSelectedAttackerId(null);
       setSelectedShieldIndices([]);
@@ -737,7 +785,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       startNewCoinToss();
       showToast(`AI Battle Deck set to: ${chosen.name}. Match restarted.`);
     },
-    [availableOpponentDecks, selectedPlayerDeck, dispatch, startNewCoinToss, showToast]
+    [availableOpponentDecks, selectedPlayerDeck, selectedOpponentDeck.id, dispatch, startNewCoinToss, showToast]
   );
 
   // Switch player's illegal >4-copy deck to a legal preset deck
@@ -1587,6 +1635,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         phase={state.phase}
         opponentDeck={selectedOpponentDeck}
         availableOpponentDecks={availableOpponentDecks}
+        isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
         onSelectOpponentDeck={handleSelectOpponentDeck}
       />
 
@@ -2201,6 +2250,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 phase={state.phase}
                 opponentDeck={selectedOpponentDeck}
                 availableOpponentDecks={availableOpponentDecks}
+                isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
                 onSelectOpponentDeck={handleSelectOpponentDeck}
                 onClose={() => setActiveDrawer('none')}
               />

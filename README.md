@@ -151,7 +151,7 @@ Invoke-RestMethod -Uri http://localhost:8080/api/rankings
 | What | Command (from repo root) | Expected |
 |------|--------------------------|----------|
 | Backend tests | `.\gradlew.bat :backend:test --console=plain` | `BUILD SUCCESSFUL` (62 tests) |
-| Web test sweep | `node --test "web/src/**/*.test.mjs"` | `2,192` pass / `0` fail |
+| Web test sweep | `node --test "web/src/**/*.test.mjs"` | `2,217` pass / `0` fail |
 | Type-check + production build | `npm.cmd --prefix web run build` | `✓ built in ...` with no `error TS` lines |
 
 ### Troubleshooting
@@ -187,12 +187,10 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   - **Ref-Backed Async Presentation Queue:** Decouples canonical `step()` state from sequenced UI beats (`DRAW`, `CHARGE_MANA`, `SUMMON_CREATURE`, `CAST_SPELL`, `EVOLVE`, `DECLARE_ATTACK`, `BLOCK`, `SHIELD_BROKEN`, `SHIELD_TRIGGER`, `CREATURE_DESTROYED`, `GAME_OVER`), supporting `Space` / click fast-forward without click-through and `0ms` instant mana tapping.
   - **Dual Visual Modes:** Auto-selects **Lite** on narrow mobile (`< 1024px`), `prefers-reduced-motion`, or missing WebGL2 (**0 bytes** of `vendor-three` fetched) and **Anime Drama** on desktop WebGL2 (`THREE.GLSL3` summoning portals, energy beams, 3D Fresnel shield shatters, damped `trauma^2` viewport shake, and real-artwork diagonal speed-line Cut-Ins with automatic `webglcontextlost` Lite fallback). Toggle mid-turn via the top utility corner pill.
   - **Procedural Web Audio Engine:** Zero-asset synthesizer with 5 civilization timbre signatures, pre-baked hall reverb, dynamics compressor limiter, staggered multi-break cues, `visibilitychange` suspend/resume, Mute, and squared-curve volume persistence.
-  - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
-- **Verification Suites:**
-  - Full Test Sweep (`2,192` tests / `671` suites across engine, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
+  - **Ergonomic Desktop & Mobile (`390px`) Controls:** Compact corner utility pill, collapsible desktop Inspector (`w-72`) with a random-by-default AI opponent deck selector (`Random` rotation + manual dropdown override) and Duel Log rails (`#N` + high-severity unread badge + `L` / `Escape` shortcuts), Midline Phase CTA anchor, collapsible auto-expanding mobile Mana Strip with drag-to-tap, tap-to-select hand actions, ornate SVG `CardBack` art, and timer-safe `Peek Board` interrupt modals.
 - **Simulation-Backed Master AI & Verification Suites:**
   - **Master AI (`web/src/engine/ai/`):** Anti-cheat hidden-info masking (`maskHiddenInfo.ts`), joint charge-to-main beam search with pass-baseline rejection (`aiPlanner.ts`), lethal & crack-back combat solver (`aiCombat.ts`), and card/board evaluator (`aiEvaluator.ts`), achieving a **76.0% (`38-12`)** mirrored win rate against the legacy heuristic baseline (`avg 3.22ms` latency).
-  - Full Test Sweep (`2,179` tests / `670` suites across engine, AI tactical contracts, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
+  - Full Test Sweep (`2,217` tests / `679` suites across engine, AI tactical contracts, data, presentation, audio, VFX, utils, and UI seam contracts covering DM-01–DM-12 Sweeps #1–#4): `node --test "web/src/**/*.test.mjs"`
   - Mirrored 50-Game AI Benchmark: `node scripts/benchmark_ai.mjs`
   - Strict 890-Unique-Card Effect Audit (`LIKELY_MISSING: 0`): `node scripts/audit_card_effects.mjs --strict`
   - TypeScript & Production Build (isolated `vendor-three` split): `npm --prefix web run build`
