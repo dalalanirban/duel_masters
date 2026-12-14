@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CardDefinition, Civilization, Deck } from '../../types/card';
-import type { CreatureInstance, GameState } from '../../engine/types';
+import type { CreatureInstance, GameState, PlayerId } from '../../engine/types';
 import { isSurvivor, getSurvivorSharedAbilities } from '../../engine/effects';
 import {
   getCreatureBreakerCount,
@@ -37,6 +37,7 @@ export interface CardInspectorPaneProps {
   friendlyBattleZone?: CreatureInstance[];
   turn: number;
   activePlayer: 'player' | 'opponent';
+  localSeat?: PlayerId;
   phase: string;
   opponentDeck?: Deck;
   availableOpponentDecks?: Deck[];
@@ -94,6 +95,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   friendlyBattleZone = [],
   turn,
   activePlayer,
+  localSeat = 'player',
   phase,
   opponentDeck,
   availableOpponentDecks = [],
@@ -104,7 +106,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   isCollapsed = false,
   className = ''
 }) => {
-  const isPlayerTurn = activePlayer === 'player';
+  const isPlayerTurn = activePlayer === localSeat;
   const phaseInfo = getPhaseBadgeInfo(phase);
 
   if (isCollapsed) {

@@ -51,5 +51,9 @@ export {
 // Master Reducer
 export * from './reducer.ts';
 
+// PvP Authoritative Masking & Transport Seam
+export * from './networkMask.ts';
+export * from './transport.ts';
+
 // Intelligent AI Player Agent
 export * from './ai.ts';

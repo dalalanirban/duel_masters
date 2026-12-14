@@ -6,6 +6,7 @@ interface GameOverModalProps {
   isOpen: boolean;
   winner: PlayerId | null;
   state: GameState;
+  localSeat?: PlayerId;
   onRestart: () => void;
   onChangeDecks?: () => void;
   onSeeBoard?: () => void;
@@ -16,6 +17,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   isOpen,
   winner,
   state,
+  localSeat = 'player',
   onRestart,
   onChangeDecks,
   onSeeBoard,
@@ -23,9 +25,10 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 }) => {
   if (!isOpen || !winner) return null;
 
-  const isPlayerWinner = winner === 'player';
-  const playerShields = state.players.player.shields.filter((s) => !s.isBroken).length;
-  const oppShields = state.players.opponent.shields.filter((s) => !s.isBroken).length;
+  const remoteSeat: PlayerId = localSeat === 'player' ? 'opponent' : 'player';
+  const isPlayerWinner = winner === localSeat;
+  const playerShields = state.players[localSeat].shields.filter((s) => !s.isBroken).length;
+  const oppShields = state.players[remoteSeat].shields.filter((s) => !s.isBroken).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true">
@@ -100,7 +103,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               <Swords className="w-3 h-3 text-emerald-400" /> Creatures
             </span>
             <span className="text-lg font-cinzel font-bold text-white mt-0.5">
-              {state.players.player.battleZone.length}
+              {state.players[localSeat].battleZone.length}
             </span>
           </div>
         </div>

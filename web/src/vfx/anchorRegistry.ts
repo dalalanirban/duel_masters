@@ -1,3 +1,4 @@
+import type { PlayerId } from '../engine/types.ts';
 import type { PresentationAnchorRef } from '../presentation/types.ts';
 
 export interface MeasuredAnchorRect {
@@ -78,6 +79,11 @@ export class StageAnchorRegistry {
   private cache = new Map<string, MeasuredAnchorRect>();
   private stageWidth = 0;
   private stageHeight = 0;
+  private localSeat: PlayerId = 'player';
+
+  setLocalSeat(seat: PlayerId): void {
+    this.localSeat = seat;
+  }
 
   setContainer(el: HTMLElement | null): void {
     this.container = el;
@@ -125,7 +131,7 @@ export class StageAnchorRegistry {
     this.cache = nextCache;
   }
 
-  resolve(ref?: PresentationAnchorRef): MeasuredAnchorRect | null {
+  resolve(ref?: PresentationAnchorRef, localSeatOverride?: PlayerId): MeasuredAnchorRect | null {
     if (!ref) return null;
     const candidates = getAnchorCandidateIds(ref);
     for (const id of candidates) {
@@ -133,9 +139,10 @@ export class StageAnchorRegistry {
       if (hit) return hit;
     }
     if (this.stageWidth > 0 && this.stageHeight > 0) {
+      const effLocalSeat = localSeatOverride ?? this.localSeat;
       return {
         cx: this.stageWidth * 0.5,
-        cy: ref.player === 'opponent' ? this.stageHeight * 0.25 : this.stageHeight * 0.75,
+        cy: ref.player !== effLocalSeat ? this.stageHeight * 0.25 : this.stageHeight * 0.75,
         width: 80,
         height: 100
       };
@@ -143,8 +150,8 @@ export class StageAnchorRegistry {
     return null;
   }
 
-  resolveOrtho(ref?: PresentationAnchorRef): OrthoAnchorCoords | null {
-    const rect = this.resolve(ref);
+  resolveOrtho(ref?: PresentationAnchorRef, localSeatOverride?: PlayerId): OrthoAnchorCoords | null {
+    const rect = this.resolve(ref, localSeatOverride);
     if (!rect) return null;
     return toOrthoCoords(rect, this.stageHeight);
   }

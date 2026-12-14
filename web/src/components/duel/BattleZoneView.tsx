@@ -34,6 +34,7 @@ interface BattleZoneViewProps {
   opponentState?: PlayerState;
   gameState?: GameState;
   owner: PlayerId;
+  localSeat?: PlayerId;
   turn: number;
   phase: Phase;
   activePlayer: PlayerId;
@@ -64,6 +65,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
   opponentState,
   gameState,
   owner,
+  localSeat = 'player',
   turn,
   phase,
   activePlayer,
@@ -86,8 +88,8 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
   activeBeatEvent = null,
   disableAttackSelection = false
 }) => {
-  const isOpponent = owner === 'opponent';
-  const isPlayerTurn = activePlayer === 'player';
+  const isOpponent = owner !== localSeat;
+  const isPlayerTurn = activePlayer === localSeat;
 
   if (battleZone.length === 0) {
     return (

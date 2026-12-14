@@ -43,7 +43,7 @@ import {
   enforceZeroPowerDestruction,
   searchDeckForCard
 } from './zones.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import {
   collectSpellCastWatcherBuffs,
   commitOrDeferSpellWatcherBuffs,
@@ -408,15 +408,15 @@ export function declareAttack(
       for (const scarab of scarabs) {
         const latestDefState = stateAfterAttackTrigger.players[defendingId];
         if (latestDefState.hand.length === 0) break;
-        if (defendingId === 'player' && stateAfterAttackTrigger.interactiveHuman) {
+        if (isSeatHuman(stateAfterAttackTrigger, defendingId)) {
           stateAfterAttackTrigger = enqueueInteraction(stateAfterAttackTrigger, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: defendingId,
             sourceCardId: scarab.card.id,
             sourceCardName: scarab.card.name,
             actionKind: 'PLAYER_DISCARD_FROM_HAND',
             prompt: `${scarab.card.name}: Discard 1 card from your hand to give ${curDef.card.name} +3000 power until end of turn? (Optional)`,
-            options: buildZoneOptions(stateAfterAttackTrigger, 'player', ['hand']),
+            options: buildZoneOptions(stateAfterAttackTrigger, defendingId, ['hand']),
             minSelections: 0,
             maxSelections: 1,
             contextData: { bubbleScarabDefenderId: curDef.instanceId }
@@ -612,13 +612,12 @@ function resolveMiracleQuestAfterAttack(
   if (brokenByThisAttacker > 0 && drawPerShield > 0) {
     const drawTotal = brokenByThisAttacker * drawPerShield;
     if (
-      activeId === 'player' &&
-      nextState.interactiveHuman &&
+      isSeatHuman(nextState, activeId) &&
       nextState.players[activeId].deck.length > 0
     ) {
       nextState = enqueueInteraction(nextState, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: activeId,
         sourceCardId: 'miracle-quest',
         abilityName: 'Miracle Quest',
         effectType: 'DRAW',
@@ -1025,11 +1024,11 @@ function applyOpponentShieldTriggerWatchers(
 
   // 1. Pokolul: "you may untap this creature" when ST shield was broken by Pokolul itself
   for (const p of pokoluls) {
-    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, watcherOwner)) {
       if (p.isTapped) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: watcherOwner,
           sourceCardId: p.card.id,
           sourceInstanceId: p.instanceId,
           abilityName: p.card.name,
@@ -1059,10 +1058,10 @@ function applyOpponentShieldTriggerWatchers(
     const deckLen = nextState.players[watcherOwner].deck.length;
     if (deckLen === 0) break;
     const drawN = Math.min(2, deckLen);
-    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, watcherOwner)) {
       nextState = enqueueInteraction(nextState, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: watcherOwner,
         sourceCardId: q.card.id,
         sourceInstanceId: q.instanceId,
         abilityName: q.card.name,
@@ -1080,10 +1079,10 @@ function applyOpponentShieldTriggerWatchers(
     const creatureIds = nextState.players[watcherOwner].deck
       .filter((ci) => ci.card.type.includes('Creature'))
       .map((ci) => ci.instanceId);
-    if (watcherOwner === 'player' && nextState.interactiveHuman && creatureIds.length > 0) {
+    if (isSeatHuman(nextState, watcherOwner) && creatureIds.length > 0) {
       nextState = enqueueInteraction(nextState, {
         type: 'DECK_SEARCH',
-        player: 'player',
+        player: watcherOwner,
         sourceCardName: th.card.name,
         filterDescription: 'a Creature',
         validCardInstanceIds: creatureIds,
@@ -1103,10 +1102,10 @@ function applyOpponentShieldTriggerWatchers(
   // 4. Glena Vuele, the Hypnotic: "you may add the top card of your deck to your shields face down"
   for (const g of glenas) {
     if (nextState.players[watcherOwner].deck.length === 0) break;
-    if (watcherOwner === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, watcherOwner)) {
       nextState = enqueueInteraction(nextState, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: watcherOwner,
         sourceCardId: g.card.id,
         sourceInstanceId: g.instanceId,
         abilityName: g.card.name,

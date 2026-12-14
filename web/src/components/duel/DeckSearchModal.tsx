@@ -32,7 +32,10 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
   if (!isOpen || !interaction) return null;
 
   const validIds = new Set(interaction.validCardInstanceIds);
-  const matchingDeckCards = deck.filter((c) => validIds.has(c.instanceId));
+  const matchingDeckCards =
+    interaction.candidateCards !== undefined
+      ? interaction.candidateCards.filter((c) => validIds.has(c.instanceId))
+      : deck.filter((c) => validIds.has(c.instanceId));
 
   const filteredCards = matchingDeckCards.filter((c) => {
     if (!searchFilter.trim()) return true;

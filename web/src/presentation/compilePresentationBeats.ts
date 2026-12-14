@@ -97,12 +97,23 @@ function findNewlyDrawnCards(
 ): Array<{ card: CardInstance; owner: PlayerId }> {
   const drawn: Array<{ card: CardInstance; owner: PlayerId }> = [];
   for (const pid of ['player', 'opponent'] as const) {
-    const prevDeckIds = new Set(prevState.players[pid].deck.map((d) => d.instanceId));
-    const prevHandIds = new Set(prevState.players[pid].hand.map((h) => h.instanceId));
-    for (const h of nextState.players[pid].hand) {
+    const prevDeck = prevState.players[pid].deck;
+    const nextDeck = nextState.players[pid].deck;
+    const prevHand = prevState.players[pid].hand;
+    const nextHand = nextState.players[pid].hand;
+    const prevDeckIds = new Set(prevDeck.map((d) => d.instanceId));
+    const prevHandIds = new Set(prevHand.map((h) => h.instanceId));
+    let matchedCount = 0;
+    for (const h of nextHand) {
       if (!prevHandIds.has(h.instanceId) && prevDeckIds.has(h.instanceId)) {
         drawn.push({ card: h, owner: pid });
+        matchedCount += 1;
       }
+    }
+    // Masked PvP states use opaque positional deck/hand IDs (`masked-deck-*` vs `masked-hand-*`),
+    // so fall back cleanly to net hand gain backed by deck shrinkage when IDs don't match.
+    if (matchedCount === 0 && nextHand.length > prevHand.length && nextDeck.length < prevDeck.length) {
+      drawn.push({ card: nextHand[nextHand.length - 1], owner: pid });
     }
   }
   return drawn;
@@ -170,7 +181,8 @@ function appendRemovalAndWinBeats(
   nextState: GameState,
   boardVisibleState: GameState,
   attackerRef?: PresentationAnchorRef,
-  excludedDestructionIds: Set<string> = new Set()
+  excludedDestructionIds: Set<string> = new Set(),
+  localSeat: PlayerId = 'player'
 ): void {
   const brokenShields = findNewlyBrokenShields(prevState, nextState);
   if (brokenShields.length > 0) {
@@ -208,8 +220,8 @@ function appendRemovalAndWinBeats(
   }
 
   const stCheck = hasNewShieldTrigger(prevState, nextState);
-  // Only reveal pre-decision Shield Trigger for the human player's own shields; opponent ST remains secret until activated (#55)
-  if (stCheck.active && stCheck.card && stCheck.player === 'player') {
+  // Only reveal pre-decision Shield Trigger for the local viewer's own shields; opponent ST remains secret until activated (#55)
+  if (stCheck.active && stCheck.card && stCheck.player === localSeat) {
     beats.push(
       buildBeat(
         {
@@ -300,10 +312,11 @@ function appendRemovalAndWinBeats(
           ? {
               cutIn: {
                 kind: 'FINAL_BLOW',
-                title: winActor === 'player' ? 'DUEL VICTORY!' : 'FINAL BLOW!',
+                title: winActor === localSeat ? 'DUEL VICTORY!' : 'FINAL BLOW!',
                 subtitle: winCard.name,
                 card: winCard,
-                civilizations: getCardCivilizations(winCard)
+                civilizations: getCardCivilizations(winCard),
+                actor: winActor
               }
             }
           : undefined
@@ -320,8 +333,10 @@ function appendRemovalAndWinBeats(
 export function compilePresentationBeats(
   prevState: GameState,
   action: GameAction | { type: string },
-  nextState: GameState
+  nextState: GameState,
+  options: { localSeat?: PlayerId } = {}
 ): PresentationBeat[] {
+  const localSeat: PlayerId = options.localSeat ?? 'player';
   if (
     action.type === 'RESET_GAME' ||
     action.type === 'TOGGLE_MANA_TAP' ||
@@ -444,13 +459,13 @@ export function compilePresentationBeats(
             summonSnapshot,
             isBoss
               ? {
-                  liteDurationOverride: actor === 'opponent' ? 540 : 400,
+                  liteDurationOverride: actor !== localSeat ? 540 : 400,
                   dramaDurationOverride: 780,
                   hitStopOverride: 70,
                   traumaOverride: 0.45,
                   cutIn: {
                     kind: 'BOSS_SUMMON',
-                    title: actor === 'opponent' ? 'OPPONENT SUMMONS!' : 'CREATURE SUMMONED!',
+                    title: actor !== localSeat ? 'OPPONENT SUMMONS!' : 'CREATURE SUMMONED!',
                     subtitle: arrived.card.name,
                     card: arrived.card,
                     civilizations: civs,
@@ -458,11 +473,11 @@ export function compilePresentationBeats(
                   }
                 }
               : {
-                  liteDurationOverride: actor === 'opponent' ? 480 : 320,
+                  liteDurationOverride: actor !== localSeat ? 480 : 320,
                   dramaDurationOverride: 540,
                   cutIn: {
                     kind: 'SUMMON',
-                    title: actor === 'opponent' ? 'OPPONENT SUMMONS' : 'CREATURE SUMMONED',
+                    title: actor !== localSeat ? 'OPPONENT SUMMONS' : 'CREATURE SUMMONED',
                     subtitle: arrived.card.name,
                     card: arrived.card,
                     civilizations: civs,
@@ -477,7 +492,8 @@ export function compilePresentationBeats(
           nextState,
           summonSnapshot,
           { player: actor, zone: 'battleZone', instanceId: arrived.instanceId },
-          evolvedBaitIds
+          evolvedBaitIds,
+          localSeat
         );
         return beats;
       }
@@ -488,7 +504,8 @@ export function compilePresentationBeats(
         nextState,
         prevState,
         { player: actor, zone: 'battleZone', instanceId: arrived.instanceId },
-        evolvedBaitIds
+        evolvedBaitIds,
+        localSeat
       );
       return beats;
     }
@@ -538,11 +555,11 @@ export function compilePresentationBeats(
         preEffectBoardState,
         spellDef
           ? {
-              liteDurationOverride: actor === 'opponent' ? 560 : 400,
+              liteDurationOverride: actor !== localSeat ? 560 : 400,
               dramaDurationOverride: 620,
               cutIn: {
                 kind: 'SPELL_CAST',
-                title: actor === 'opponent' ? 'OPPONENT CASTS SPELL!' : 'SPELL CAST!',
+                title: actor !== localSeat ? 'OPPONENT CASTS SPELL!' : 'SPELL CAST!',
                 subtitle: spellDef.name,
                 card: spellDef,
                 civilizations: spellCivs,
@@ -559,7 +576,8 @@ export function compilePresentationBeats(
       nextState,
       preEffectBoardState,
       undefined,
-      evolvedBaitIds
+      evolvedBaitIds,
+      localSeat
     );
     return beats;
   }
@@ -619,7 +637,8 @@ export function compilePresentationBeats(
           nextState,
           isSpell ? preEffectState : nextState,
           undefined,
-          evolvedBaitIds
+          evolvedBaitIds,
+          localSeat
         );
         return beats;
       }
@@ -730,7 +749,8 @@ export function compilePresentationBeats(
           nextState,
           blockDisplayState,
           attackerId ? { player: actor, zone: 'battleZone', instanceId: attackerId } : undefined,
-          evolvedBaitIds
+          evolvedBaitIds,
+          localSeat
         );
         return beats;
       }
@@ -742,7 +762,8 @@ export function compilePresentationBeats(
       nextState,
       attackDisplayState,
       attackerId ? { player: actor, zone: 'battleZone', instanceId: attackerId } : undefined,
-      evolvedBaitIds
+      evolvedBaitIds,
+      localSeat
     );
     return beats;
   }
@@ -784,7 +805,7 @@ export function compilePresentationBeats(
           blockSnapshot
         )
       );
-      appendRemovalAndWinBeats(beats, prevState, nextState, blockSnapshot, undefined, evolvedBaitIds);
+      appendRemovalAndWinBeats(beats, prevState, nextState, blockSnapshot, undefined, evolvedBaitIds, localSeat);
       return beats;
     }
 
@@ -794,7 +815,8 @@ export function compilePresentationBeats(
       nextState,
       prevState,
       attackerId ? { player: prevState.activePlayer, zone: 'battleZone', instanceId: attackerId } : undefined,
-      evolvedBaitIds
+      evolvedBaitIds,
+      localSeat
     );
     return beats;
   }
@@ -817,6 +839,6 @@ export function compilePresentationBeats(
     );
   }
 
-  appendRemovalAndWinBeats(beats, prevState, nextState, prevState, undefined, evolvedBaitIds);
+  appendRemovalAndWinBeats(beats, prevState, nextState, prevState, undefined, evolvedBaitIds, localSeat);
   return beats;
 }

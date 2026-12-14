@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Layers, Sparkles, Check, X, Maximize2, Search } from 'lucide-react';
 import type { CardDefinition, Civilization } from '../../types/card';
-import type { ZoneKind, ZoneSelectionInteraction } from '../../engine/types';
+import type { PlayerId, ZoneKind, ZoneSelectionInteraction } from '../../engine/types';
 import { CardBack } from './CardBack.tsx';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import {
@@ -16,6 +16,7 @@ import {
 interface ZoneSelectionModalProps {
   isOpen: boolean;
   interaction: ZoneSelectionInteraction | null;
+  localSeat?: PlayerId;
   onConfirm: (selectedIds: string[], selectedRace?: string) => void;
   onInspectCard?: (card: CardDefinition) => void;
 }
@@ -32,6 +33,7 @@ const ZONE_LABELS: Record<ZoneKind, { label: string; badgeClass: string }> = {
 export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
   isOpen,
   interaction,
+  localSeat = 'player',
   onConfirm,
   onInspectCard
 }) => {
@@ -309,7 +311,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                         {zoneMeta.label}
                       </span>
                       <span className="text-[9px] font-mono uppercase text-slate-400">
-                        {opt.owner === 'player' ? 'Yours' : 'Opp'}
+                        {opt.owner === localSeat ? 'Yours' : 'Opp'}
                       </span>
                     </div>
 

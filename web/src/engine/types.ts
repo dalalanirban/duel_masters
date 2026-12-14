@@ -2,6 +2,10 @@ import type { CardDefinition, Civilization, Deck } from '../types/card';
 
 export type PlayerId = 'player' | 'opponent';
 
+export type SeatControlMode = 'human' | 'ai';
+
+export type SeatControlMap = Record<PlayerId, SeatControlMode>;
+
 export type Phase =
   | 'START_OF_TURN'
   | 'DRAW'
@@ -248,6 +252,17 @@ export interface DeckSearchInteraction {
   filterDescription: string;
   validCardInstanceIds: string[];
   destination: 'hand' | 'manaZone' | 'battleZone';
+  /**
+   * Optional sorted list of legal search candidate cards attached during seat masking
+   * so the searching client can render candidates while their full deck remains hidden.
+   */
+  candidateCards?: CardInstance[];
+}
+
+export interface WaitingForOpponentInteraction {
+  type: 'WAITING_FOR_OPPONENT';
+  player: PlayerId;
+  prompt?: string;
 }
 
 export type PendingInteraction =
@@ -257,7 +272,8 @@ export type PendingInteraction =
   | OptionalChoiceInteraction
   | ZoneSelectionInteraction
   | SilentSkillChoiceInteraction
-  | DeckSearchInteraction;
+  | DeckSearchInteraction
+  | WaitingForOpponentInteraction;
 
 export interface SpellWatcherBuff {
   instanceId: string;
@@ -282,6 +298,7 @@ export interface GameState {
   pendingSpellWatcherBuffs?: SpellWatcherBuff[];
   pendingKeptSilentIds?: string[];
   interactiveHuman?: boolean;
+  seatControl?: SeatControlMap;
   extraTurnPlayer?: PlayerId | null;
   pendingBombazarLossFor?: PlayerId | null;
   loseAtEndOfTurn?: PlayerId | null;
@@ -392,6 +409,7 @@ export type GameAction =
       forceTapped?: boolean;
     }
   | { type: 'END_TURN'; player?: PlayerId }
-  | { type: 'START_TURN'; player?: PlayerId };
+  | { type: 'START_TURN'; player?: PlayerId }
+  | { type: 'CONCEDE'; player: PlayerId };
 
 export type { CardDefinition, Deck };

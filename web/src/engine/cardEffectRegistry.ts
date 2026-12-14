@@ -29,7 +29,7 @@ import {
 } from './targeting.ts';
 import { toManaCard } from './mana.ts';
 import { shuffleCards } from './state.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import {
   canPutHandCreatureIntoBZ,
   findAllValidVortexBaitPairs,
@@ -302,16 +302,16 @@ export function putCardFromZoneIntoBZWithBait(
             (a.instanceId === explicitBaitIds[1] && b.instanceId === explicitBaitIds[0])
         );
         if (matched) chosenPair = matched;
-      } else if (pairs.length > 1 && player === 'player' && state.interactiveHuman) {
+      } else if (pairs.length > 1 && isSeatHuman(state, player)) {
         const uniqueBaitIds = new Set(pairs.flatMap(([a, b]) => [a.instanceId, b.instanceId]));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId,
           sourceCardName,
           actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
           prompt: `${sourceCardName}: Choose 2 bait creatures to evolve ${chosenCard.card.name} onto.`,
-          options: buildZoneOptions(state, 'player', ['battleZone'], (o) => uniqueBaitIds.has(o.instanceId)),
+          options: buildZoneOptions(state, player, ['battleZone'], (o) => uniqueBaitIds.has(o.instanceId)),
           minSelections: 2,
           maxSelections: 2,
           contextData: {
@@ -375,16 +375,16 @@ export function putCardFromZoneIntoBZWithBait(
     if (explicitBaitIds && explicitBaitIds.length > 0) {
       const matched = validBaits.find((b) => b.instanceId === explicitBaitIds[0]);
       if (matched) bait = matched;
-    } else if (validBaits.length > 1 && player === 'player' && state.interactiveHuman) {
+    } else if (validBaits.length > 1 && isSeatHuman(state, player)) {
       const validIds = new Set(validBaits.map((b) => b.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId,
         sourceCardName,
         actionKind: 'RAPID_REINCARNATION_EVO_BAIT',
         prompt: `${sourceCardName}: Choose 1 bait creature to evolve ${chosenCard.card.name} onto.`,
-        options: buildZoneOptions(state, 'player', ['battleZone'], (o) => validIds.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['battleZone'], (o) => validIds.has(o.instanceId)),
         minSelections: 1,
         maxSelections: 1,
         contextData: {
@@ -549,7 +549,7 @@ export function resolveDestroyLowestPowerCreature(
     if (exact) return destroyCreature(state, exact.instanceId);
   }
 
-  if (controller === 'player' && state.interactiveHuman) {
+  if (isSeatHuman(state, controller)) {
     const idSet = new Set(pool.map((c) => c.instanceId));
     const opp = getOpponentId(controller);
     const opts = [
@@ -558,7 +558,7 @@ export function resolveDestroyLowestPowerCreature(
     ];
     return enqueueInteraction(state, {
       type: 'ZONE_SELECTION',
-      player: 'player',
+      player: controller,
       sourceCardId: sourceCard.id,
       sourceCardName: sourceCard.name,
       actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -909,10 +909,10 @@ export function resolveSummonWatchersInTriggers(
       wName.includes('marching motherboard') &&
       isCyber
     ) {
-      if (summoningPlayer === 'player' && nextState.interactiveHuman && nextState.players.player.deck.length > 0) {
+      if (isSeatHuman(nextState, summoningPlayer) && nextState.players[summoningPlayer].deck.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: summoningPlayer,
           sourceCardId: w.card.id,
           sourceInstanceId: w.instanceId,
           abilityName: w.card.name,
@@ -941,11 +941,11 @@ export function resolveSummonWatchersInTriggers(
         (c) => !c.isTapped && !isUntargetableByOpponent(c)
       );
       if (untappedOpp.length > 0) {
-        if (summoningPlayer === 'player' && nextState.interactiveHuman) {
+        if (isSeatHuman(nextState, summoningPlayer)) {
           const validIds = new Set(untappedOpp.map((c) => c.instanceId));
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: summoningPlayer,
             sourceCardId: w.card.id,
             sourceCardName: w.card.name,
             actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -966,11 +966,11 @@ export function resolveSummonWatchersInTriggers(
         (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, summoningPlayer)
       );
       if (oppTargets.length > 0) {
-        if (summoningPlayer === 'player' && nextState.interactiveHuman) {
+        if (isSeatHuman(nextState, summoningPlayer)) {
           const validIds = new Set(oppTargets.map((c) => c.instanceId));
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: summoningPlayer,
             sourceCardId: w.card.id,
             sourceCardName: w.card.name,
             actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -1006,15 +1006,15 @@ export function resolveSummonWatchersInTriggers(
       const oppBZ = nextState.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
       const allChoosable = [...oppBZ, ...pS.battleZone];
       if (pS.hand.length > 0 && allChoosable.length > 0) {
-        if (summoningPlayer === 'player' && nextState.interactiveHuman) {
+        if (isSeatHuman(nextState, summoningPlayer)) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: summoningPlayer,
             sourceCardId: w.card.id,
             sourceCardName: w.card.name,
             actionKind: 'PLAYER_DISCARD_FROM_HAND',
             prompt: `${w.card.name}: Discard up to 2 cards from hand to return that many creatures to hand?`,
-            options: buildZoneOptions(nextState, 'player', ['hand']),
+            options: buildZoneOptions(nextState, summoningPlayer, ['hand']),
             minSelections: 0,
             maxSelections: Math.min(2, pS.hand.length),
             contextData: { thenBounceSameCount: true }
@@ -1108,10 +1108,10 @@ export function resolveSummonWatchersInTriggers(
           w.card.rulesText || ''
         )
       ) {
-        if (pid === 'player' && nextState.interactiveHuman && nextState.players.player.deck.length > 0) {
+        if (isSeatHuman(nextState, pid) && nextState.players[pid].deck.length > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'OPTIONAL_CHOICE',
-            player: 'player',
+            player: pid,
             sourceCardId: w.card.id,
             sourceInstanceId: w.instanceId,
             abilityName: w.card.name,
@@ -1174,10 +1174,10 @@ registerCard('recon operation', {
     const oppShields = state.players[opp].shields.filter((s) => !s.isBroken);
     if (oppShields.length === 0) return state;
     const maxPeek = Math.min(3, oppShields.length);
-    if (player === 'player' && state.interactiveHuman) {
+    if (isSeatHuman(state, player)) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SHIELD_PEEK',
@@ -1223,16 +1223,16 @@ registerCard('eldritch poison', {
     );
     if (darkCreatures.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const darkSet = new Set(darkCreatures.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SACRIFICE_BZ',
         prompt: `${card.name}: You may destroy 1 of your Darkness creatures to return a creature from mana zone to hand.`,
-        options: buildZoneOptions(state, 'player', ['battleZone'], (o) => darkSet.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['battleZone'], (o) => darkSet.has(o.instanceId)),
         minSelections: 0,
         maxSelections: 1,
         contextData: { thenManaCreatureToHand: true }
@@ -1279,15 +1279,15 @@ registerCard('ghastly drain', {
   onSpell: (state, player, card, targets) => {
     const unbroken = state.players[player].shields.filter((s) => !s.isBroken);
     if (unbroken.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SHIELD_TO_HAND',
         prompt: `${card.name}: Choose any number of your shields to put into your hand (no Shield Trigger).`,
-        options: buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true }),
+        options: buildZoneOptions(state, player, ['shields'], undefined, { hideCards: true }),
         minSelections: 0,
         maxSelections: unbroken.length,
         contextData: { allowShieldTrigger: false }
@@ -1306,15 +1306,15 @@ registerCard('aurora of reversal', {
     const pS = state.players[player];
     const unbroken = pS.shields.filter((s) => !s.isBroken);
     if (unbroken.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SHIELD_TO_MANA',
         prompt: `${card.name}: Choose any number of your shields to put into your mana zone.`,
-        options: buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true }),
+        options: buildZoneOptions(state, player, ['shields'], undefined, { hideCards: true }),
         minSelections: 0,
         maxSelections: unbroken.length
       });
@@ -1348,15 +1348,15 @@ registerCard('darkpact', {
   onSpell: (state, player, card, targets) => {
     const pS = state.players[player];
     if (pS.manaZone.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+    if (isSeatHuman(state, player) && targets === undefined) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_MANA_TO_GY',
         prompt: `${card.name}: Put any number of cards from mana zone into graveyard, then draw that many cards.`,
-        options: buildZoneOptions(state, 'player', ['manaZone']),
+        options: buildZoneOptions(state, player, ['manaZone']),
         minSelections: 0,
         maxSelections: pS.manaZone.length,
         contextData: { drawPerSelection: true, causedByPlayer: player }
@@ -1387,15 +1387,15 @@ registerCard('mega detonator', {
     const pS = state.players[player];
     const maxN = Math.min(pS.hand.length, pS.battleZone.length);
     if (maxN === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_DISCARD_FROM_HAND',
         prompt: `${card.name}: Discard any number of cards from hand; choose that many creatures to gain Double Breaker.`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, player, ['hand']),
         minSelections: 0,
         maxSelections: maxN,
         contextData: { thenGrantDoubleBreaker: true }
@@ -1513,10 +1513,10 @@ registerCard('scheming hands', {
     const opp = getOpponentId(player);
     const oppS = state.players[opp];
     if (oppS.hand.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_DISCARD_HAND',
@@ -1576,15 +1576,15 @@ registerCard('invincible technology', {
   onSpell: (state, player, card, targets) => {
     const pS = state.players[player];
     if (pS.deck.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+    if (isSeatHuman(state, player) && targets === undefined) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_DECK_TO_HAND_MULTI',
         prompt: `${card.name}: Choose any number of cards from your deck to add to hand (then shuffle deck).`,
-        options: buildZoneOptions(state, 'player', ['deck']),
+        options: buildZoneOptions(state, player, ['deck']),
         minSelections: 0,
         maxSelections: pS.deck.length
       });
@@ -1619,15 +1619,15 @@ registerCard('shock hurricane', {
     const oppChoosable = state.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
     if (pBZ.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_BOUNCE_OWN_FOR_OPP',
         prompt: `${card.name}: Return any number of your creatures to hand, then return up to that many opponent creatures.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, player, ['battleZone']),
         minSelections: 0,
         maxSelections: pBZ.length
       });
@@ -1663,10 +1663,10 @@ registerCard('future slash', {
     const opp = getOpponentId(player);
     const oppS = state.players[opp];
     if (oppS.deck.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_DECK_TO_GY',
@@ -1703,15 +1703,15 @@ registerCard('intense evil', {
   onSpell: (state, player, card, targets) => {
     const pS = state.players[player];
     if (pS.battleZone.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SACRIFICE_BZ',
         prompt: `${card.name}: Destroy any number of your creatures, then draw that many cards.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, player, ['battleZone']),
         minSelections: 0,
         maxSelections: pS.battleZone.length,
         contextData: { drawPerSelection: true }
@@ -1740,11 +1740,11 @@ registerCard("pangaea's will", {
       (c) => !isUntargetableByOpponent(c) && (c.card.isEvolution || c.card.type === 'Evolution Creature')
     );
     if (evoTargets.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const idSet = new Set(evoTargets.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'DE_EVOLVE_TO_MANA',
@@ -1766,14 +1766,14 @@ registerCard('slash charger', {
     const hasOppDeck = state.players[opp].deck.length > 0;
     const hasOwnDeck = state.players[player].deck.length > 0;
     if (!hasOppDeck && !hasOwnDeck) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const opts = [
         ...buildZoneOptions(state, opp, ['deck']),
-        ...buildZoneOptions(state, 'player', ['deck'])
+        ...buildZoneOptions(state, player, ['deck'])
       ];
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SEARCH_DECK_TO_GY',
@@ -1825,10 +1825,10 @@ registerCard('relentless blitz', {
   onSpell: (state, player, card, targets) => {
     const caster = state.players[player];
     const raceOpts = getAllBoardRaces(state);
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',
@@ -1873,10 +1873,10 @@ registerCard('dance of the sproutlings', {
       new Set(handCreatures.flatMap((h) => h.card.races || []))
     );
     const raceOpts = handRaces.length > 0 ? handRaces : getAllBoardRaces(state);
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',
@@ -1917,15 +1917,15 @@ registerCard('rapid reincarnation', {
   onSpell: (state, player, card, targets) => {
     const caster = state.players[player];
     if (caster.battleZone.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'RAPID_REINCARNATION_SACRIFICE',
         prompt: `${card.name}: You may destroy 1 of your creatures, then put a creature from hand costing <= mana into BZ.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, player, ['battleZone']),
         minSelections: 0,
         maxSelections: 1
       });
@@ -1969,21 +1969,21 @@ registerCard('static warp', {
     const cBZ = state.players[player].battleZone;
     const oBZ = state.players[opp].battleZone;
     if (cBZ.length === 0 && oBZ.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && cBZ.length > 0 && !targets?.length) {
+    if (isSeatHuman(state, player) && cBZ.length > 0 && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'STATIC_WARP_KEEP',
         prompt: `${card.name}: Choose 1 of your creatures to keep untapped; tap the rest of the battle zone.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, player, ['battleZone']),
         minSelections: 1,
         maxSelections: 1,
         contextData: { staticWarpCaster: player }
       });
     }
-    if (opp === 'player' && state.interactiveHuman && oBZ.length > 0 && (!targets || targets.length < 2)) {
+    if (isSeatHuman(state, opp) && oBZ.length > 0 && (!targets || targets.length < 2)) {
       const casterPick =
         (targets?.[0] && cBZ.find((c) => c.instanceId === targets[0])?.instanceId) ||
         [...cBZ].sort(
@@ -1994,12 +1994,12 @@ registerCard('static warp', {
         )[0]?.instanceId;
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opp,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'STATIC_WARP_KEEP',
         prompt: `${card.name}: Choose 1 of your creatures to keep untapped; tap the rest of the battle zone.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, opp, ['battleZone']),
         minSelections: 1,
         maxSelections: 1,
         contextData: { staticWarpCaster: player, staticWarpCasterKeepId: casterPick }
@@ -2031,15 +2031,15 @@ registerCard('siren concerto', {
         ]
       };
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
         prompt: `${card.name}: Step 1 — Put 1 card from your mana zone into your hand.`,
-        options: buildZoneOptions(state, 'player', ['manaZone']),
+        options: buildZoneOptions(state, player, ['manaZone']),
         minSelections: 1,
         maxSelections: 1,
         contextData: { thenHandToMana: true }
@@ -2074,18 +2074,18 @@ registerCard('transmogrify', {
     const casterBZ = state.players[player].battleZone;
     const allChoosable = [...choosableOpp, ...casterBZ];
     if (allChoosable.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'TRANSMOGRIFY_DESTROY',
         prompt: `${card.name}: You may destroy a creature; its owner reveals from deck until a non-evolution creature and puts it into play.`,
         options: [
           ...buildZoneOptions(state, opp, ['battleZone'], (o) => oppIds.has(o.instanceId)),
-          ...buildZoneOptions(state, 'player', ['battleZone'])
+          ...buildZoneOptions(state, player, ['battleZone'])
         ],
         minSelections: 0,
         maxSelections: 1
@@ -2121,17 +2121,17 @@ registerCard('soulswap', {
     const allChoosable = [...casterBZ, ...choosableOpp];
     if (allChoosable.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SOULSWAP_BZ_TO_MANA',
         prompt: `${card.name}: You may put 1 creature from battle zone into its owner's mana zone, then put a non-evolution creature from that mana zone into play.`,
         options: [
-          ...buildZoneOptions(state, 'player', ['battleZone']),
+          ...buildZoneOptions(state, player, ['battleZone']),
           ...buildZoneOptions(state, opp, ['battleZone'], (o) => oppIds.has(o.instanceId))
         ],
         minSelections: 0,
@@ -2169,10 +2169,10 @@ registerCard('roulette of ruin', {
       return oppScore !== 0 ? oppScore : a - b;
     });
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'CHOOSE_NUMBER',
@@ -2219,12 +2219,12 @@ registerCard('miraculous plague', {
     let nextState = state;
     const oppBZ = nextState.players[opp].battleZone.filter((c) => !isUntargetableByOpponent(c));
 
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       if (oppBZ.length >= 2) {
         const validSet = new Set(oppBZ.map((c) => c.instanceId));
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'MIRACULOUS_PLAGUE_OPP_CREATURES',
@@ -2241,7 +2241,7 @@ registerCard('miraculous plague', {
       if (oppManaAfter.length >= 2) {
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'MIRACULOUS_PLAGUE_OPP_MANA',
@@ -2340,10 +2340,10 @@ registerCard('cosmic darts', {
       );
     const chooser: PlayerId = meloppeOnBoard ? player : opp;
 
-    if (chooser === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, chooser) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: chooser,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'COSMIC_DARTS_PICK_SHIELD',
@@ -2385,10 +2385,10 @@ registerCard('cosmic darts', {
           ]
         };
       }
-      if (player === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, player)) {
         return enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player,
           sourceCardId: chosenShield.card.id,
           abilityName: card.name,
           effectType: 'CAST_FREE_SPELL',
@@ -2433,10 +2433,10 @@ registerCard("mechadragon's breath", {
       return diff !== 0 ? diff : b - a;
     });
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'CHOOSE_NUMBER',
@@ -2618,16 +2618,16 @@ function registerOwnSacrificeCIP(name: string, maxPower?: number) {
           : pS.battleZone;
       if (candidates.length === 0) return state;
 
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         const idSet = new Set(candidates.map((c) => c.instanceId));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SACRIFICE_BZ',
           prompt: `${creature.card.name}: Choose 1 of your creatures${maxPower ? ` with power ${maxPower} or less` : ''} to destroy.`,
-          options: buildZoneOptions(state, 'player', ['battleZone'], (o) => idSet.has(o.instanceId)),
+          options: buildZoneOptions(state, player, ['battleZone'], (o) => idSet.has(o.instanceId)),
           minSelections: 1,
           maxSelections: 1
         });
@@ -2660,10 +2660,10 @@ registerCard('gigaberos', {
       const sacIds = targets.filter((id) => others.some((o) => o.instanceId === id)).slice(0, 2);
       if (sacIds.length === 2) return destroyCreaturesBatch(state, sacIds);
     }
-    if (player === 'player' && state.interactiveHuman) {
+    if (isSeatHuman(state, player)) {
       return enqueueInteraction(state, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceInstanceId: creature.instanceId,
         abilityName: creature.card.name,
@@ -2700,15 +2700,15 @@ function registerOwnManaToGyCIP(name: string, count: number) {
       const pS = state.players[player];
       const pickN = Math.min(count, pS.manaZone.length);
       if (pickN === 0) return state;
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_MANA_TO_GY',
           prompt: `${creature.card.name}: Choose ${pickN} card(s) in your mana zone to put into your graveyard.`,
-          options: buildZoneOptions(state, 'player', ['manaZone']),
+          options: buildZoneOptions(state, player, ['manaZone']),
           minSelections: pickN,
           maxSelections: pickN
         });
@@ -2920,11 +2920,11 @@ registerCard('craze valkyrie, the drastic', {
       (c) => !isUntargetableByOpponent(c) && canOpponentTapCreature(c, player)
     );
     if (valid.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const idSet = new Set(valid.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -2972,11 +2972,11 @@ registerCard('rimuel, cloudbreak elemental', {
     const count = Math.min(untappedLightMana, valid.length);
     if (count === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const idSet = new Set(valid.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -3036,11 +3036,11 @@ function registerDestroyOppCIP(
       );
       if (valid.length === 0) return state;
 
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         const idSet = new Set(valid.map((c) => c.instanceId));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -3080,18 +3080,18 @@ function registerBounceAnyCIP(name: string) {
       const allChoosable = [...choosableOpp, ...state.players[player].battleZone];
       if (allChoosable.length === 0) return state;
 
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'OPPONENT_BOUNCE_BZ',
           prompt: `${creature.card.name}: You may choose a creature in the battle zone and return it to its owner's hand.`,
           options: [
             ...buildZoneOptions(state, opp, ['battleZone'], (o) => oppIds.has(o.instanceId)),
-            ...buildZoneOptions(state, 'player', ['battleZone'])
+            ...buildZoneOptions(state, player, ['battleZone'])
           ],
           minSelections: 0,
           maxSelections: 1
@@ -3121,16 +3121,16 @@ registerCard('frantic chieftain', {
   onCIP: (state, player, creature, targets) => {
     const valid = state.players[player].battleZone.filter((c) => c.card.manaCost <= 4);
     if (valid.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const idSet = new Set(valid.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_BOUNCE_BZ',
         prompt: `${creature.card.name}: Return 1 of your creatures that costs 4 or less to hand.`,
-        options: buildZoneOptions(state, 'player', ['battleZone'], (o) => idSet.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['battleZone'], (o) => idSet.has(o.instanceId)),
         minSelections: 1,
         maxSelections: 1
       });
@@ -3150,11 +3150,11 @@ registerCard('pouch shell', {
       (c) => !isUntargetableByOpponent(c) && (c.card.isEvolution || c.card.type === 'Evolution Creature')
     );
     if (evos.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const idSet = new Set(evos.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'DE_EVOLVE_TO_GY',
@@ -3174,15 +3174,15 @@ registerCard('phal eega, dawn guardian', {
   onCIP: (state, player, creature, targets) => {
     const valid = state.players[player].graveyard.filter((g) => g.card.type === 'Spell');
     if (valid.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
         prompt: `${creature.card.name}: Return a spell from your graveyard to hand? (Optional)`,
-        options: buildZoneOptions(state, 'player', ['graveyard'], (o) => o.card.type === 'Spell'),
+        options: buildZoneOptions(state, player, ['graveyard'], (o) => o.card.type === 'Spell'),
         minSelections: 0,
         maxSelections: 1
       });
@@ -3287,16 +3287,16 @@ function registerManaReturnCIP(
         };
       }
 
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         const idSet = new Set(matches.map((m) => m.instanceId));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_MANA_RECOVERY',
           prompt: `${creature.card.name}: Return 1 matching card from mana zone to hand${opts.optional ? ' (Optional)' : ''}.`,
-          options: buildZoneOptions(state, 'player', ['manaZone'], (o) => idSet.has(o.instanceId)),
+          options: buildZoneOptions(state, player, ['manaZone'], (o) => idSet.has(o.instanceId)),
           minSelections: opts.optional ? 0 : 1,
           maxSelections: 1
         });
@@ -3336,10 +3336,10 @@ registerCard('midnight crawler', {
     const opp = getOpponentId(player);
     const oppMana = state.players[opp].manaZone;
     if (oppMana.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_MANA_TO_HAND',
@@ -3397,15 +3397,15 @@ registerCard('karate potato', {
   onCIP: (state, player, creature, targets) => {
     const pS = state.players[player];
     if (pS.hand.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_HAND_TO_MANA',
         prompt: `${creature.card.name}: Put up to 2 cards from your hand into mana zone? (Optional)`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, player, ['hand']),
         minSelections: 0,
         maxSelections: Math.min(2, pS.hand.length)
       });
@@ -3451,15 +3451,15 @@ registerCard('hurricane crawler', {
       }
     };
     const pickCount = Math.min(handCount, newMana.length);
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(midState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
         prompt: `${creature.card.name}: Choose ${pickCount} card(s) from your mana zone to put into your hand.`,
-        options: buildZoneOptions(midState, 'player', ['manaZone']),
+        options: buildZoneOptions(midState, player, ['manaZone']),
         minSelections: pickCount,
         maxSelections: pickCount
       });
@@ -3498,10 +3498,10 @@ registerCard('gigandura', {
     const oppS = state.players[opp];
     if (oppS.hand.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'GIGANDURA_HAND_TO_MANA',
@@ -3553,15 +3553,15 @@ function registerOwnShieldToHandCIP(
           creature.card.name
         );
       }
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SHIELD_TO_HAND',
           prompt: `${creature.card.name}: Choose 1 of your shields to put into your hand (${opts.allowShieldTrigger ? 'Shield Trigger active' : 'no Shield Trigger'}).`,
-          options: buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true }),
+          options: buildZoneOptions(state, player, ['shields'], undefined, { hideCards: true }),
           minSelections: 1,
           maxSelections: 1,
           contextData: { allowShieldTrigger: opts.allowShieldTrigger }
@@ -3585,15 +3585,15 @@ registerCard('trenchdive shark', {
   onCIP: (state, player, creature, targets) => {
     const pS = state.players[player];
     if (pS.hand.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'TRENCHDIVE_HAND_TO_SHIELD',
         prompt: `${creature.card.name}: Choose up to 2 cards from hand to add to shields (then put same number of shields to hand).`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, player, ['hand']),
         minSelections: 0,
         maxSelections: Math.min(2, pS.hand.length)
       });
@@ -3638,14 +3638,14 @@ registerCard('ularus, punishment elemental', {
     ];
     if (faceDownIds.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const opts = [
         ...buildZoneOptions(state, opp, ['shields'], (o) => faceDownIds.includes(o.instanceId), { hideCards: true }),
-        ...buildZoneOptions(state, 'player', ['shields'], (o) => faceDownIds.includes(o.instanceId), { hideCards: true })
+        ...buildZoneOptions(state, player, ['shields'], (o) => faceDownIds.includes(o.instanceId), { hideCards: true })
       ];
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'TURN_SHIELD_FACE_UP',
@@ -3773,15 +3773,15 @@ registerCard('telitol, the explorer', {
   onCIP: (state, player, creature) => {
     const shields = state.players[player].shields.filter((s) => !s.isBroken);
     if (shields.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman) {
+    if (isSeatHuman(state, player)) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SHIELD_PEEK',
         prompt: `${creature.card.name}: Look at your shields? (Optional)`,
-        options: buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: false }),
+        options: buildZoneOptions(state, player, ['shields'], undefined, { hideCards: false }),
         minSelections: 0,
         maxSelections: shields.length
       });
@@ -3846,10 +3846,10 @@ registerCard('aqua strummer', {
     const count = Math.min(5, pS.deck.length);
     if (count === 0) return state;
     const topCards = pS.deck.slice(0, count);
-    if (player === 'player' && state.interactiveHuman) {
+    if (isSeatHuman(state, player)) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'REORDER_TOP_N',
@@ -3857,7 +3857,7 @@ registerCard('aqua strummer', {
         options: topCards.map((c) => ({
           instanceId: c.instanceId,
           zone: 'deck' as const,
-          owner: 'player' as const,
+          owner: player,
           card: c.card,
           label: c.card.name
         })),
@@ -3879,10 +3879,10 @@ registerCard('aqua strummer', {
 registerCard('petrova, channeler of suns', {
   onCIP: (state, player, creature, targets) => {
     const raceOpts = getAllBoardRaces(state, 'mechadelsol');
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'CIP_CHOOSE_RACE',
@@ -3962,10 +3962,10 @@ registerCard('lucky ball', {
     const opp = getOpponentId(player);
     const oppShields = state.players[opp].shields.filter((s) => !s.isBroken).length;
     if (oppShields > 3) return state;
-    if (player === 'player' && state.interactiveHuman && state.players[player].deck.length > 0) {
+    if (isSeatHuman(state, player) && state.players[player].deck.length > 0) {
       return enqueueInteraction(state, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceInstanceId: creature.instanceId,
         abilityName: creature.card.name,
@@ -4004,10 +4004,10 @@ registerCard('estol, vizier of aqua', {
     let nextState = addShieldFromDeck(state, player, 1);
     const oppShields = nextState.players[opp].shields.filter((s) => !s.isBroken);
     if (oppShields.length > 0) {
-      if (player === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, player)) {
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SHIELD_PEEK',
@@ -4057,11 +4057,11 @@ registerCard('galek, the shadow warrior', {
         !isUntargetableByOpponent(c) &&
         hasCreatureBlocker(c, oppBZ, pBZ, state.players[opp])
     );
-    if (player === 'player' && state.interactiveHuman && blockers.length > 0 && !targets?.length) {
+    if (isSeatHuman(state, player) && blockers.length > 0 && !targets?.length) {
       const bSet = new Set(blockers.map((b) => b.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -4117,11 +4117,11 @@ registerCard('mizoy, the oracle', {
     ];
     if (allMatches.length === 0) return state;
 
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const mSet = new Set(allMatches.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -4178,16 +4178,16 @@ registerCard('gigarayze', {
     const pS = state.players[player];
     const matches = pS.graveyard.filter((g) => isWaterOrFireCreature(g.card));
     if (matches.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       const mSet = new Set(matches.map((m) => m.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
         prompt: `${creature.card.name}: Return a Water or Fire creature from your graveyard to your hand? (Optional)`,
-        options: buildZoneOptions(state, 'player', ['graveyard'], (o) => mSet.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['graveyard'], (o) => mSet.has(o.instanceId)),
         minSelections: 0,
         maxSelections: 1
       });

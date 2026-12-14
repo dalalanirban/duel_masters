@@ -11,6 +11,7 @@ import { CardBack } from './CardBack.tsx';
 interface HandViewProps {
   hand: CardInstance[];
   owner: PlayerId;
+  localSeat?: PlayerId;
   manaZone: ManaCardInstance[];
   battleZone?: CreatureInstance[];
   opponentBattleZone?: CreatureInstance[];
@@ -31,6 +32,7 @@ interface HandViewProps {
 export const HandView: React.FC<HandViewProps> = ({
   hand,
   owner,
+  localSeat = 'player',
   manaZone,
   battleZone = [],
   opponentBattleZone = [],
@@ -47,7 +49,7 @@ export const HandView: React.FC<HandViewProps> = ({
   onInspectCard,
   onHoverCard
 }) => {
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export const HandView: React.FC<HandViewProps> = ({
   if (isOpponent) {
     return (
       <div
-        data-vfx-id="hand-opponent"
+        data-vfx-id={`hand-${owner}`}
         title={`Opponent Hand: ${hand.length} cards`}
         className="h-8 sm:h-10 md:h-11 w-full flex items-center justify-center gap-1 sm:gap-1.5 px-3 py-0.5 shrink-0 select-none"
       >
@@ -124,7 +126,7 @@ export const HandView: React.FC<HandViewProps> = ({
   // Player Hand: Non-overlapping badges + Desktop hover + Mobile tap-to-select action strip
   return (
     <div
-      data-vfx-id="hand-player"
+      data-vfx-id={`hand-${owner}`}
       title={`Your Hand: ${hand.length} cards`}
       className="relative select-none w-full shrink-0 flex flex-col items-center gap-1"
     >

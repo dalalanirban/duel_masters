@@ -4,7 +4,8 @@ import type {
   GameState,
   PlayerState,
   CardInstance,
-  ShieldInstance
+  ShieldInstance,
+  SeatControlMap
 } from './types';
 
 let instanceCounter = 0;
@@ -75,6 +76,7 @@ export interface InitializeGameOptions {
   rng?: () => number;
   shuffle?: boolean;
   interactiveHuman?: boolean;
+  seatControl?: SeatControlMap;
 }
 
 /**
@@ -152,6 +154,13 @@ export function initializeGame(
     opponent: createPlayerState(opponentShuffled, 'opponent')
   };
 
+  const resolvedSeatControl: SeatControlMap | undefined = options.seatControl
+    ? { player: options.seatControl.player, opponent: options.seatControl.opponent }
+    : undefined;
+  const legacyInteractiveHuman =
+    options.interactiveHuman ||
+    (resolvedSeatControl?.player === 'human' && resolvedSeatControl?.opponent === 'ai');
+
   return {
     turn: 1,
     startingPlayer,
@@ -160,7 +169,8 @@ export function initializeGame(
     players,
     combatState: null,
     pendingInteraction: null,
-    ...(options.interactiveHuman ? { interactiveHuman: true } : {}),
+    ...(legacyInteractiveHuman ? { interactiveHuman: true } : {}),
+    ...(resolvedSeatControl ? { seatControl: resolvedSeatControl } : {}),
     winner: null,
     actionLog: [
       `Duel started. Turn 1: ${startingPlayer} goes first (draw step skipped).`

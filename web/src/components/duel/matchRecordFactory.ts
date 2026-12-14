@@ -1,4 +1,4 @@
-import type { GameState } from '../../engine/types';
+import type { GameState, PlayerId } from '../../engine/types';
 import type { MatchRecord } from '../../types/match';
 
 /**
@@ -16,8 +16,10 @@ export function buildMatchRecord(
   state: Pick<GameState, 'turn' | 'winner' | 'players'>,
   playerDeckName: string,
   opponentDeckName: string,
-  actionLog: string[] = []
+  actionLog: string[] = [],
+  localSeat: PlayerId = 'player'
 ): Omit<MatchRecord, 'id' | 'timestamp'> {
+  const remoteSeat: PlayerId = localSeat === 'player' ? 'opponent' : 'player';
   const countUnbroken = (shields: { isBroken: boolean }[] | undefined): number => {
     if (!shields) return 0;
     return shields.reduce((count, s) => (s && !s.isBroken ? count + 1 : count), 0);
@@ -30,12 +32,12 @@ export function buildMatchRecord(
     : [...actionLog];
 
   return {
-    result: state.winner === 'player' ? 'win' : 'loss',
+    result: state.winner === localSeat ? 'win' : 'loss',
     playerDeckName,
     opponentDeckName,
     turns: state.turn,
-    playerShieldsLeft: countUnbroken(state.players.player?.shields),
-    opponentShieldsLeft: countUnbroken(state.players.opponent?.shields),
+    playerShieldsLeft: countUnbroken(state.players[localSeat]?.shields),
+    opponentShieldsLeft: countUnbroken(state.players[remoteSeat]?.shields),
     log
   };
 }

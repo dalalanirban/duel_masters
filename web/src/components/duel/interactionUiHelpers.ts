@@ -6,6 +6,7 @@ import type {
   ZoneSelectionInteraction
 } from '../../engine/types.ts';
 import type { CardDefinition } from '../../types/card.ts';
+import { isSeatHuman } from '../../engine/interactionHelpers.ts';
 
 const RACE_PICKER_ACTION_KINDS = new Set([
   'TAP_CHOOSE_RACE',
@@ -277,8 +278,9 @@ export function pickRandomOpponentDeck<T extends { id: string }>(
  */
 export function shouldAiActForState(state: GameState): boolean {
   if (state.winner) return false;
-  if (state.pendingInteraction) {
-    return resolvePendingInteractionPlayer(state.pendingInteraction) === 'opponent';
-  }
-  return state.activePlayer === 'opponent';
+  if (state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT') return false;
+  const targetSeat = state.pendingInteraction
+    ? resolvePendingInteractionPlayer(state.pendingInteraction)
+    : state.activePlayer;
+  return !isSeatHuman(state, targetSeat);
 }

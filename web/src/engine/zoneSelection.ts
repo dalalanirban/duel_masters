@@ -52,7 +52,7 @@ import {
 } from './cardEffectRegistry.ts';
 import { canPutHandCreatureIntoBZ } from './evolutionRules.ts';
 
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 
 export { buildZoneOptions, enqueueInteraction };
 
@@ -438,10 +438,10 @@ export function resolveZoneSelectionAction(
         const pNow = nextState.players[targetOwner];
         const shieldsOpts = buildZoneOptions(nextState, targetOwner, ['shields'], undefined, { hideCards: true });
         if (shieldsOpts.length > 0) {
-          if (targetOwner === 'player' && nextState.interactiveHuman) {
+          if (isSeatHuman(nextState, targetOwner)) {
             nextState = enqueueInteraction(nextState, {
               type: 'ZONE_SELECTION',
-              player: 'player',
+              player: targetOwner,
               sourceCardId: interaction.sourceCardId,
               sourceCardName: interaction.sourceCardName,
               actionKind: 'PLAYER_SHIELD_TO_GY',
@@ -839,9 +839,10 @@ export function resolveZoneSelectionAction(
       const shieldId = selectedIds[0];
       const shield = shieldId ? pS.shields.find((s) => s.id === shieldId) : undefined;
       if (handCard && shield) {
+        const sid = makeShieldId(player, pS.shields.length);
         const remainingShields: ShieldInstance[] = pS.shields
           .filter((s) => s.id !== shield.id)
-          .concat({ id: handCard.instanceId, shieldId: handCard.instanceId, card: handCard.card, isBroken: false });
+          .concat({ id: sid, shieldId: sid, card: handCard.card, isBroken: false });
         const nextHand: CardInstance[] = pS.hand
           .filter((h) => h.instanceId !== handCard.instanceId)
           .concat({ instanceId: shield.id, card: shield.card, owner: player });
@@ -1458,7 +1459,7 @@ export function resolveZoneSelectionAction(
           o.card.type.includes('Creature') &&
           (o.card.races || []).some((r) => normalizeRace(r) === norm)
         );
-        if (handOpts.length > 0 && nextState.interactiveHuman) {
+        if (handOpts.length > 0 && isSeatHuman(nextState, player)) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
             player,
@@ -1865,7 +1866,24 @@ export function resolveZoneSelectionAction(
       if (swCaster !== player) {
         nextState = executeStaticWarpKeep(nextState, swCaster, casterKeepId, selectedIds[0]);
       } else {
-        nextState = executeStaticWarpKeep(nextState, player, selectedIds[0]);
+        const opp: PlayerId = player === 'player' ? 'opponent' : 'player';
+        const oppBZ = nextState.players[opp].battleZone;
+        if (isSeatHuman(nextState, opp) && oppBZ.length > 0) {
+          nextState = enqueueInteraction(nextState, {
+            type: 'ZONE_SELECTION',
+            player: opp,
+            sourceCardId: interaction.sourceCardId,
+            sourceCardName: interaction.sourceCardName,
+            actionKind: 'STATIC_WARP_KEEP',
+            prompt: `${interaction.sourceCardName}: Choose 1 of your creatures to keep untapped; tap the rest of the battle zone.`,
+            options: buildZoneOptions(nextState, opp, ['battleZone']),
+            minSelections: 1,
+            maxSelections: 1,
+            contextData: { staticWarpCaster: player, staticWarpCasterKeepId: selectedIds[0] }
+          });
+        } else {
+          nextState = executeStaticWarpKeep(nextState, player, selectedIds[0]);
+        }
       }
       break;
     }
@@ -2030,10 +2048,10 @@ export function resolveZoneSelectionAction(
                 `${lockReason} (${sh.card.name} could not be cast.)`
               ]
             };
-          } else if (caster === 'player' && nextState.interactiveHuman) {
+          } else if (isSeatHuman(nextState, caster)) {
             nextState = enqueueInteraction(nextState, {
               type: 'OPTIONAL_CHOICE',
-              player: 'player',
+              player: caster,
               sourceCardId: sh.card.id,
               abilityName: interaction.sourceCardName,
               effectType: 'CAST_FREE_SPELL',
@@ -2425,7 +2443,7 @@ function resolveOptionalChoiceBody(
         // Handle Gigastand / Dream Pirate self-discard
         if (/gigastand|dream pirate/i.test(interaction.abilityName)) {
           const pNow = result.players[player];
-          if (pNow.hand.length > 0 && result.interactiveHuman) {
+          if (pNow.hand.length > 0 && isSeatHuman(result, player)) {
             const handOpts = buildZoneOptions(result, player, ['hand']);
             result = enqueueInteraction(result, {
               type: 'ZONE_SELECTION',
@@ -2493,7 +2511,7 @@ function resolveOptionalChoiceBody(
             });
             return result;
           }
-          if (pHand.length > 2 && result.interactiveHuman) {
+          if (pHand.length > 2 && isSeatHuman(result, player)) {
             return enqueueInteraction(result, {
               type: 'ZONE_SELECTION',
               player,

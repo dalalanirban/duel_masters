@@ -9,6 +9,7 @@ import { DeckPile } from './DeckPile.tsx';
 
 export interface ShieldsRowProps {
   owner: PlayerId;
+  localSeat?: PlayerId;
   shields: ShieldInstance[];
   manaZone?: ManaCardInstance[];
   graveyard: CardInstance[];
@@ -38,6 +39,7 @@ export interface ShieldsRowProps {
 
 export const ShieldsRow: React.FC<ShieldsRowProps> = ({
   owner,
+  localSeat = 'player',
   shields,
   manaZone,
   graveyard,
@@ -65,7 +67,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
   className = ''
 }) => {
   const [isGraveyardOpen, setIsGraveyardOpen] = useState(false);
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
 
   const topGraveyardCard =
     graveyard.length > 0 ? graveyard[graveyard.length - 1].card : null;
@@ -133,7 +135,8 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
             {manaZone && (
               <ManaZoneView
                 manaZone={manaZone}
-                owner="opponent"
+                owner={owner}
+                localSeat={localSeat}
                 phase={phase}
                 isPlayerTurn={isPlayerTurn}
                 manaChargedThisTurn={manaChargedThisTurn}
@@ -144,6 +147,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
             <ShieldsView
               shields={shields}
               owner={owner}
+              localSeat={localSeat}
               canTargetShields={canTargetShields}
               canDirectAttack={canDirectAttack}
               onDirectAttack={onDirectAttack}
@@ -161,6 +165,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
             <ShieldsView
               shields={shields}
               owner={owner}
+              localSeat={localSeat}
               canTargetShields={canTargetShields}
               canDirectAttack={canDirectAttack}
               onDirectAttack={onDirectAttack}
@@ -175,7 +180,8 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
             {manaZone && (
               <ManaZoneView
                 manaZone={manaZone}
-                owner="player"
+                owner={owner}
+                localSeat={localSeat}
                 phase={phase}
                 isPlayerTurn={isPlayerTurn}
                 manaChargedThisTurn={manaChargedThisTurn}
@@ -199,6 +205,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
           <DeckPile
             deck={deck}
             owner={owner}
+            localSeat={localSeat}
             className="min-h-[3.5rem] sm:min-h-[6.5rem]"
           />
         </div>
@@ -215,6 +222,7 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
         onClose={() => setIsGraveyardOpen(false)}
         cards={graveyard}
         owner={owner}
+        localSeat={localSeat}
         onHoverCard={onHoverCard}
         onInspectCard={onInspectCard}
         onSelectCard={onSelectGraveyardCard}

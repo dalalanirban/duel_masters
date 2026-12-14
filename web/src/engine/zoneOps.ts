@@ -13,7 +13,7 @@ import {
 } from './cardUtils.ts';
 import { shuffleCards } from './state.ts';
 import { toManaCard } from './mana.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import { getSpellCastRestrictionReason } from './continuous.ts';
 import {
   collectSpellCastWatcherBuffs,
@@ -494,7 +494,7 @@ export function breakOpponentShields(
       n.includes('nastasha')
     );
   };
-  if (!options.bypassShieldSacrificePrompt && opponent === 'player' && state.interactiveHuman && !state.pendingInteraction) {
+  if (!options.bypassShieldSacrificePrompt && isSeatHuman(state, opponent) && !state.pendingInteraction) {
     const eligibleSavers = (defendingPlayer.battleZone || []).filter(
       (c) => isShieldSacrifice(c) || (isGlais(c) && (defendingPlayer.hand || []).length >= 2)
     );
@@ -503,7 +503,7 @@ export function breakOpponentShields(
       const glaisMode = isGlais(shieldSaver);
       return enqueueInteraction(state, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: opponent,
         sourceCardId: shieldSaver.card.id,
         sourceInstanceId: shieldSaver.instanceId,
         abilityName: shieldSaver.card.name,
@@ -537,16 +537,15 @@ export function breakOpponentShields(
     defenderChoosesShield &&
     !options.targetShieldIds?.length &&
     !options.bypassKyuroroPrompt &&
-    opponent === 'player' &&
-    state.interactiveHuman &&
+    isSeatHuman(state, opponent) &&
     !state.pendingInteraction
   ) {
-    const shieldOpts = buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true });
+    const shieldOpts = buildZoneOptions(state, opponent, ['shields'], undefined, { hideCards: true });
     const pickCount = Math.min(count, shieldOpts.length);
     if (pickCount > 0) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: options.attacker?.card.id || 'kyuroro',
         sourceCardName: defenderHasKyuroroOrMeloppe ? 'Kyuroro / Meloppe' : 'Meloppe',
         actionKind: 'OPPONENT_CHOOSE_SHIELD',
@@ -1093,11 +1092,11 @@ export function promptOrSearchDeckForCard(
 ): GameState {
   if (Boolean(state.winner)) return state;
   const targets = options?.targets;
-  const isInteractive = options?.interactiveWhenUnset
-    ? state.interactiveHuman !== false
-    : Boolean(state.interactiveHuman);
-  if (player === 'player' && isInteractive && (!targets || targets.length === 0)) {
-    const validIds = state.players.player.deck
+  if (
+    isSeatHuman(state, player, { defaultTrueWhenUnset: options?.interactiveWhenUnset }) &&
+    (!targets || targets.length === 0)
+  ) {
+    const validIds = state.players[player].deck
       .filter((ci) => filterFn(ci.card))
       .map((ci) => ci.instanceId);
     if (validIds.length === 0) {
@@ -1109,7 +1108,7 @@ export function promptOrSearchDeckForCard(
     }
     return enqueueInteraction(state, {
       type: 'DECK_SEARCH',
-      player: 'player',
+      player,
       sourceCardName,
       filterDescription,
       validCardInstanceIds: validIds,
@@ -1182,10 +1181,10 @@ export function moveManaCardsToGraveyard(
     });
     if (snork) {
       const movedIds = lostCards.map((m) => m.instanceId);
-      if (targetPlayer === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, targetPlayer)) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: targetPlayer,
           sourceCardId: snork.card.id,
           sourceInstanceId: snork.instanceId,
           abilityName: snork.card.name,
@@ -1375,12 +1374,12 @@ export function sendOwnShieldToGraveyard(
         )
       : undefined;
 
-  if (owner === 'player' && state.interactiveHuman && unbroken.length > 1 && !explicitShield) {
-    const shieldOpts = buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true });
+  if (isSeatHuman(state, owner) && unbroken.length > 1 && !explicitShield) {
+    const shieldOpts = buildZoneOptions(state, owner, ['shields'], undefined, { hideCards: true });
     if (shieldOpts.length > 0) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: sourceCard.id,
         sourceCardName: sourceCard.name,
         actionKind: 'PLAYER_SHIELD_TO_GY',

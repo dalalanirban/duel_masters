@@ -10,6 +10,8 @@ import {
   type CoinTossOutcome
 } from '../../engine/coinToss';
 import { step } from '../../engine/reducer';
+import { isSeatHuman } from '../../engine/interactionHelpers';
+import type { MatchTransport } from '../../engine/transport';
 import { getAiAction } from '../../engine/ai';
 import {
   canPayManaCost,
@@ -90,6 +92,7 @@ interface DuelArenaProps {
   presetDecks?: Deck[];
   cardMap?: Map<string, CardDefinition>;
   isTabActive?: boolean;
+  transport?: MatchTransport;
   onNavigateToBuilder?: () => void;
   onNavigateToMatchHistory?: () => void;
   /**
@@ -132,6 +135,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   presetDecks,
   cardMap,
   isTabActive = true,
+  transport,
   onNavigateToBuilder,
   onNavigateToMatchHistory,
   pendingRematchDeckName,
@@ -139,6 +143,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 }) => {
   const isTabActiveRef = useRef<boolean>(isTabActive);
   isTabActiveRef.current = isTabActive;
+  const [transportSeat, setTransportSeat] = useState<PlayerId>(() => transport?.localSeat ?? 'player');
+  const localSeat: PlayerId = transport ? transportSeat : 'player';
+  const remoteSeat: PlayerId = localSeat === 'player' ? 'opponent' : 'player';
+  const localSeatRef = useRef<PlayerId>(localSeat);
+  localSeatRef.current = localSeat;
   const resolvedPresetDecks = useMemo(
     () => presetDecks ?? getRegisteredCardCatalog()?.presetDecks ?? [],
     [presetDecks]
@@ -184,10 +193,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   }, [isActiveDeckIllegal, usingPresetFallback]);
 
   const fallbackPresetDeck = availableOpponentDecks[0] ?? resolvedPresetDecks[0];
-  const isDeckBlocked = isActiveDeckIllegal && !usingPresetFallback;
+  const isDeckBlocked = !transport && isActiveDeckIllegal && !usingPresetFallback;
 
   const [coinToss, setCoinToss] = useState<{ outcome: CoinTossOutcome; isFlipping: boolean } | null>(() =>
-    isActiveDeckIllegal ? null : { outcome: flipStartingCoin(), isFlipping: true }
+    transport || isActiveDeckIllegal ? null : { outcome: flipStartingCoin(), isFlipping: true }
   );
 
   const startNewCoinToss = useCallback(() => {
@@ -273,14 +282,17 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   }, [audioMuted, audioVolume]);
 
   const initGameState = useCallback(
-    () => initializeGame(selectedPlayerDeck, selectedOpponentDeck, 'player', { interactiveHuman: true }),
-    [selectedPlayerDeck, selectedOpponentDeck]
+    () =>
+      transport
+        ? transport.getState()
+        : initializeGame(selectedPlayerDeck, selectedOpponentDeck, 'player', { interactiveHuman: true }),
+    [transport, selectedPlayerDeck, selectedOpponentDeck]
   );
 
   const handleBeatStart = useCallback(
     (beat: PresentationBeat) => {
       if (!isTabActiveRef.current) return;
-      getAudioEngine().playBeat(beat);
+      getAudioEngine().playBeat(beat, localSeatRef.current);
     },
     [getAudioEngine]
   );
@@ -294,7 +306,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         return;
       }
       if (action.type === 'TOGGLE_MANA_TAP') {
-        const pid: PlayerId = action.player ?? 'player';
+        const pid: PlayerId = action.player ?? localSeatRef.current;
         const card = nextState.players[pid].manaZone.find(
           (item) => item.instanceId === action.cardInstanceId
         );
@@ -311,16 +323,44 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     viewState: state,
     activeBeat,
     isPresenting,
-    dispatchWithPresentation: dispatch,
+    dispatchWithPresentation,
+    applyExternalState,
     fastForward,
     flush
   } = usePresentationQueue<ArenaAction>({
     initialState: initGameState,
     reducer: arenaReducer,
     visualMode,
+    localSeat,
     onBeatStart: handleBeatStart,
     onInstantUiTick: handleInstantUiTick
   });
+
+  const lastTransportActionRef = useRef<ArenaAction | undefined>(undefined);
+  const dispatch = useCallback(
+    (action: ArenaAction) => {
+      if (transport) {
+        if (action.type === 'RESET_GAME') return;
+        lastTransportActionRef.current = action;
+        void transport.dispatch(action as GameAction);
+        return;
+      }
+      dispatchWithPresentation(action);
+    },
+    [transport, dispatchWithPresentation]
+  );
+
+  useEffect(() => {
+    if (!transport) return;
+    setTransportSeat(transport.localSeat);
+    applyExternalState(transport.getState());
+    return transport.subscribe((nextState) => {
+      setTransportSeat(transport.localSeat);
+      const lastAction = lastTransportActionRef.current;
+      lastTransportActionRef.current = undefined;
+      applyExternalState(nextState, lastAction);
+    });
+  }, [transport, applyExternalState]);
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
@@ -345,18 +385,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   useEffect(() => {
     if (state.winner !== null && !recordedMatchRef.current) {
       recordedMatchRef.current = true;
+      const localDeckName = localSeat === 'player' ? selectedPlayerDeck.name : selectedOpponentDeck.name;
+      const remoteDeckName = localSeat === 'player' ? selectedOpponentDeck.name : selectedPlayerDeck.name;
       const record = buildMatchRecord(
         state,
-        selectedPlayerDeck.name,
-        selectedOpponentDeck.name,
-        state.actionLog
+        localDeckName,
+        remoteDeckName,
+        state.actionLog,
+        localSeat
       );
       recordMatch(record);
       if (authStatus === 'authed') {
-        syncMatchToServer(record, getPrimaryCivilization(selectedPlayerDeck, cardMap));
+        const primaryCivDeck = localSeat === 'player' ? selectedPlayerDeck : selectedOpponentDeck;
+        syncMatchToServer(record, getPrimaryCivilization(primaryCivDeck, cardMap));
       }
     }
-  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, authStatus, cardMap]);
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, authStatus, cardMap]);
 
   // Resolve a pending rematch deck requested from the Match History tab.
   // Matches by name against available opponent decks; falls back to the first
@@ -580,18 +624,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const manaPaymentValidation = useMemo(() => {
     if (!manaPaymentCandidate) return null;
     return validateManualManaSelection(
-      state.players.player.manaZone,
+      state.players[localSeat].manaZone,
       manaPaymentCandidate.card,
       manaPaymentCandidate.selectedManaIds,
-      state.players.player.battleZone,
-      state.players.opponent.battleZone
+      state.players[localSeat].battleZone,
+      state.players[remoteSeat].battleZone
     );
-  }, [
-    manaPaymentCandidate,
-    state.players.player.manaZone,
-    state.players.player.battleZone,
-    state.players.opponent.battleZone
-  ]);
+  }, [manaPaymentCandidate, state.players, localSeat, remoteSeat]);
 
   // Multi-shield selection mode
   const [selectedShieldIndices, setSelectedShieldIndices] = useState<number[]>([]);
@@ -850,15 +889,17 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const current = canonicalStateRef.current;
     if (!shouldAiActForState(current)) return;
     const aiTargetPlayer: PlayerId = current.pendingInteraction
-      ? resolvePendingInteractionPlayer(current.pendingInteraction)
+      ? current.pendingInteraction.type === 'WAITING_FOR_OPPONENT'
+        ? current.pendingInteraction.player
+        : resolvePendingInteractionPlayer(current.pendingInteraction)
       : current.activePlayer;
 
-    // Double-lock guard: AI must never take actions on behalf of the human player
-    if (aiTargetPlayer !== 'opponent') {
+    // Double-lock guard: AI must never take actions on behalf of any human seat
+    if (isSeatHuman(current, aiTargetPlayer)) {
       return;
     }
 
-    const action = getAiAction(current, 'opponent');
+    const action = getAiAction(current, aiTargetPlayer);
     if (action) {
       dispatch(action);
     }
@@ -888,7 +929,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // #45: Detect deck edits made in Deck Builder when returning to Duel and prompt before resetting active duel
   useEffect(() => {
-    if (!isTabActive || isActiveDeckIllegal || coinToss !== null) return;
+    if (transport || !isTabActive || isActiveDeckIllegal || coinToss !== null) return;
     const nextFp = getDeckFingerprint(defaultPlayerDeck);
     const curFp = getDeckFingerprint(selectedPlayerDeck);
     if (nextFp === curFp) {
@@ -953,7 +994,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   // Player action: Charge Mana
   const handleChargeMana = (cardInstanceId: string) => {
     setManaPaymentCandidate(null);
-    dispatch({ type: 'CHARGE_MANA', player: 'player', cardInstanceId });
+    dispatch({ type: 'CHARGE_MANA', player: localSeat, cardInstanceId });
   };
 
   // Enters manual mana tapping flow instead of auto-tapping mana when summoning/casting
@@ -966,8 +1007,8 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       baitInstanceIds?: string[];
       targets?: string[];
     }) => {
-      const playerState = state.players.player;
-      const oppState = state.players.opponent;
+      const playerState = state.players[localSeat];
+      const oppState = state.players[remoteSeat];
       const stagedIds = playerState.manaZone
         .filter((m) => m.isTapped && m.isStaged && !m.isSpent)
         .map((m) => m.instanceId);
@@ -981,7 +1022,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (payload.kind === 'creature') {
           dispatch({
             type: 'SUMMON_CREATURE',
-            player: 'player',
+            player: localSeat,
             cardInstanceId: payload.cardInstanceId,
             baitInstanceId: payload.baitInstanceId,
             baitInstanceIds: payload.baitInstanceIds,
@@ -990,7 +1031,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         } else {
           dispatch({
             type: 'CAST_SPELL',
-            player: 'player',
+            player: localSeat,
             cardInstanceId: payload.cardInstanceId,
             targets: payload.targets
           });
@@ -1012,7 +1053,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         if (payload.kind === 'creature') {
           dispatch({
             type: 'SUMMON_CREATURE',
-            player: 'player',
+            player: localSeat,
             cardInstanceId: payload.cardInstanceId,
             baitInstanceId: payload.baitInstanceId,
             baitInstanceIds: payload.baitInstanceIds,
@@ -1022,7 +1063,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         } else {
           dispatch({
             type: 'CAST_SPELL',
-            player: 'player',
+            player: localSeat,
             cardInstanceId: payload.cardInstanceId,
             targets: payload.targets,
             manaInstanceIds: stagedIds
@@ -1036,12 +1077,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         selectedManaIds: stagedIds
       });
     },
-    [state.players.player, state.players.opponent]
+    [state.players, localSeat, remoteSeat, dispatch]
   );
 
   const handleTogglePaymentMana = useCallback(
     (cardInstanceId: string, forceSelected?: boolean) => {
-      const targetMana = state.players.player.manaZone.find((m) => m.instanceId === cardInstanceId);
+      const targetMana = state.players[localSeat].manaZone.find((m) => m.instanceId === cardInstanceId);
       if (!targetMana) return;
 
       if (targetMana.isSpent) {
@@ -1050,15 +1091,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       }
 
       if (targetMana.isStaged && forceSelected === false) {
-        dispatch({ type: 'TOGGLE_MANA_TAP', player: 'player', cardInstanceId, forceTapped: false });
+        dispatch({ type: 'TOGGLE_MANA_TAP', player: localSeat, cardInstanceId, forceTapped: false });
       }
 
       setManaPaymentCandidate((prev) => {
         if (!prev) return null;
         const baseCost = getEffectiveManaCost(
           prev.card,
-          state.players.player.battleZone,
-          state.players.opponent.battleZone
+          state.players[localSeat].battleZone,
+          state.players[remoteSeat].battleZone
         );
         const requiredCost =
           baseCost === 0 ? 0 : Math.max(baseCost, new Set(getCardCivilizations(prev.card)).size);
@@ -1085,10 +1126,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       });
     },
     [
-      state.players.player.manaZone,
-      state.players.player.battleZone,
-      state.players.opponent.battleZone,
-      showToast
+      state.players,
+      localSeat,
+      remoteSeat,
+      showToast,
+      dispatch
     ]
   );
 
@@ -1097,7 +1139,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (manaPaymentCandidate.kind === 'creature') {
       dispatch({
         type: 'SUMMON_CREATURE',
-        player: 'player',
+        player: localSeat,
         cardInstanceId: manaPaymentCandidate.cardInstanceId,
         baitInstanceId: manaPaymentCandidate.baitInstanceId,
         baitInstanceIds: manaPaymentCandidate.baitInstanceIds,
@@ -1107,30 +1149,30 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     } else {
       dispatch({
         type: 'CAST_SPELL',
-        player: 'player',
+        player: localSeat,
         cardInstanceId: manaPaymentCandidate.cardInstanceId,
         targets: manaPaymentCandidate.targets,
         manaInstanceIds: manaPaymentCandidate.selectedManaIds
       });
     }
     setManaPaymentCandidate(null);
-  }, [manaPaymentCandidate, manaPaymentValidation]);
+  }, [manaPaymentCandidate, manaPaymentValidation, localSeat, dispatch]);
 
   // Player action: Summon Creature (supports single-bait Evolution & 2-bait Vortex Evolution)
   const handleSummonCreature = (cardInstanceId: string) => {
-    const cardInstance = state.players.player.hand.find((c) => c.instanceId === cardInstanceId);
+    const cardInstance = state.players[localSeat].hand.find((c) => c.instanceId === cardInstanceId);
     if (!cardInstance) return;
     setManaPaymentCandidate(null);
 
     if (isEvolutionCreature(cardInstance.card)) {
-      if (!canSummonCreature(state, 'player', cardInstance.card).allowed) {
-        showToast(canSummonCreature(state, 'player', cardInstance.card).reason || `Cannot summon ${cardInstance.card.name} right now!`);
+      if (!canSummonCreature(state, localSeat, cardInstance.card).allowed) {
+        showToast(canSummonCreature(state, localSeat, cardInstance.card).reason || `Cannot summon ${cardInstance.card.name} right now!`);
         return;
       }
       if (isVortexEvolution(cardInstance.card)) {
         const pairs = findAllValidVortexBaitPairs(
           cardInstance.card,
-          state.players.player.battleZone
+          state.players[localSeat].battleZone
         );
         if (pairs.length === 0) {
           showToast(`No valid bait pair found for Vortex Evolution ${cardInstance.card.name}!`);
@@ -1189,7 +1231,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       return;
     }
 
-    const precondition = canSummonCreature(state, 'player', cardInstance.card);
+    const precondition = canSummonCreature(state, localSeat, cardInstance.card);
     if (!precondition.allowed) {
       showToast(precondition.reason || `Cannot summon ${cardInstance.card.name} right now!`);
       return;
@@ -1204,18 +1246,18 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // Player action: Cast Spell (delegates precondition & target resolution to engine)
   const handleCastSpell = (cardInstanceId: string) => {
-    const cardInstance = state.players.player.hand.find((c) => c.instanceId === cardInstanceId);
+    const cardInstance = state.players[localSeat].hand.find((c) => c.instanceId === cardInstanceId);
     if (!cardInstance) return;
     setManaPaymentCandidate(null);
 
-    const precondition = canCastSpell(state, 'player', cardInstance.card);
+    const precondition = canCastSpell(state, localSeat, cardInstance.card);
     if (!precondition.allowed) {
       showToast(precondition.reason || `Cannot cast ${cardInstance.card.name} right now!`);
       return;
     }
 
     const card = cardInstance.card;
-    const req = getSpellTargetRequirement(card, state, 'player');
+    const req = getSpellTargetRequirement(card, state, localSeat);
 
     if (req.minTargets > req.validTargetIds.length) {
       showToast(`No valid target creatures in the battle zone for ${card.name}!`);
@@ -1270,7 +1312,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (evolutionCandidate.selectedBaitIds.length === 0) {
       const pairs = findAllValidVortexBaitPairs(
         evolutionCandidate.card,
-        state.players.player.battleZone
+        state.players[localSeat].battleZone
       );
       const partnerIds = Array.from(
         new Set(
@@ -1343,12 +1385,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       return;
     }
 
-    const attacker = state.players.player.battleZone.find((c) => c.instanceId === creatureId);
+    const attacker = state.players[localSeat].battleZone.find((c) => c.instanceId === creatureId);
     if (
       (state.phase === 'ATTACK' || state.phase === 'MAIN') &&
       attacker &&
-      getAvailableTapAbilities(state.players.player.battleZone, attacker).length > 0 &&
-      canActivateTapAbility(state, attacker, 'player').valid
+      getAvailableTapAbilities(state.players[localSeat].battleZone, attacker).length > 0 &&
+      canActivateTapAbility(state, attacker, localSeat).valid
     ) {
       setSelectedAttackerId(null);
       setSelectedShieldIndices([]);
@@ -1362,14 +1404,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     const breakerCount = attacker
       ? getCreatureBreakerCount(
           attacker,
-          state.players.player.battleZone,
-          state.players.opponent.battleZone,
+          state.players[localSeat].battleZone,
+          state.players[remoteSeat].battleZone,
           state,
-          'player',
+          localSeat,
           true
         )
       : 1;
-    const unbrokenCount = state.players.opponent.shields.filter((s) => !s.isBroken).length;
+    const unbrokenCount = state.players[remoteSeat].shields.filter((s) => !s.isBroken).length;
     const req = Math.min(breakerCount, unbrokenCount);
     if (req > 1) {
       showToast(`Select ${req} opponent shields to break.`);
@@ -1385,7 +1427,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (requiredBreakerCount <= 1) {
       dispatch({
         type: 'DECLARE_ATTACK',
-        player: 'player',
+        player: localSeat,
         attackerInstanceId: selectedAttackerId,
         target: { type: 'shield', index: shieldIndex, indices: [shieldIndex] }
       });
@@ -1407,7 +1449,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (nextIndices.length >= requiredBreakerCount) {
       dispatch({
         type: 'DECLARE_ATTACK',
-        player: 'player',
+        player: localSeat,
         attackerInstanceId: selectedAttackerId,
         target: { type: 'shield', index: nextIndices[0], indices: nextIndices }
       });
@@ -1424,7 +1466,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (!selectedAttackerId) return;
     dispatch({
       type: 'DECLARE_ATTACK',
-      player: 'player',
+      player: localSeat,
       attackerInstanceId: selectedAttackerId,
       target: { type: 'creature', instanceId: targetCreatureId }
     });
@@ -1437,7 +1479,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (!selectedAttackerId) return;
     dispatch({
       type: 'DECLARE_ATTACK',
-      player: 'player',
+      player: localSeat,
       attackerInstanceId: selectedAttackerId,
       target: { type: 'player' }
     });
@@ -1451,7 +1493,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setSelectedShieldIndices([]);
     setEvolutionCandidate(null);
     setSpellCandidate(null);
-    dispatch({ type: 'PASS_PHASE', player: 'player' });
+    dispatch({ type: 'PASS_PHASE', player: localSeat });
   };
 
   // End turn
@@ -1460,30 +1502,30 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     setSelectedShieldIndices([]);
     setEvolutionCandidate(null);
     setSpellCandidate(null);
-    dispatch({ type: 'END_TURN', player: 'player' });
+    dispatch({ type: 'END_TURN', player: localSeat });
   };
 
   // Undo mana charge
   const handleUndoChargeMana = () => {
-    dispatch({ type: 'UNDO_CHARGE_MANA', player: 'player' });
+    dispatch({ type: 'UNDO_CHARGE_MANA', player: localSeat });
   };
 
-  const isPlayerTurn = state.activePlayer === 'player';
+  const isPlayerTurn = state.activePlayer === localSeat;
 
   // Calculate attack targeting constraints via engine rules
   const selectedAttacker = selectedAttackerId
-    ? state.players.player.battleZone.find((c) => c.instanceId === selectedAttackerId)
+    ? state.players[localSeat].battleZone.find((c) => c.instanceId === selectedAttackerId)
     : null;
 
-  const firstUnbrokenShieldIndex = state.players.opponent.shields.findIndex((s) => !s.isBroken);
-  const oppUnbrokenShieldsCount = state.players.opponent.shields.filter((s) => !s.isBroken).length;
+  const firstUnbrokenShieldIndex = state.players[remoteSeat].shields.findIndex((s) => !s.isBroken);
+  const oppUnbrokenShieldsCount = state.players[remoteSeat].shields.filter((s) => !s.isBroken).length;
   const attackerBreakerCount = selectedAttacker
     ? getCreatureBreakerCount(
         selectedAttacker,
-        state.players.player.battleZone,
-        state.players.opponent.battleZone,
+        state.players[localSeat].battleZone,
+        state.players[remoteSeat].battleZone,
         state,
-        'player',
+        localSeat,
         true
       )
     : 1;
@@ -1496,19 +1538,19 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       state,
       selectedAttacker,
       { type: 'shield', index: firstUnbrokenShieldIndex },
-      'player'
+      localSeat
     ).valid
   );
 
   const canDirectAttack = Boolean(
     selectedAttacker &&
     oppUnbrokenShieldsCount === 0 &&
-    canCreatureAttack(state, selectedAttacker, { type: 'player' }, 'player').valid
+    canCreatureAttack(state, selectedAttacker, { type: 'player' }, localSeat).valid
   );
 
   const pendingTargetSelection =
     state.pendingInteraction?.type === 'TARGET_SELECTION' &&
-    state.pendingInteraction.player === 'player'
+    state.pendingInteraction.player === localSeat
       ? state.pendingInteraction
       : null;
 
@@ -1520,21 +1562,21 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const canUndoMana = Boolean(
     isPlayerTurn &&
     state.phase === 'MANA_CHARGE' &&
-    state.players.player.manaChargedThisTurn
+    state.players[localSeat].manaChargedThisTurn
   );
 
-  // Active interaction states for player modals
+  // Active interaction states for local human modals
   const isPlayerTriggerPending =
     Boolean(state.pendingInteraction &&
     (state.pendingInteraction.type === 'SHIELD_TRIGGER_RESOLUTION' ||
       state.pendingInteraction.type === 'SHIELD_TRIGGER_CHOICE') &&
-    state.pendingInteraction.player === 'player');
+    state.pendingInteraction.player === localSeat);
 
   const isPlayerBlockerPending =
     Boolean(state.pendingInteraction &&
     (state.pendingInteraction.type === 'BLOCK_DECLARATION' ||
       state.pendingInteraction.type === 'BLOCKER_CHOICE') &&
-    state.pendingInteraction.defendingPlayer === 'player');
+    state.pendingInteraction.defendingPlayer === localSeat);
 
   // Reset arena selection modes when interactions clear
   useEffect(() => {
@@ -1552,7 +1594,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const handleDeclareBlock = (blockerId: string | null) => {
     dispatch({
       type: 'DECLARE_BLOCK',
-      player: 'player',
+      player: localSeat,
       blockerId
     });
     setBlockerArenaSelection(false);
@@ -1561,7 +1603,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const handleResolveShieldTrigger = (shieldId: string, activate: boolean, targets?: string[]) => {
     dispatch({
       type: 'RESOLVE_SHIELD_TRIGGER',
-      player: 'player',
+      player: localSeat,
       shieldId,
       activate,
       targets
@@ -1572,7 +1614,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const isOptionalChoicePending = Boolean(
     state.pendingInteraction &&
     state.pendingInteraction.type === 'OPTIONAL_CHOICE' &&
-    state.pendingInteraction.player === 'player'
+    state.pendingInteraction.player === localSeat
   );
 
   const optionalChoiceData = isOptionalChoicePending
@@ -1596,7 +1638,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const handleAcceptOptionalChoice = () => {
     dispatch({
       type: 'RESOLVE_OPTIONAL_CHOICE',
-      player: 'player',
+      player: localSeat,
       accept: true
     });
   };
@@ -1604,7 +1646,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
   const handleDeclineOptionalChoice = () => {
     dispatch({
       type: 'RESOLVE_OPTIONAL_CHOICE',
-      player: 'player',
+      player: localSeat,
       accept: false
     });
   };
@@ -1629,14 +1671,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         inspectedCreature={activeInspectedCreature}
         gameState={state}
         livePower={liveInspectedPower}
-        friendlyBattleZone={state.players.player.battleZone}
+        friendlyBattleZone={state.players[localSeat].battleZone}
         turn={state.turn}
         activePlayer={state.activePlayer}
+        localSeat={localSeat}
         phase={state.phase}
         opponentDeck={selectedOpponentDeck}
         availableOpponentDecks={availableOpponentDecks}
         isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
-        onSelectOpponentDeck={handleSelectOpponentDeck}
+        onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
       />
 
       {/* Center Column Wrapper: Playmat, Trauma Shake, Lazy Three.js VFX Stage & Anime Cut-Ins */}
@@ -1774,14 +1817,14 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               >
                 <div
                   className={`px-4 sm:px-5 py-1.5 rounded-full border backdrop-blur-md shadow-2xl flex items-center gap-2 max-w-full ${
-                    turnBanner.player === 'player'
+                    turnBanner.player === localSeat
                       ? 'bg-amber-950/95 border-amber-400/80 text-amber-200 shadow-amber-500/30 ring-1 ring-amber-400/40'
                       : 'bg-indigo-950/95 border-indigo-400/80 text-indigo-200 shadow-indigo-500/30 ring-1 ring-indigo-400/40'
                   }`}
                 >
-                  <Swords className={`w-3.5 h-3.5 shrink-0 ${turnBanner.player === 'player' ? 'text-amber-400' : 'text-indigo-400'}`} />
+                  <Swords className={`w-3.5 h-3.5 shrink-0 ${turnBanner.player === localSeat ? 'text-amber-400' : 'text-indigo-400'}`} />
                   <span className="font-cinzel font-bold text-[10.5px] sm:text-xs tracking-wider sm:tracking-widest uppercase whitespace-nowrap truncate">
-                    TURN {turnBanner.turn} &bull; {turnBanner.player === 'player' ? 'YOUR TURN' : "OPPONENT'S TURN"}
+                    TURN {turnBanner.turn} &bull; {turnBanner.player === localSeat ? 'YOUR TURN' : "OPPONENT'S TURN"}
                   </span>
                 </div>
               </m.div>
@@ -1796,19 +1839,20 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-800/80 shrink-0">
               <Bot className="w-3 h-3 text-rose-400 shrink-0" />
               <span className="text-[10px] font-cinzel font-bold text-slate-300 max-w-[110px] truncate">
-                {selectedOpponentDeck.name}
+                {localSeat === 'player' ? selectedOpponentDeck.name : selectedPlayerDeck.name}
               </span>
               <PlayerClockBadge className="!min-w-[48px] !py-0 !text-[9.5px]" />
             </div>
 
             <div className="flex-1 min-w-0 flex items-center justify-center">
               <HandView
-                hand={state.players.opponent.hand}
-                owner="opponent"
-                manaZone={state.players.opponent.manaZone}
+                hand={state.players[remoteSeat].hand}
+                owner={remoteSeat}
+                localSeat={localSeat}
+                manaZone={state.players[remoteSeat].manaZone}
                 isPlayerTurn={isPlayerTurn}
                 phase={state.phase}
-                manaChargedThisTurn={state.players.opponent.manaChargedThisTurn}
+                manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
                 onHoverCard={handleHoverCard}
                 onInspectCard={handleInspectCard}
               />
@@ -1839,14 +1883,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
           {/* Opponent Flanked Zone: Graveyard (L) | Mana + Shields (Center) | Deck (R) */}
           <ShieldsRow
-            owner="opponent"
-            shields={state.players.opponent.shields}
-            manaZone={state.players.opponent.manaZone}
-            graveyard={state.players.opponent.graveyard}
-            deck={state.players.opponent.deck}
+            owner={remoteSeat}
+            localSeat={localSeat}
+            shields={state.players[remoteSeat].shields}
+            manaZone={state.players[remoteSeat].manaZone}
+            graveyard={state.players[remoteSeat].graveyard}
+            deck={state.players[remoteSeat].deck}
             phase={state.phase}
             isPlayerTurn={isPlayerTurn}
-            manaChargedThisTurn={state.players.opponent.manaChargedThisTurn}
+            manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
             showDeck={true}
             canTargetShields={canTargetShields}
             canDirectAttack={canDirectAttack}
@@ -1862,6 +1907,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
         {/* ================= 2. THE BATTLEFIELD (CENTRAL COMBAT STAGE) ================= */}
         <div className="flex-1 min-h-0 w-full flex flex-col justify-between py-0.5 sm:py-1 relative my-0.5 px-0.5 sm:px-1">
+          {state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT' && (
+            <div
+              data-testid="waiting-for-opponent-banner"
+              className="w-full flex items-center justify-center gap-2 px-3 py-1 mb-1 rounded-lg bg-slate-900/90 border border-indigo-400/50 text-xs font-cinzel font-bold text-indigo-200 shadow-md backdrop-blur-xs z-20"
+            >
+              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse shrink-0" />
+              <span>Waiting for opponent...</span>
+            </div>
+          )}
           {/* Action Banner: Blocker Arena Selection */}
           {blockerArenaSelection && (
             <div className="w-full flex items-center justify-between px-3 py-1.5 mb-1 rounded-lg bg-sky-950/90 border border-sky-500/60 shadow-lg text-xs animate-fade-in z-30">
@@ -1938,12 +1992,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           {/* Opponent Field */}
           <div className="w-full flex-1 min-h-[72px] flex items-center justify-center rounded-lg border border-rose-500/15 bg-slate-950/25 backdrop-blur-xs px-1.5 py-0.5">
             <BattleZoneView
-              battleZone={state.players.opponent.battleZone}
-              opponentBattleZone={state.players.player.battleZone}
-              playerState={state.players.opponent}
-              opponentState={state.players.player}
+              battleZone={state.players[remoteSeat].battleZone}
+              opponentBattleZone={state.players[localSeat].battleZone}
+              playerState={state.players[remoteSeat]}
+              opponentState={state.players[localSeat]}
               gameState={state}
-              owner="opponent"
+              owner={remoteSeat}
+              localSeat={localSeat}
               turn={state.turn}
               phase={state.phase}
               activePlayer={state.activePlayer}
@@ -1972,7 +2027,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               }
               onSelectSpellTarget={(targetId) => {
                 if (pendingTargetSelection) {
-                  dispatch({ type: 'SELECT_TARGETS', player: 'player', selectedIds: [targetId] });
+                  dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
                 } else if (triggerTargetSelection) {
                   handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
                 } else {
@@ -1987,8 +2042,10 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             phase={state.phase}
             isPlayerTurn={isPlayerTurn}
             canDirectAttack={canDirectAttack}
-            hasMandatoryAttack={hasMandatoryAttackers(state, 'player')}
-            isAutoPlayOpponent={isAutoPlayOpponent}
+            hasMandatoryAttack={hasMandatoryAttackers(state, localSeat)}
+            isAutoPlayOpponent={
+              isAutoPlayOpponent || state.seatControl?.[remoteSeat] === 'human' || Boolean(transport)
+            }
             isInterruptLocked={isInterruptLocked}
             onDirectAttack={handleDirectAttack}
             onPassPhase={handlePassPhase}
@@ -1999,12 +2056,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           {/* Player Field */}
           <div className="w-full flex-1 min-h-[72px] flex items-center justify-center rounded-lg border border-amber-500/15 bg-slate-950/25 backdrop-blur-xs px-1.5 py-0.5">
             <BattleZoneView
-              battleZone={state.players.player.battleZone}
-              opponentBattleZone={state.players.opponent.battleZone}
-              playerState={state.players.player}
-              opponentState={state.players.opponent}
+              battleZone={state.players[localSeat].battleZone}
+              opponentBattleZone={state.players[remoteSeat].battleZone}
+              playerState={state.players[localSeat]}
+              opponentState={state.players[remoteSeat]}
               gameState={state}
-              owner="player"
+              owner={localSeat}
+              localSeat={localSeat}
               turn={state.turn}
               phase={state.phase}
               activePlayer={state.activePlayer}
@@ -2025,9 +2083,9 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               validBaitIds={evolutionCandidate?.validBaitIds}
               onSelectBait={handleSelectBait}
               spellTargetMode={
-                (spellCandidate !== null && spellCandidate.validTargetIds.some((id) => state.players.player.battleZone.some((c) => c.instanceId === id))) ||
-                (triggerTargetSelection !== null && triggerTargetSelection.validTargetIds.some((id) => state.players.player.battleZone.some((c) => c.instanceId === id))) ||
-                (pendingTargetSelection !== null && pendingTargetSelection.validTargetIds.some((id) => state.players.player.battleZone.some((c) => c.instanceId === id)))
+                (spellCandidate !== null && spellCandidate.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id))) ||
+                (triggerTargetSelection !== null && triggerTargetSelection.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id))) ||
+                (pendingTargetSelection !== null && pendingTargetSelection.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id)))
               }
               validSpellTargetIds={
                 pendingTargetSelection
@@ -2043,7 +2101,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               }
               onSelectSpellTarget={(targetId) => {
                 if (pendingTargetSelection) {
-                  dispatch({ type: 'SELECT_TARGETS', player: 'player', selectedIds: [targetId] });
+                  dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
                 } else if (triggerTargetSelection) {
                   handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
                 } else {
@@ -2133,14 +2191,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
           {/* Player Flanked Zone: Graveyard (L) | Shields + Collapsible Mana (Center) | Deck (R) */}
           <ShieldsRow
-            owner="player"
-            shields={state.players.player.shields}
-            manaZone={state.players.player.manaZone}
-            graveyard={state.players.player.graveyard}
-            deck={state.players.player.deck}
+            owner={localSeat}
+            localSeat={localSeat}
+            shields={state.players[localSeat].shields}
+            manaZone={state.players[localSeat].manaZone}
+            graveyard={state.players[localSeat].graveyard}
+            deck={state.players[localSeat].deck}
             phase={state.phase}
             isPlayerTurn={isPlayerTurn}
-            manaChargedThisTurn={state.players.player.manaChargedThisTurn}
+            manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
             showDeck={true}
             canUndoMana={canUndoMana && !isInterruptLocked}
             onUndoMana={handleUndoChargeMana}
@@ -2149,12 +2208,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             onTogglePaymentMana={handleTogglePaymentMana}
             onToggleManaTap={(cardInstanceId, forceTapped) => {
               if (isInterruptLocked) return;
-              const targetMana = state.players.player.manaZone.find((m) => m.instanceId === cardInstanceId);
+              const targetMana = state.players[localSeat].manaZone.find((m) => m.instanceId === cardInstanceId);
               if (targetMana?.isSpent && forceTapped === false) {
                 showToast(`${targetMana.card.name} was already spent this turn and cannot untap until start of turn.`);
                 return;
               }
-              dispatch({ type: 'TOGGLE_MANA_TAP', player: 'player', cardInstanceId, forceTapped });
+              dispatch({ type: 'TOGGLE_MANA_TAP', player: localSeat, cardInstanceId, forceTapped });
             }}
             onHoverCard={handleHoverCard}
             onInspectCard={handleInspectCard}
@@ -2163,15 +2222,16 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           {/* Player Hand Tray */}
           <div className="w-full flex items-center justify-center">
             <HandView
-              hand={state.players.player.hand}
-              owner="player"
-              manaZone={state.players.player.manaZone}
-              battleZone={state.players.player.battleZone}
-              opponentBattleZone={state.players.opponent.battleZone}
-              spellsCastThisTurn={state.players.player.spellsCastThisTurn ?? 0}
+              hand={state.players[localSeat].hand}
+              owner={localSeat}
+              localSeat={localSeat}
+              manaZone={state.players[localSeat].manaZone}
+              battleZone={state.players[localSeat].battleZone}
+              opponentBattleZone={state.players[remoteSeat].battleZone}
+              spellsCastThisTurn={state.players[localSeat].spellsCastThisTurn ?? 0}
               isPlayerTurn={isPlayerTurn}
               phase={state.phase}
-              manaChargedThisTurn={state.players.player.manaChargedThisTurn}
+              manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
               disableActions={isInterruptLocked}
               pendingManaCardInstanceId={manaPaymentCandidate?.cardInstanceId ?? null}
               paymentProgressLabel={
@@ -2197,6 +2257,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
               activeBeat={activeBeat}
               anchorRegistry={anchorRegistry}
               clearSignal={vfxClearSignal}
+              localSeat={localSeat}
               onWebglFallback={handleWebglFallback}
             />
           </Suspense>
@@ -2207,6 +2268,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
           cutIn={activeBeat?.cutIn ?? null}
           beatId={activeBeat?.id ?? null}
           visualMode={visualMode}
+          localSeat={localSeat}
         />
       </div>
 
@@ -2244,14 +2306,15 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                 inspectedCreature={activeInspectedCreature}
                 gameState={state}
                 livePower={liveInspectedPower}
-                friendlyBattleZone={state.players.player.battleZone}
+                friendlyBattleZone={state.players[localSeat].battleZone}
                 turn={state.turn}
                 activePlayer={state.activePlayer}
+                localSeat={localSeat}
                 phase={state.phase}
                 opponentDeck={selectedOpponentDeck}
                 availableOpponentDecks={availableOpponentDecks}
                 isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
-                onSelectOpponentDeck={handleSelectOpponentDeck}
+                onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
                 onClose={() => setActiveDrawer('none')}
               />
             </div>
@@ -2317,6 +2380,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         isOpen={state.winner !== null && !inspectingFinishedBoard}
         winner={state.winner}
         state={state}
+        localSeat={localSeat}
         onRestart={handleRestart}
         onChangeDecks={onNavigateToBuilder}
         onSeeBoard={() => setInspectingFinishedBoard(true)}
@@ -2330,7 +2394,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         >
           <span className="text-xs font-cinzel font-bold text-amber-200 flex items-center gap-1.5">
             <Eye className="w-3.5 h-3.5 text-cyan-400" />
-            {state.winner === 'player' ? 'Victory — Inspecting Final Board' : 'Defeat — Inspecting Final Board'}
+            {state.winner === localSeat ? 'Victory — Inspecting Final Board' : 'Defeat — Inspecting Final Board'}
           </span>
           <button
             type="button"
@@ -2482,11 +2546,11 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
       {/* Floating Attack vs $tap Choice Bar */}
       {tapChoiceCreatureId && (() => {
-        const tapChoiceCreature = state.players.player.battleZone.find((c) => c.instanceId === tapChoiceCreatureId);
+        const tapChoiceCreature = state.players[localSeat].battleZone.find((c) => c.instanceId === tapChoiceCreatureId);
         if (!tapChoiceCreature) return null;
-        const canAttackWithChoice = canCreatureAttack(state, tapChoiceCreature, undefined, 'player').valid;
+        const canAttackWithChoice = canCreatureAttack(state, tapChoiceCreature, undefined, localSeat).valid;
         const availableTapOptions = getAvailableTapAbilities(
-          state.players.player.battleZone,
+          state.players[localSeat].battleZone,
           tapChoiceCreature
         );
         return (
@@ -2523,7 +2587,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
                   setTapChoiceCreatureId(null);
                   dispatch({
                     type: 'ACTIVATE_TAP_ABILITY',
-                    player: 'player',
+                    player: localSeat,
                     creatureInstanceId: tapChoiceCreature.instanceId,
                     abilitySource: opt.source
                   });
@@ -2546,22 +2610,23 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       })()}
 
       <DeckSearchModal
-        isOpen={state.pendingInteraction?.type === 'DECK_SEARCH' && state.pendingInteraction.player === 'player'}
+        isOpen={state.pendingInteraction?.type === 'DECK_SEARCH' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'DECK_SEARCH' ? state.pendingInteraction : null}
-        deck={state.players.player.deck}
-        onSelectCard={(id) => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: 'player', selectedCardInstanceId: id })}
-        onSkip={() => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: 'player', selectedCardInstanceId: null })}
+        deck={state.players[localSeat].deck}
+        onSelectCard={(id) => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: localSeat, selectedCardInstanceId: id })}
+        onSkip={() => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: localSeat, selectedCardInstanceId: null })}
         onHoverCard={handleHoverCard}
         onInspectCard={handleInspectCard}
       />
 
       <ZoneSelectionModal
-        isOpen={state.pendingInteraction?.type === 'ZONE_SELECTION' && state.pendingInteraction.player === 'player'}
+        isOpen={state.pendingInteraction?.type === 'ZONE_SELECTION' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'ZONE_SELECTION' ? state.pendingInteraction : null}
+        localSeat={localSeat}
         onConfirm={(selectedIds, selectedRace) =>
           dispatch({
             type: 'RESOLVE_ZONE_SELECTION',
-            player: 'player',
+            player: localSeat,
             selectedIds,
             selectedRace
           })
@@ -2570,12 +2635,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       />
 
       <SilentSkillModal
-        isOpen={state.pendingInteraction?.type === 'SILENT_SKILL_CHOICE' && state.pendingInteraction.player === 'player'}
+        isOpen={state.pendingInteraction?.type === 'SILENT_SKILL_CHOICE' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'SILENT_SKILL_CHOICE' ? state.pendingInteraction : null}
         onResolve={(activate) =>
           dispatch({
             type: 'RESOLVE_SILENT_SKILL_CHOICE',
-            player: 'player',
+            player: localSeat,
             activate
           })
         }
@@ -2583,7 +2648,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
       />
 
       {state.pendingInteraction?.type === 'TARGET_SELECTION' &&
-        state.pendingInteraction.player === 'player' &&
+        state.pendingInteraction.player === localSeat &&
         state.pendingInteraction.minTargets === 0 && (
           <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 bg-slate-900/95 border border-amber-500/60 rounded-xl px-4 py-2 shadow-2xl backdrop-blur-md">
             <span className="text-xs text-amber-200 font-medium font-sans">
@@ -2591,7 +2656,7 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => dispatch({ type: 'SELECT_TARGETS', player: 'player', selectedIds: [] })}
+              onClick={() => dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [] })}
               className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-cinzel font-bold border border-slate-600 transition-colors cursor-pointer"
             >
               Skip Ability

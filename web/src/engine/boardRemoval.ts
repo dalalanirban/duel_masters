@@ -20,7 +20,7 @@ import {
 import { isMultiCivilization, toManaCard } from './mana.ts';
 import { getCreatureEffectivePower, isWaveStrikerConditionMet } from './continuous.ts';
 import { shuffleCards } from './state.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import {
   findSaverInBattleZone,
   flattenEvolutionStack,
@@ -106,9 +106,10 @@ export function triggerLeavesBattleZone(
     const p = nextState.players[owner];
     if (p.deck.length > 0) {
       const [topCard, ...restDeck] = p.deck;
+      const sid = makeShieldId(owner, p.shields.length);
       const newShield: ShieldInstance = {
-        id: topCard.instanceId,
-        shieldId: topCard.instanceId,
+        id: sid,
+        shieldId: sid,
         card: topCard.card,
         isBroken: false
       };
@@ -257,10 +258,10 @@ export function triggerDestroyed(
     cardName.includes('aqua deformer')
   ) {
     const count = drawMatch && drawMatch[1] ? parseInt(drawMatch[1], 10) : 1;
-    if (owner === 'player' && nextState.interactiveHuman && /you may draw/i.test(rules) && nextState.players[owner].deck.length > 0) {
+    if (isSeatHuman(nextState, owner) && /you may draw/i.test(rules) && nextState.players[owner].deck.length > 0) {
       nextState = enqueueInteraction(nextState, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceInstanceId: creature.instanceId,
         abilityName: creature.card.name,
@@ -354,7 +355,7 @@ export function triggerDestroyed(
       (c) => !c.isTapped && !isUntargetableByOpponent(c) && canOpponentTapCreature(c, owner)
     );
     if (untapped.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, owner)) {
         const tapableIds = new Set(untapped.map((c) => c.instanceId));
         const tapOpts = buildZoneOptions(
           nextState,
@@ -365,7 +366,7 @@ export function triggerDestroyed(
         const maxPick = Math.min(count, tapOpts.length);
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -407,12 +408,12 @@ export function triggerDestroyed(
     for (const pid of ['player', 'opponent'] as const) {
       const pState = nextState.players[pid];
       if (pState.manaZone.length > 0) {
-        if (pid === 'player' && nextState.interactiveHuman) {
-          const manaOpts = buildZoneOptions(nextState, 'player', ['manaZone']);
+        if (isSeatHuman(nextState, pid)) {
+          const manaOpts = buildZoneOptions(nextState, pid, ['manaZone']);
           const pickCount = Math.min(manaCount, manaOpts.length);
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: pid,
             sourceCardId: creature.card.id,
             sourceCardName: creature.card.name,
             actionKind: 'PLAYER_MANA_TO_GY',
@@ -441,10 +442,10 @@ export function triggerDestroyed(
     ) ||
     cardName.includes('bat doctor')
   ) {
-    if (owner === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, owner)) {
       const gyOpts = buildZoneOptions(
         nextState,
-        'player',
+        owner,
         ['graveyard'],
         (o) =>
           o.instanceId !== creature.instanceId &&
@@ -453,7 +454,7 @@ export function triggerDestroyed(
       if (gyOpts.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SALVAGE_GY',
@@ -483,12 +484,12 @@ export function triggerDestroyed(
     ) ||
     cardName.includes('pharzi')
   ) {
-    if (owner === 'player' && nextState.interactiveHuman) {
-      const gyOpts = buildZoneOptions(nextState, 'player', ['graveyard'], (o) => o.card.type === 'Spell');
+    if (isSeatHuman(nextState, owner)) {
+      const gyOpts = buildZoneOptions(nextState, owner, ['graveyard'], (o) => o.card.type === 'Spell');
       if (gyOpts.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SALVAGE_GY',
@@ -512,10 +513,10 @@ export function triggerDestroyed(
       o.card.type.includes('Creature')
     );
     if (manaCreatureOpts.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, owner)) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_MANA_RECOVERY',
@@ -555,11 +556,11 @@ export function triggerDestroyed(
   ) {
     const unbrokenShields = nextState.players[owner].shields.filter((s) => !s.isBroken);
     if (unbrokenShields.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman) {
-        const sOpts = buildZoneOptions(nextState, 'player', ['shields'], undefined, { hideCards: true });
+      if (isSeatHuman(nextState, owner)) {
+        const sOpts = buildZoneOptions(nextState, owner, ['shields'], undefined, { hideCards: true });
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_SHIELD_TO_HAND',
@@ -603,16 +604,16 @@ export function triggerDestroyed(
       (h) => h.card.type === 'Creature' && !h.card.isEvolution && hasDragonRace(getCardRaces(h.card))
     );
     if (dragonHand.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, owner)) {
         const dSet = new Set(dragonHand.map((d) => d.instanceId));
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_PUT_CREATURES_HAND_TO_BZ',
           prompt: `${creature.card.name}: Put a Dragon creature from your hand into the battle zone?`,
-          options: buildZoneOptions(nextState, 'player', ['hand'], (o) => dSet.has(o.instanceId)),
+          options: buildZoneOptions(nextState, owner, ['hand'], (o) => dSet.has(o.instanceId)),
           minSelections: 0,
           maxSelections: 1
         });
@@ -656,16 +657,16 @@ export function triggerDestroyed(
         canPutHandCreatureIntoBZ(m.card, pS.battleZone)
     );
     if (manaCopies.length > 0) {
-      if (owner === 'player' && nextState.interactiveHuman) {
+      if (isSeatHuman(nextState, owner)) {
         const mSet = new Set(manaCopies.map((m) => m.instanceId));
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PUT_MANA_CREATURE_TO_BZ',
           prompt: `${creature.card.name}: Put ${manaCopies[0].card.name} from your mana zone into the battle zone?`,
-          options: buildZoneOptions(nextState, 'player', ['manaZone'], (o) => mSet.has(o.instanceId)),
+          options: buildZoneOptions(nextState, owner, ['manaZone'], (o) => mSet.has(o.instanceId)),
           minSelections: 0,
           maxSelections: 1
         });
@@ -697,10 +698,10 @@ export function triggerDestroyed(
     ).length;
     const lamielCount = (wsActiveNow ? survivingLamiels : 0) + (cardName.includes('lamiel') && wsActiveBefore ? 1 : 0);
     if (lamielCount > 0) {
-      if (owner === 'player' && nextState.interactiveHuman && nextState.players[owner].deck.length > 0) {
+      if (isSeatHuman(nextState, owner) && nextState.players[owner].deck.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: owner,
           sourceCardId: 'lamiel-destiny-enforcer',
           abilityName: 'Lamiel, Destiny Enforcer',
           effectType: 'DRAW',
@@ -719,10 +720,10 @@ export function triggerDestroyed(
       getCardCapabilities(c.card).nameLower.includes('mongrel man')
     ).length;
     if (mongrelCount > 0) {
-      if (pid === 'player' && nextState.interactiveHuman && nextState.players[pid].deck.length > 0) {
+      if (isSeatHuman(nextState, pid) && nextState.players[pid].deck.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: pid,
           sourceCardId: 'mongrel-man',
           abilityName: 'Mongrel Man',
           effectType: 'DRAW',
@@ -744,11 +745,11 @@ export function triggerDestroyed(
       const oppState = nextState.players[opponent];
       const countToKill = Math.min(grashCount, oppState.manaZone.length);
       if (countToKill > 0) {
-        if (opponent === 'player' && nextState.interactiveHuman) {
-          const manaOpts = buildZoneOptions(nextState, 'player', ['manaZone']);
+        if (isSeatHuman(nextState, opponent)) {
+          const manaOpts = buildZoneOptions(nextState, opponent, ['manaZone']);
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: opponent,
             sourceCardId: 'simian-warrior-grash',
             sourceCardName: 'Simian Warrior Grash',
             actionKind: 'PLAYER_MANA_TO_GY',
@@ -774,14 +775,14 @@ export function triggerDestroyed(
   const oppWatcher = nextState.players[opponent];
   const sbStacks = oppWatcher.tempOppDestroyTriggerPenalties || 0;
   if (sbStacks > 0) {
-    if (owner === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, owner)) {
       for (let s = 0; s < sbStacks; s++) {
-        const manaOpts = buildZoneOptions(nextState, 'player', ['manaZone']);
-        const shieldOpts = buildZoneOptions(nextState, 'player', ['shields'], undefined, { hideCards: true });
+        const manaOpts = buildZoneOptions(nextState, owner, ['manaZone']);
+        const shieldOpts = buildZoneOptions(nextState, owner, ['shields'], undefined, { hideCards: true });
         if (manaOpts.length > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: owner,
             sourceCardId: 'slash-and-burn',
             sourceCardName: 'Slash and Burn',
             actionKind: 'PLAYER_MANA_TO_GY',
@@ -794,7 +795,7 @@ export function triggerDestroyed(
         } else if (shieldOpts.length > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player: owner,
             sourceCardId: 'slash-and-burn',
             sourceCardName: 'Slash and Burn',
             actionKind: 'PLAYER_SHIELD_TO_GY',
@@ -1087,10 +1088,10 @@ export function destroyCreature(
     ? findSaverInBattleZone(ownerState.battleZone, creature, excludedSaverIds)
     : null;
   if (saver) {
-    if (owner === 'player' && state.interactiveHuman) {
+    if (isSeatHuman(state, owner)) {
       return enqueueInteraction(state, {
         type: 'OPTIONAL_CHOICE',
-        player: 'player',
+        player: owner,
         sourceCardId: saver.card.id,
         sourceInstanceId: saver.instanceId,
         abilityName: saver.card.name,
@@ -1243,13 +1244,12 @@ export function destroyCreature(
   const isOptionalReplacement = isOptionalDestroyReplacement(state, owner, creature, rawReplacementDest);
   if (
     !options?.skipInteractiveReplacement &&
-    owner === 'player' &&
-    state.interactiveHuman &&
+    isSeatHuman(state, owner) &&
     isOptionalReplacement
   ) {
     return enqueueInteraction(state, {
       type: 'OPTIONAL_CHOICE',
-      player: 'player',
+      player: owner,
       sourceCardId: creature.card.id,
       sourceInstanceId: creature.instanceId,
       abilityName: creature.card.name,
@@ -1367,17 +1367,17 @@ export function destroyCreature(
       hasDragonRace(getCardRaces(m.card))
     );
     if (dragonsInMana.length > 0) {
-      if (owner === 'player' && afterPut.interactiveHuman) {
+      if (isSeatHuman(afterPut, owner)) {
         const dSet = new Set(dragonsInMana.map((d) => d.instanceId));
         afterPut = triggerLeavesBattleZone(afterPut, owner, { ...creature, evolvedOn: [] });
         return enqueueInteraction(afterPut, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_MANA_RECOVERY',
           prompt: `${creature.card.name}: Choose a Dragon in your mana zone to return to your hand.`,
-          options: buildZoneOptions(afterPut, 'player', ['manaZone'], (o) => dSet.has(o.instanceId)),
+          options: buildZoneOptions(afterPut, owner, ['manaZone'], (o) => dSet.has(o.instanceId)),
           minSelections: 1,
           maxSelections: 1
         });

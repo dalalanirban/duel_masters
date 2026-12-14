@@ -1,5 +1,6 @@
 import React from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import type { PlayerId } from '../../engine/types.ts';
 import type { CutInSpec, VisualMode } from '../../presentation/types.ts';
 import { getCivPalette } from '../../vfx/civColors.ts';
 import { CivilizationIcon } from '../card/CivilizationIcon.tsx';
@@ -8,6 +9,7 @@ export interface AnimeCutInOverlayProps {
   cutIn: CutInSpec | null;
   beatId: string | null;
   visualMode: VisualMode;
+  localSeat?: PlayerId;
 }
 
 /**
@@ -17,7 +19,8 @@ export interface AnimeCutInOverlayProps {
 export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
   cutIn,
   beatId,
-  visualMode
+  visualMode,
+  localSeat = 'player'
 }) => {
   const prefersReducedMotion = useReducedMotion();
 
@@ -159,14 +162,14 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
         >
           <div
             className={`relative rounded-xl border p-2.5 sm:p-3 bg-slate-950/92 backdrop-blur-md shadow-2xl flex items-center gap-3 overflow-hidden ${
-              cutIn.actor === 'opponent'
+              cutIn.actor && cutIn.actor !== localSeat
                 ? 'border-rose-400/75 shadow-rose-900/50'
                 : 'border-amber-400/75 shadow-amber-900/40'
             }`}
           >
             <div
               className={`w-12 h-[67px] sm:w-14 sm:h-[78px] aspect-[491/682] rounded-md overflow-hidden border shrink-0 bg-slate-900 ${
-                cutIn.actor === 'opponent' ? 'border-rose-300/80' : 'border-amber-300/80'
+                cutIn.actor && cutIn.actor !== localSeat ? 'border-rose-300/80' : 'border-amber-300/80'
               }`}
             >
               {imageSrc && (
@@ -191,7 +194,7 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
                 ))}
                 <span
                   className={`text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                    cutIn.actor === 'opponent'
+                    cutIn.actor && cutIn.actor !== localSeat
                       ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
                       : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
                   }`}
