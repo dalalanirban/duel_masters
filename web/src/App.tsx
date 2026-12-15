@@ -4,6 +4,7 @@ import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { useGuardedTab } from './app/routing';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { AvatarBadge } from './components/profile/AvatarBadge';
 
@@ -460,7 +461,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 );
 
 const AppShell: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ActiveTab>(resolveInitialTab);
+  const activeTab = useGuardedTab(useState<ActiveTab>(resolveInitialTab)[0], useAuth().status);
   const [catalog, setCatalog] = useState<CardCatalog | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);

@@ -10,9 +10,22 @@ export interface Player {
   username: string;
   displayName: string;
   avatarId: AvatarId;
+  /** Free-form bio / player title. */
+  bio: string;
   /** ISO-8601 timestamp of account creation. */
   createdAt: string;
 }
+
+/** Input required to initialize a new `PlayerProfile` on registration. */
+export interface NewProfileInput {
+  username: string;
+  displayName?: string;
+  avatarId?: AvatarId;
+  bio?: string;
+}
+
+/** Mutable subset of profile metadata editable via the profile view. */
+export type ProfilePatch = Partial<Pick<Player, 'displayName' | 'avatarId' | 'bio'>>;
 
 export interface PlayerStats {
   games: number;

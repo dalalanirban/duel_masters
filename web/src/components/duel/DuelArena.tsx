@@ -324,8 +324,13 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
   const recordedMatchRef = useRef<boolean>(false);
+  // Total recorded cards drawn across the match. cardsDrawnThisTurn resets to
+  // 0 at the start of each turn, so we capture each turn's total on a reset
+  // and clear the accumulator whenever a new game starts.
+  const totalDrawsRef = useRef<number>(0);
+  const turnBaselineRef = useRef<number>(0);
 
   // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
   const [inspectingFinishedBoard, setInspectingFinishedBoard] = useState<boolean>(false);
@@ -336,8 +341,22 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
     if (state.winner === null) {
       recordedMatchRef.current = false;
       setInspectingFinishedBoard(false);
+      totalDrawsRef.current = 0;
+      turnBaselineRef.current = 0;
     }
   }, [state.winner]);
+
+  // Accumulate per-match cards drawn. cardsDrawnThisTurn resets to 0 at the
+  // start of each turn, so we capture each turn's total when we detect a reset.
+  useEffect(() => {
+    const current = state.players.player.cardsDrawnThisTurn ?? 0;
+    if (current < turnBaselineRef.current) {
+      totalDrawsRef.current += turnBaselineRef.current;
+      turnBaselineRef.current = current;
+    } else {
+      turnBaselineRef.current = Math.max(turnBaselineRef.current, current);
+    }
+  }, [state]);
 
   // Record a match the moment a winner is decided (null -> value transition).
   // When signed in, also fire-and-forget the result to the server profile
@@ -349,7 +368,12 @@ export const DuelArena: React.FC<DuelArenaProps> = ({
         state,
         selectedPlayerDeck.name,
         selectedOpponentDeck.name,
-        state.actionLog
+        state.actionLog,
+        {
+          profileId: authStatus === 'authed' && user ? user.id : 'local',
+          mode: 'AI',
+          draw: totalDrawsRef.current
+        }
       );
       recordMatch(record);
       if (authStatus === 'authed') {

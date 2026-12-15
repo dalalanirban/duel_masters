@@ -1,5 +1,28 @@
 import type { GameState } from '../../engine/types';
-import type { MatchRecord } from '../../types/match';
+import type { MatchMode, MatchRecord } from '../../types/match';
+
+/**
+ * Match-level metadata captured alongside the durable game state. `profileId`
+ * scopes the record to an owner; `mode` records whether it was a human or AI
+ * match; `draw` tallies cards drawn by the local player.
+ */
+export interface MatchRecordContext {
+  /** Owning profile id. */
+  profileId: string;
+  /** 'PvP' against a human, or 'AI' against a difficulty. Defaults to 'AI'. */
+  mode?: MatchMode;
+  /** Number of cards drawn by the local player during the match. */
+  draw?: number;
+}
+
+/**
+ * Default match context: solo vs AI with no draws recorded.
+ */
+const DEFAULT_MATCH_CONTEXT: MatchRecordContext = {
+  profileId: 'local',
+  mode: 'AI',
+  draw: 0
+};
 
 /**
  * Maximum number of play-by-play log lines retained per match record. The live
@@ -16,8 +39,12 @@ export function buildMatchRecord(
   state: Pick<GameState, 'turn' | 'winner' | 'players'>,
   playerDeckName: string,
   opponentDeckName: string,
-  actionLog: string[] = []
+  actionLog: string[] = [],
+  maybeContext: MatchRecordContext = DEFAULT_MATCH_CONTEXT
 ): Omit<MatchRecord, 'id' | 'timestamp'> {
+  const profileId = maybeContext.profileId;
+  const mode = maybeContext.mode ?? 'AI';
+  const draw = maybeContext.draw ?? 0;
   const countUnbroken = (shields: { isBroken: boolean }[] | undefined): number => {
     if (!shields) return 0;
     return shields.reduce((count, s) => (s && !s.isBroken ? count + 1 : count), 0);
@@ -36,6 +63,9 @@ export function buildMatchRecord(
     turns: state.turn,
     playerShieldsLeft: countUnbroken(state.players.player?.shields),
     opponentShieldsLeft: countUnbroken(state.players.opponent?.shields),
-    log
+    log,
+    profileId,
+    mode,
+    draw
   };
 }

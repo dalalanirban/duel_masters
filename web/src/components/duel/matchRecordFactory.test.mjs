@@ -61,4 +61,21 @@ describe('buildMatchRecord', () => {
     buildMatchRecord(state, 'A', 'B', log);
     assert.deepEqual(log, before);
   });
+
+  it('captures profileId, mode, and draw for per-profile scoped history', () => {
+    const rec = buildMatchRecord({ ...state, winner: 'opponent' }, 'A', 'B', [], {
+      profileId: 'profile-42',
+      mode: 'PvP',
+      draw: 7
+    });
+    assert.equal(rec.profileId, 'profile-42');
+    assert.equal(rec.mode, 'PvP');
+    assert.equal(rec.draw, 7);
+  });
+
+  it('defaults mode to AI and draw to 0 when no context is supplied', () => {
+    const rec = buildMatchRecord(state, 'A', 'B');
+    assert.equal(rec.mode, 'AI');
+    assert.equal(rec.draw, 0);
+  });
 });

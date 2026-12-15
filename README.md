@@ -219,6 +219,12 @@ Start the server with `./gradlew :backend:run` — it listens on `http://localho
 
 Finished duels are synced to the server profile history while signed in (fire-and-forget; the local match history stays the source of truth). Previously stored local match history is **not** migrated to the server — only new duels are synced; migrating local history is future work.
 
+### Environment-aware storage
+
+The web app abstracts profile, deck, and match-history access behind three repository interfaces (`ProfileRepository`, `DeckRepository`, `MatchHistoryRepository`). A factory switches on `APP_ENV`/`DATABASE_URL`: it uses the local-storage (offline-first) driver for plain local runs and the API-backed (PostgreSQL) driver when `APP_ENV=production` or a `DATABASE_URL` is configured. Both drivers share identical interfaces, so the app code is driver-agnostic.
+
+Navigation is guarded so guests cannot reach the server-backed `profile` route — they are redirected to `matchHistory`, which works entirely from local device data. Authenticated users reach `profile` directly.
+
 ## Deployment (production hosting)
 
 Production hosting is split across two providers, matching the stack:
