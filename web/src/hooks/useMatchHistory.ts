@@ -35,7 +35,7 @@ export function useMatchHistory(): MatchHistoryState {
   }, [matches]);
 
   const recordMatch = useCallback((params: RecordMatchParams) => {
-    setMatches(prev => addMatch(params, prev));
+    setMatches(prev => addMatch({ ...params, profileId: 'local', mode: 'AI', draw: 0 }, prev));
   }, []);
 
   const handleDeleteMatch = useCallback((id: string) => {

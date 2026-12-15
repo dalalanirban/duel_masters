@@ -1,5 +1,3 @@
-import { useState, useEffect } from 'react';
-
 /**
  * Auth-aware route guard.
  *
@@ -32,13 +30,10 @@ export function resolveGuardedTab(tab: ActiveTab, authStatus: AuthStatus): Activ
 /**
  * Reactive wrapper around `resolveGuardedTab`. Returns the guarded tab and
  * redirects whenever the underlying tab or auth status changes.
+ *
+ * The focused tab is the source of truth for user navigation; the guard only
+ * overrides it for guests trying to reach the server-backed `profile` route.
  */
-export function useGuardedTab(initialTab: ActiveTab, authStatus: AuthStatus): ActiveTab {
-  const [tab, setTab] = useState<ActiveTab>(initialTab);
-
-  useEffect(() => {
-    setTab(resolveGuardedTab(initialTab, authStatus));
-  }, [initialTab, authStatus]);
-
-  return tab;
+export function useGuardedTab(tab: ActiveTab, authStatus: AuthStatus): ActiveTab {
+  return resolveGuardedTab(tab, authStatus);
 }

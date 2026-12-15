@@ -24,7 +24,7 @@ function makeFakeApi() {
         const existing = [...players.values()].find((p) => p.displayName === patch.__for);
         return existing;
       },
-      rankings: async (limit = 50) => ({ rankings: [...players.values()].slice(0, limit) }),
+      fetchRankings: async (limit = 50) => ({ rankings: [...players.values()].slice(0, limit) }),
     },
     matchApi: {
       recordMatch: async (payload) => {

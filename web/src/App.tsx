@@ -461,7 +461,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 );
 
 const AppShell: React.FC = () => {
-  const activeTab = useGuardedTab(useState<ActiveTab>(resolveInitialTab)[0], useAuth().status);
+  const [focusedTab, setFocusedTab] = useState<ActiveTab>(resolveInitialTab());
+  const activeTab = useGuardedTab(focusedTab, useAuth().status);
   const [catalog, setCatalog] = useState<CardCatalog | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -495,7 +496,7 @@ const AppShell: React.FC = () => {
 
   const handleSelectTab = (tab: ActiveTab) => {
     preloadTabChunk(tab);
-    setActiveTab(tab);
+    setFocusedTab(tab);
   };
 
   const showNotification = (message: string) => {

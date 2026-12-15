@@ -1,4 +1,4 @@
-import type { NewProfileInput, ProfilePatch } from '../types/profile';
+import type { NewProfileInput, Player, ProfilePatch } from '../types/profile';
 import type { Deck } from '../types/card';
 import type { MatchRecord } from '../types/match';
 

@@ -1,4 +1,4 @@
-import type { NewProfileInput, ProfilePatch } from '../types/profile';
+import type { Player } from '../types/profile';
 import type { Deck } from '../types/card';
 import type { MatchRecord } from '../types/match';
 import type {
@@ -19,7 +19,7 @@ const MATCHES_KEY = 'dm_match_history_v1';
  * logging into another account) never mixes data. Profiles are a flat array.
  */
 export class LocalStorageDriver implements Storage {
-  private readonly profiles: ProfileRepository = {
+  readonly profiles: ProfileRepository = {
     get: async (profileId) => {
       const list = this.readProfiles();
       return list.find((p) => p.id === profileId) ?? null;
@@ -50,7 +50,7 @@ export class LocalStorageDriver implements Storage {
     list: async () => this.readProfiles(),
   };
 
-  private readonly decks: DeckRepository = {
+  readonly decks: DeckRepository = {
     list: async (profileId) => this.readDecks()[profileId] ?? [],
     create: async (profileId, input) => {
       const store = this.readDecks();
@@ -82,7 +82,7 @@ export class LocalStorageDriver implements Storage {
     },
   };
 
-  private readonly matches: MatchHistoryRepository = {
+  readonly matches: MatchHistoryRepository = {
     list: async (profileId) => this.readMatches()[profileId] ?? [],
     create: async (profileId, record) => {
       const store = this.readMatches();
