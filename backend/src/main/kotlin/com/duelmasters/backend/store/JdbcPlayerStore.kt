@@ -20,13 +20,19 @@ private const val SQL_STATE_UNIQUE_VIOLATION = "23505"
  */
 class JdbcPlayerStore(private val connectionProvider: () -> Connection) : PlayerStore {
 
-    override fun create(username: String, passwordHash: String, displayName: String, avatarId: String): Player {
+    override fun create(
+        username: String,
+        passwordHash: String,
+        displayName: String,
+        avatarId: String,
+        email: String,
+    ): Player {
         val normalized = username.trim().lowercase()
         connectionProvider().use { connection ->
             connection.prepareStatement(
                 """
-                INSERT INTO players (username, password_hash, display_name, avatar_id)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO players (username, password_hash, display_name, avatar_id, email)
+                VALUES (?, ?, ?, ?, ?)
                 RETURNING id, created_at
                 """.trimIndent()
             ).use { statement ->
@@ -34,6 +40,7 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
                 statement.setString(2, passwordHash)
                 statement.setString(3, displayName)
                 statement.setString(4, avatarId)
+                statement.setString(5, email)
                 try {
                     statement.executeQuery().use { rows ->
                         if (!rows.next()) throw IllegalStateException("players INSERT ... RETURNING produced no row")
@@ -46,6 +53,7 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
                             passwordHash = passwordHash,
                             favoriteCivilization = null,
                             favoriteCard = null,
+                            email = email,
                         )
                     }
                 } catch (e: PSQLException) {
@@ -97,6 +105,7 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
         avatarId: String,
         favoriteCivilization: String?,
         favoriteCard: String?,
+        email: String,
     ): Player? {
         connectionProvider().use { connection ->
             connection.prepareStatement(
@@ -105,6 +114,7 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
                 SET display_name = ?, avatar_id = ?,
                     favorite_civilization = COALESCE(NULLIF(TRIM(?)::text, ''), favorite_civilization),
                     favorite_card = COALESCE(NULLIF(TRIM(?)::text, ''), favorite_card),
+                    email = COALESCE(NULLIF(TRIM(?)::text, ''), email),
                     updated_at = NOW()
                 WHERE id = ?::uuid
                 RETURNING $PLAYER_COLUMNS
@@ -114,7 +124,8 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
                 statement.setString(2, avatarId)
                 statement.setString(3, favoriteCivilization)
                 statement.setString(4, favoriteCard)
-                statement.setString(5, id)
+                statement.setString(5, email)
+                statement.setString(6, id)
                 statement.executeQuery().use { rows ->
                     return if (rows.next()) rows.toPlayer() else null
                 }
@@ -195,10 +206,11 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
         passwordHash = getString("password_hash"),
         favoriteCivilization = getString("favorite_civilization"),
         favoriteCard = getString("favorite_card"),
+        email = getString("email").orEmpty(),
     )
 
     private companion object {
         const val PLAYER_COLUMNS =
-            "id, username, display_name, avatar_id, created_at, password_hash, favorite_civilization, favorite_card"
+            "id, username, display_name, avatar_id, created_at, password_hash, favorite_civilization, favorite_card, email"
     }
 }

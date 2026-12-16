@@ -30,6 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [avatarId, setAvatarId] = useState<AvatarId>('duelist');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,6 +42,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
     setPassword('');
     setDisplayName('');
     setAvatarId('duelist');
+    setEmail('');
     setError(null);
     setSubmitting(false);
   }, [open]);
@@ -72,7 +74,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
       if (mode === 'login') {
         await login(username.trim(), password);
       } else {
-        await register(username.trim(), password, displayName.trim(), avatarId);
+        await register(username.trim(), password, displayName.trim(), avatarId, email.trim());
       }
       onClose();
     } catch (err) {
@@ -165,6 +167,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                   onChange={(event) => setDisplayName(event.target.value)}
                   maxLength={32}
                   placeholder="Defaults to your username"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="auth-email" className={LABEL_CLASS}>
+                  Email <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
                   className={INPUT_CLASS}
                 />
               </div>

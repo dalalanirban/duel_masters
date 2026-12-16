@@ -15,7 +15,13 @@ class InMemoryPlayerStore(
 
     private val players = mutableListOf<Player>()
 
-    override fun create(username: String, passwordHash: String, displayName: String, avatarId: String): Player {
+    override fun create(
+        username: String,
+        passwordHash: String,
+        displayName: String,
+        avatarId: String,
+        email: String,
+    ): Player {
         val normalized = username.trim().lowercase()
         if (players.any { it.username == normalized }) throw DuplicateUsernameException()
         val player = Player(
@@ -25,6 +31,7 @@ class InMemoryPlayerStore(
             avatarId = avatarId,
             createdAt = Instant.now(),
             passwordHash = passwordHash,
+            email = email,
         )
         players += player
         return player
@@ -43,6 +50,7 @@ class InMemoryPlayerStore(
         avatarId: String,
         favoriteCivilization: String?,
         favoriteCard: String?,
+        email: String,
     ): Player? {
         val index = players.indexOfFirst { it.id == id }
         if (index < 0) return null
@@ -51,6 +59,8 @@ class InMemoryPlayerStore(
             avatarId = avatarId,
             favoriteCivilization = favoriteCivilization,
             favoriteCard = favoriteCard,
+            // Partial-update: blank email keeps the current value.
+            email = if (email.isBlank()) players[index].email else email,
         )
         players[index] = updated
         return updated

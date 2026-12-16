@@ -21,13 +21,15 @@ export interface AuthContextValue {
     username: string,
     password: string,
     displayName?: string,
-    avatarId?: string
+    avatarId?: string,
+    email?: string
   ): Promise<void>;
   logout(): void;
   updateProfile(
     displayName: string,
     avatarId: string,
     favoriteCard?: string | null,
+    email?: string,
   ): Promise<void>;
   updatePassword(currentPassword: string, newPassword: string): Promise<void>;
   refresh(): Promise<void>;
@@ -102,9 +104,10 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       username: string,
       password: string,
       displayName?: string,
-      avatarId?: string
+      avatarId?: string,
+      email?: string
     ): Promise<void> => {
-      const res = await api.register({ username, password, displayName, avatarId });
+      const res = await api.register({ username, password, displayName, avatarId, email });
       setAuthToken(res.token);
       setUser(res.player);
       setStatus('authed');
@@ -125,11 +128,13 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       displayName: string,
       avatarId: string,
       favoriteCard?: string | null,
+      email?: string,
     ): Promise<void> => {
       const updated = await api.updateProfile({
         displayName,
         avatarId,
         favoriteCard,
+        email,
       });
       setUser(updated);
       await refresh();

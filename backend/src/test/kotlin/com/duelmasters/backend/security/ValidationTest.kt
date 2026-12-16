@@ -61,4 +61,16 @@ class ValidationTest {
         assertValidationFails<ValidationException> { Validation.matchResult("draw") }
         assertValidationFails<ValidationException> { Validation.matchResult("") }
     }
+
+    @Test
+    fun emailRules() {
+        assertEquals("", Validation.email(null))
+        assertEquals("", Validation.email("  "))
+        assertEquals("you@example.com", Validation.email("  you@example.com  "))
+        assertEquals("user.name+tag@sub.example.co", Validation.email("user.name+tag@sub.example.co"))
+        assertValidationFails<ValidationException> { Validation.email("not-an-email") }
+        assertValidationFails<ValidationException> { Validation.email("a@b") }
+        assertValidationFails<ValidationException> { Validation.email("a b@example.com") }
+        assertValidationFails<ValidationException> { Validation.email("a@@b.com") }
+    }
 }

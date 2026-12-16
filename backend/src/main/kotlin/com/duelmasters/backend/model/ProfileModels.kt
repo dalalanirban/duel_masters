@@ -18,6 +18,9 @@ data class Player(
     val favoriteCivilization: String? = null,
     /** Player's explicit, editable favorite card choice (free text, nullable). */
     val favoriteCard: String? = null,
+    /** Player's email address, captured at registration and editable via the profile form.
+     *  Non-null; empty string means "unset". */
+    val email: String = "",
 )
 
 data class DuelResultRecord(
@@ -65,6 +68,8 @@ data class PlayerDto(
     val createdAt: String,
     /** Player's explicit, editable favorite card choice (free text, nullable). */
     val favoriteCard: String? = null,
+    /** Player's email address. Empty string means "unset". */
+    val email: String = "",
 )
 
 @Serializable
@@ -109,6 +114,7 @@ data class RegisterRequest(
     val password: String,
     val displayName: String? = null,
     val avatarId: String? = null,
+    val email: String = "",
 )
 
 @Serializable
@@ -141,6 +147,7 @@ data class UpdateProfileRequest(
     val avatarId: String? = null,
     val favoriteCivilization: String? = null,
     val favoriteCard: String? = null,
+    val email: String? = null,
 )
 
 @Serializable
@@ -212,6 +219,7 @@ fun Player.toDto(): PlayerDto = PlayerDto(
     avatarId = avatarId,
     createdAt = createdAt.toString(),
     favoriteCard = favoriteCard,
+    email = email,
 )
 
 fun DuelResultRecord.toDto(): MatchDto = MatchDto(

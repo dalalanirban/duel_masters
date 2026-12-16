@@ -16,8 +16,15 @@ data class RankingCandidate(
 )
 
 interface PlayerStore {
-    /** Throws [DuplicateUsernameException] when the lowercased username already exists. */
-    fun create(username: String, passwordHash: String, displayName: String, avatarId: String): Player
+    /** Throws [DuplicateUsernameException] when the lowercased username already exists.
+     *  [email] defaults to "" (unset); supply a value at registration. */
+    fun create(
+        username: String,
+        passwordHash: String,
+        displayName: String,
+        avatarId: String,
+        email: String = "",
+    ): Player
 
     /** Case-insensitive lookup; null when unknown. */
     fun findByUsername(username: String): Player?
@@ -29,7 +36,8 @@ interface PlayerStore {
      *
      * Partial-update semantics: a null/blank `favoriteCivilization` or
      * `favoriteCard` keeps the current value, matching the displayName/avatarId
-     * rules in the route.
+     * rules in the route. An empty/blank `email` keeps the current value; a
+     * non-blank email replaces it.
      */
     fun updateProfile(
         id: String,
@@ -37,6 +45,7 @@ interface PlayerStore {
         avatarId: String,
         favoriteCivilization: String?,
         favoriteCard: String?,
+        email: String = "",
     ): Player?
 
     /**
