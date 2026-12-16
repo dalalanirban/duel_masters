@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
+  Heart,
   History,
   Loader2,
   LogOut,
@@ -97,8 +100,18 @@ const LoadingView: React.FC = () => (
  * My Profile / Rankings sub-navigation. Fetch failures render inline notices
  * with retry and never crash the page.
  */
-export const ProfilePage: React.FC = () => {
-  const { status, user, stats, logout, updateProfile, refresh } = useAuth();
+export const ProfilePage: React.FC<{
+  onRematch?: (opponentDeckName: string) => void;
+}> = ({ onRematch }) => {
+  const {
+    status,
+    user,
+    stats,
+    logout,
+    updateProfile,
+    updatePassword,
+    refresh
+  } = useAuth();
   const { matches: localMatches } = useMatchHistory();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -117,6 +130,19 @@ export const ProfilePage: React.FC = () => {
   const [editAvatar, setEditAvatar] = useState<AvatarId>('duelist');
   const [editError, setEditError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Favourites card edit (free-text, no dropdown).
+  const [favCard, setFavCard] = useState('');
+  const [savingFavCard, setSavingFavCard] = useState(false);
+  const [favCardError, setFavCardError] = useState<string | null>(null);
+
+  // Password change fields (part of the inline edit form).
+  const [editOldPassword, setEditOldPassword] = useState('');
+  const [editNewPassword, setEditNewPassword] = useState('');
+  const [editConfirmPassword, setEditConfirmPassword] = useState('');
+
+  // Server-duel history collapse state.
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
 
   // Load server duels whenever the session is authed (and after mutations).
   useEffect(() => {
@@ -164,12 +190,18 @@ export const ProfilePage: React.FC = () => {
     setEditName(user.displayName);
     setEditAvatar(user.avatarId);
     setEditError(null);
+    setEditOldPassword('');
+    setEditNewPassword('');
+    setEditConfirmPassword('');
     setEditing(true);
   }, [user]);
 
   const cancelEditing = useCallback((): void => {
     setEditing(false);
     setEditError(null);
+    setEditOldPassword('');
+    setEditNewPassword('');
+    setEditConfirmPassword('');
   }, []);
 
   const handleSaveProfile = useCallback(async (): Promise<void> => {
@@ -177,13 +209,49 @@ export const ProfilePage: React.FC = () => {
     setEditError(null);
     try {
       await updateProfile(editName.trim(), editAvatar);
+      const newPassword = editNewPassword.trim();
+      if (newPassword !== '') {
+        const confirm = editConfirmPassword.trim();
+        if (confirm !== newPassword) {
+          setEditError('New passwords do not match.');
+          return;
+        }
+        await updatePassword(editOldPassword.trim(), newPassword);
+      }
       setEditing(false);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Failed to save your profile.');
     } finally {
       setSavingProfile(false);
     }
-  }, [updateProfile, editName, editAvatar]);
+  }, [
+    updateProfile,
+    updatePassword,
+    editName,
+    editAvatar,
+    editNewPassword,
+    editConfirmPassword,
+    editOldPassword,
+  ]);
+
+  const saveFavouriteCard = useCallback(async (): Promise<void> => {
+    if (!user) return;
+    setSavingFavCard(true);
+    setFavCardError(null);
+    try {
+      await updateProfile(user.displayName, user.avatarId, favCard.trim() || null);
+    } catch (err) {
+      setFavCardError(err instanceof Error ? err.message : 'Failed to save your favourite card.');
+    } finally {
+      setSavingFavCard(false);
+    }
+  }, [updateProfile, favCard, user]);
+
+  // Keep the favourite card in sync with the profile.
+  useEffect(() => {
+    setFavCard(user?.favoriteCard ?? '');
+    setFavCardError(null);
+  }, [user]);
 
   const localStats = useMemo(() => {
     const games = localMatches.length;
@@ -401,6 +469,47 @@ export const ProfilePage: React.FC = () => {
                       ))}
                     </div>
                   </div>
+                  <div className="border-t border-slate-800 pt-4 space-y-3">
+                    <p className="text-[10px] font-cinzel tracking-wider text-slate-400 uppercase">
+                      Change password
+                    </p>
+                    <div>
+                      <label htmlFor="profile-old-password" className={LABEL_CLASS}>
+                        Current password
+                      </label>
+                      <input
+                        id="profile-old-password"
+                        type="password"
+                        value={editOldPassword}
+                        onChange={(event) => setEditOldPassword(event.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="profile-new-password" className={LABEL_CLASS}>
+                        New password
+                      </label>
+                      <input
+                        id="profile-new-password"
+                        type="password"
+                        value={editNewPassword}
+                        onChange={(event) => setEditNewPassword(event.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="profile-confirm-password" className={LABEL_CLASS}>
+                        Confirm new password
+                      </label>
+                      <input
+                        id="profile-confirm-password"
+                        type="password"
+                        value={editConfirmPassword}
+                        onChange={(event) => setEditConfirmPassword(event.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
                   {editError && (
                     <p className="text-xs text-rose-400" role="alert">
                       {editError}
@@ -437,7 +546,67 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Server duel history */}
+          {/* Favourites */}
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <Heart className="w-5 h-5 text-rose-400" />
+              <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                Favourites
+              </h2>
+            </div>
+
+            <div className="space-y-4">
+              {/* Favourite Card — editable free-text, no dropdown */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className={LABEL_CLASS}>Favourite Card</p>
+                  <p className="text-sm text-white">
+                    {favCard || <span className="text-slate-500">Not set yet</span>}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={favCard}
+                    onChange={(event) => setFavCard(event.target.value)}
+                    maxLength={40}
+                    placeholder="e.g. Thunder Kaiser"
+                    className={`min-w-[13rem] ${INPUT_CLASS}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void saveFavouriteCard()}
+                    disabled={savingFavCard}
+                    className="shrink-0 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-xs shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {savingFavCard ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Favourite Deck — auto */}
+              <div className="rounded-xl bg-slate-800/40 border border-slate-800/60 p-3">
+                <p className={LABEL_CLASS}>Favourite Deck</p>
+                <p className="text-sm text-slate-300">
+                  {stats?.favoriteDeck || <span className="text-slate-500">Not set yet</span>}
+                </p>
+              </div>
+
+              {/* Favourite Civilization — auto */}
+              <div className="rounded-xl bg-slate-800/40 border border-slate-800/60 p-3">
+                <p className={LABEL_CLASS}>Favourite Civilization</p>
+                <p className="text-sm text-slate-300">
+                  {stats?.favoriteCivilization || <span className="text-slate-500">Not set yet</span>}
+                </p>
+              </div>
+            </div>
+
+            {favCardError && (
+              <p className="mt-3 text-xs text-rose-400" role="alert">
+                {favCardError}
+              </p>
+            )}
+          </div>
           <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-3">
@@ -453,19 +622,37 @@ export const ProfilePage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setMatchesReloadKey((key) => key + 1)}
-                disabled={matchesLoading}
-                title="Refresh"
-                aria-label="Refresh duel history"
-                className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors disabled:opacity-40"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setHistoryCollapsed((c) => !c)}
+                  title={historyCollapsed ? 'Expand history' : 'Collapse history'}
+                  aria-label={historyCollapsed ? 'Expand history' : 'Collapse history'}
+                  aria-expanded={!historyCollapsed}
+                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors"
+                >
+                  {historyCollapsed ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronUp className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatchesReloadKey((key) => key + 1)}
+                  disabled={matchesLoading}
+                  title="Refresh"
+                  aria-label="Refresh duel history"
+                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors disabled:opacity-40"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {matchesError ? (
+            {!historyCollapsed && (
+              <div>
+                {matchesError ? (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
                 <p className="text-sm text-rose-200">{matchesError}</p>
                 <button
@@ -505,6 +692,15 @@ export const ProfilePage: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      onClick={() => onRematch?.(match.opponentDeckName)}
+                      aria-label={`Rematch against ${match.opponentDeckName}`}
+                      title="Rematch"
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-cinzel font-bold uppercase tracking-wider text-rose-300 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Rematch
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleDeleteMatch(match.id)}
                       disabled={deletingMatchId === match.id}
                       aria-label={`Delete duel against ${match.opponentDeckName}`}
@@ -527,6 +723,8 @@ export const ProfilePage: React.FC = () => {
                 <p className="text-xs text-slate-500">
                   Play a duel in the Battle Arena — results sync here automatically.
                 </p>
+              </div>
+              )}
               </div>
             )}
           </div>

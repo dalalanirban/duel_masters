@@ -72,12 +72,12 @@ class InMemoryStoresTest {
     fun updateProfileChangesFieldsAndUnknownIdReturnsNull() {
         val store = playerStore()
         val player = store.create("deb", "hash", "Deb", "duelist")
-        val updated = store.updateProfile(player.id, "New Name", "fire")
+        val updated = store.updateProfile(player.id, "New Name", "fire", null, null)
         assertNotNull(updated)
         assertEquals("New Name", updated.displayName)
         assertEquals("fire", updated.avatarId)
         assertEquals("deb", updated.username)
-        assertNull(store.updateProfile("nope", "X", "fire"))
+        assertNull(store.updateProfile("nope", "X", "fire", null, null))
     }
 
     @Test

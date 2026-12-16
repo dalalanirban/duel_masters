@@ -37,10 +37,29 @@ class InMemoryPlayerStore(
 
     override fun findById(id: String): Player? = players.firstOrNull { it.id == id }
 
-    override fun updateProfile(id: String, displayName: String, avatarId: String): Player? {
+    override fun updateProfile(
+        id: String,
+        displayName: String,
+        avatarId: String,
+        favoriteCivilization: String?,
+        favoriteCard: String?,
+    ): Player? {
         val index = players.indexOfFirst { it.id == id }
         if (index < 0) return null
-        val updated = players[index].copy(displayName = displayName, avatarId = avatarId)
+        val updated = players[index].copy(
+            displayName = displayName,
+            avatarId = avatarId,
+            favoriteCivilization = favoriteCivilization,
+            favoriteCard = favoriteCard,
+        )
+        players[index] = updated
+        return updated
+    }
+
+    override fun updatePassword(id: String, passwordHash: String): Player? {
+        val index = players.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val updated = players[index].copy(passwordHash = passwordHash)
         players[index] = updated
         return updated
     }

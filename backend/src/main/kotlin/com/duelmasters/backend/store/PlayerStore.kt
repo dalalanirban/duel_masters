@@ -24,8 +24,26 @@ interface PlayerStore {
 
     fun findById(id: String): Player?
 
-    /** Returns the updated player, or null when the id is unknown. */
-    fun updateProfile(id: String, displayName: String, avatarId: String): Player?
+    /**
+     * Returns the updated player, or null when the id is unknown.
+     *
+     * Partial-update semantics: a null/blank `favoriteCivilization` or
+     * `favoriteCard` keeps the current value, matching the displayName/avatarId
+     * rules in the route.
+     */
+    fun updateProfile(
+        id: String,
+        displayName: String,
+        avatarId: String,
+        favoriteCivilization: String?,
+        favoriteCard: String?,
+    ): Player?
+
+    /**
+     * Rotates the stored password hash for [id]. Returns the updated player, or
+     * null when the id is unknown.
+     */
+    fun updatePassword(id: String, passwordHash: String): Player?
 
     /** Players with at least one result, ordered wins DESC, winRate DESC, createdAt ASC, truncated to [limit]. */
     fun rankingCandidates(limit: Int): List<RankingCandidate>
