@@ -6,6 +6,7 @@ import { useDeckBuilder } from './hooks/useDeckBuilder';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { AvatarBadge } from './components/profile/AvatarBadge';
+import { AuthGate } from './components/profile/AuthGate';
 
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
@@ -575,6 +576,8 @@ const AppShell: React.FC = () => {
 
 export const App: React.FC = () => (
   <AuthProvider>
-    <AppShell />
+    <AuthGate>
+      <AppShell />
+    </AuthGate>
   </AuthProvider>
 );

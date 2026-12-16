@@ -446,7 +446,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
-                    Server Duels
+                    Server Duels History
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Duels synced from your account.
