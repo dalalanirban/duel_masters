@@ -8,6 +8,7 @@ import com.duelmasters.backend.plugins.configureSerialization
 import com.duelmasters.backend.plugins.configureSockets
 import com.duelmasters.backend.security.JwtService
 import com.duelmasters.backend.services.AppServices
+import com.duelmasters.backend.store.JdbcDeckStore
 import com.duelmasters.backend.store.JdbcDuelResultStore
 import com.duelmasters.backend.store.JdbcPlayerStore
 import io.ktor.server.application.Application
@@ -32,6 +33,7 @@ fun Application.module(services: AppServices? = null, corsAllowedOrigins: List<S
         AppServices(
             players = JdbcPlayerStore(DatabaseFactory::connection),
             results = JdbcDuelResultStore(DatabaseFactory::connection),
+            decks = JdbcDeckStore(DatabaseFactory::connection),
             jwt = JwtService.fromEnv(),
         )
     }

@@ -129,9 +129,9 @@ The dev server automatically forwards every `/api/*` call to the backend on port
 
 ### Step 6 — Test it end to end
 
-1. **Create an account.** Click the amber **Sign in** button (header, top right) → switch to register → choose a username (3–32 letters/digits/underscores), a password (8+ characters), an optional display name, and an avatar → submit. The header chip should now show your avatar and name.
+1. **Sign in / create an account.** On first visit the app opens a full-screen register/login page (no guest entry) — choose a username (3–32 letters/digits/underscores), a password (8+ characters), an optional display name, and an avatar → submit. The header chip should then show your avatar and name.
 2. **Win a duel.** Card Explorer → pick a deck (preset decks are ready-made) → Duel Arena → play until someone wins. While signed in, the finished duel uploads to your server profile automatically.
-3. **Check your profile.** Open the **Player Profile** tab: win/loss record, win rate, current streak, favorite civilization, and your just-played duel in the match history. Try **Edit** to change display name or avatar.
+3. **Check your profile.** Open the **Player Profile** tab: it leads with your identity (avatar, display name, `@username`, member-since) and an inline **Edit profile** form for your display name and avatar/logo, your server stats grid, and a clearly-labeled **Server Duels History** subsection with your just-played duels. Try **Edit** to change your display name or avatar/logo.
 4. **Deep link.** Visit http://localhost:3000/?tab=profile directly — the profile tab should open.
 5. **Rankings.** Open the site in a private/incognito window, register a second account, win a duel there, then check the **Rankings** panel on either profile — both players appear, ordered by wins, then win rate, then oldest account first.
 6. **Log out.** The header chip returns to "Sign in"; new duels still record locally but stop syncing to the server.

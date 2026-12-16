@@ -3,6 +3,7 @@ package com.duelmasters.backend.routes
 import com.duelmasters.backend.module
 import com.duelmasters.backend.security.JwtService
 import com.duelmasters.backend.services.AppServices
+import com.duelmasters.backend.store.InMemoryDeckStore
 import com.duelmasters.backend.store.InMemoryDuelResultStore
 import com.duelmasters.backend.store.InMemoryPlayerStore
 import io.ktor.client.HttpClient
@@ -33,7 +34,12 @@ class RoutesTest {
 
     private fun services(): AppServices {
         val results = InMemoryDuelResultStore()
-        return AppServices(InMemoryPlayerStore(results), results, JwtService("routes-test-secret".toByteArray()))
+        return AppServices(
+            InMemoryPlayerStore(results),
+            results,
+            InMemoryDeckStore(),
+            JwtService("routes-test-secret".toByteArray()),
+        )
     }
 
     private fun HttpRequestBuilder.bearer(token: String) {
@@ -338,6 +344,59 @@ class RoutesTest {
         assertEquals(2, rankingsJson[1].jsonObject["rank"]!!.jsonPrimitive.content.toInt())
         assertEquals("bob", rankingsJson[1].jsonObject["username"]!!.jsonPrimitive.content)
         assertEquals(0.5, rankingsJson[1].jsonObject["winRate"]!!.jsonPrimitive.content.toDouble())
+    }
+
+    @Test
+    fun deckCreateListDeleteOwnership() = testApplication {
+        val svc = services()
+        application { module(svc) }
+        val token = client.register("deb")
+
+        val create = client.post("/api/me/decks") {
+            bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Aggro Deck","data":"deck-data"}""")
+        }
+        assertEquals(HttpStatusCode.Created, create.status)
+        val deckJson = Json.parseToJsonElement(create.bodyAsText()).jsonObject
+        assertNotNull(deckJson["id"])
+        assertEquals("Aggro Deck", deckJson["name"]!!.jsonPrimitive.content)
+
+        val list = client.get("/api/me/decks") { bearer(token) }
+        assertEquals(HttpStatusCode.OK, list.status)
+        val listJson = Json.parseToJsonElement(list.bodyAsText()).jsonObject
+        assertEquals(1, listJson["decks"]!!.jsonArray.size)
+        assertEquals("Aggro Deck", listJson["decks"]!!.jsonArray[0].jsonObject["name"]!!.jsonPrimitive.content)
+
+        val deckId = listJson["decks"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content
+        val del = client.delete("/api/me/decks/$deckId") { bearer(token) }
+        assertEquals(HttpStatusCode.NoContent, del.status)
+
+        val list2 = client.get("/api/me/decks") { bearer(token) }
+        val list2Json = Json.parseToJsonElement(list2.bodyAsText()).jsonObject
+        assertEquals(0, list2Json["decks"]!!.jsonArray.size)
+
+        // foreign deck not deletable from another profile
+        val otherToken = client.register("rival")
+        val foreign = client.post("/api/me/decks") {
+            bearer(otherToken)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Rival Deck","data":"deck-data"}""")
+        }
+        val foreignId = Json.parseToJsonElement(foreign.bodyAsText()).jsonObject["id"]!!.jsonPrimitive.content
+        val delForeign = client.delete("/api/me/decks/$foreignId") { bearer(token) }
+        assertEquals(HttpStatusCode.NotFound, delForeign.status)
+        val otherList = client.get("/api/me/decks") { bearer(otherToken) }
+        assertEquals(1, Json.parseToJsonElement(otherList.bodyAsText()).jsonObject["decks"]!!.jsonArray.size)
+
+        // missing name → 400
+        val badCreate = client.post("/api/me/decks") {
+            bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"  ","data":"deck-data"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, badCreate.status)
+        assertEquals("validation_error", Json.errorCode(badCreate.bodyAsText()))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.duelmasters.backend.routes
 
 import com.duelmasters.backend.model.DuelResultRecord
+import com.duelmasters.backend.model.DeckListResponse
+import com.duelmasters.backend.model.DeckRequest
 import com.duelmasters.backend.model.MatchListResponse
 import com.duelmasters.backend.model.RecordMatchRequest
 import com.duelmasters.backend.model.UpdateProfileRequest
@@ -136,6 +138,52 @@ fun Route.meRoutes(services: AppServices) {
         val deleted = id != null && services.results.delete(id, player.id)
         if (!deleted) {
             call.respondError(HttpStatusCode.NotFound, "not_found", "match not found")
+            return@delete
+        }
+        call.respondText("", status = HttpStatusCode.NoContent)
+    }
+
+    get("/api/me/decks") {
+        val player = call.requirePlayer(services) ?: return@get
+        val decks = services.decks.list(player.id)
+        call.respond(HttpStatusCode.OK, DeckListResponse(decks.map { it.toDto() }))
+    }
+
+    post("/api/me/decks") {
+        val player = call.requirePlayer(services) ?: return@post
+        val request = try {
+            call.receive<DeckRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val name: String
+        val data: String
+        try {
+            name = Validation.deckName(request.name)
+            val trimmedData = request.data?.trim()
+            data = if (trimmedData.isNullOrEmpty()) {
+                throw ValidationException("deck payload is required")
+            } else {
+                trimmedData
+            }
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        val saved = services.decks.save(player.id, name, data)
+        call.respond(HttpStatusCode.Created, saved.toDto())
+    }
+
+    delete("/api/me/decks/{id}") {
+        val player = call.requirePlayer(services) ?: return@delete
+        val id = call.parameters["id"]
+        val deleted = id != null && services.decks.delete(player.id, id)
+        if (!deleted) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "deck not found")
             return@delete
         }
         call.respondText("", status = HttpStatusCode.NoContent)

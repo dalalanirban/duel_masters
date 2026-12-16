@@ -9,7 +9,10 @@ import type {
   RankingsResponse,
   RecordMatchPayload,
   RegisterPayload,
+  ServerDeck,
+  ServerDeckListResponse,
   ServerMatch,
+  SaveDeckPayload,
   UpdateProfilePayload
 } from '../types/profile';
 
@@ -35,7 +38,15 @@ interface ViteEnv {
 /** `/api` by default; overridable via VITE_API_BASE_URL at build time (inlined by the Prisma/Alchemy frontend build). Guarded so Node test runs don't explode. */
 export function getApiBaseUrl(): string {
   const viteEnv = import.meta.env as unknown as ViteEnv;
-  return viteEnv?.VITE_API_BASE_URL ?? '/api';
+  const configured = viteEnv?.VITE_API_BASE_URL;
+  // `/api` for same-origin dev (Vite proxy). An absolute production origin
+  // (e.g. the Render backend URL) is served under `/api`, so append the
+  // segment when missing; an already-prefixed value passes through unchanged.
+  if (!configured) return '/api';
+  if (/^https?:\/\//i.test(configured) && !configured.replace(/\/+$/, '').endsWith('/api')) {
+    return `${configured.replace(/\/+$/, '')}/api`;
+  }
+  return configured;
 }
 
 export function getAuthToken(): string | null {
@@ -161,6 +172,18 @@ export const api = {
 
   deleteMatch(id: string): Promise<void> {
     return apiRequest<void>(`/me/matches/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  fetchDecks(): Promise<ServerDeckListResponse> {
+    return apiRequest<ServerDeckListResponse>('/me/decks');
+  },
+
+  saveDeck(payload: SaveDeckPayload): Promise<ServerDeck> {
+    return apiRequest<ServerDeck>('/me/decks', { method: 'POST', body: payload });
+  },
+
+  deleteDeck(id: string): Promise<void> {
+    return apiRequest<void>(`/me/decks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   fetchPublicProfile(username: string): Promise<PublicProfileResponse> {

@@ -56,4 +56,16 @@ object Validation {
         }
         return raw
     }
+
+    /** Trimmed 1-64 chars; required. */
+    fun deckName(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            throw ValidationException("Deck name is required")
+        }
+        if (trimmed.length > 64) {
+            throw ValidationException("Deck name must be at most 64 characters")
+        }
+        return trimmed
+    }
 }
