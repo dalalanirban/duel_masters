@@ -154,6 +154,12 @@ export const api = {
     return apiRequest<Player>('/me/profile', { method: 'PUT', body });
   },
 
+  updatePassword(
+    body: { currentPassword?: string; newPassword: string },
+  ): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>('/me/password', { method: 'POST', body });
+  },
+
   fetchStats(): Promise<PlayerStats> {
     return apiRequest<PlayerStats>('/me/stats');
   },

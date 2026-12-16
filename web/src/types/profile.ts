@@ -12,6 +12,8 @@ export interface Player {
   avatarId: AvatarId;
   /** ISO-8601 timestamp of account creation. */
   createdAt: string;
+  /** Player's explicit, editable favorite card choice (free text, nullable). */
+  favoriteCard: string | null;
 }
 
 export interface PlayerStats {
@@ -22,6 +24,8 @@ export interface PlayerStats {
   winRate: number;
   favoriteCivilization: string | null;
   currentStreak: number;
+  /** Favourite deck (most played), auto-calculated from match history. */
+  favoriteDeck: string | null;
 }
 
 export interface ServerMatch {
@@ -78,6 +82,7 @@ export interface RegisterPayload {
 export interface UpdateProfilePayload {
   displayName?: string;
   avatarId?: string;
+  favoriteCard?: string | null;
 }
 
 export interface AuthResponse {
