@@ -9,7 +9,10 @@ import type {
   RankingsResponse,
   RecordMatchPayload,
   RegisterPayload,
+  ServerDeck,
+  ServerDeckListResponse,
   ServerMatch,
+  SaveDeckPayload,
   UpdateProfilePayload
 } from '../types/profile';
 
@@ -169,6 +172,18 @@ export const api = {
 
   deleteMatch(id: string): Promise<void> {
     return apiRequest<void>(`/me/matches/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  fetchDecks(): Promise<ServerDeckListResponse> {
+    return apiRequest<ServerDeckListResponse>('/me/decks');
+  },
+
+  saveDeck(payload: SaveDeckPayload): Promise<ServerDeck> {
+    return apiRequest<ServerDeck>('/me/decks', { method: 'POST', body: payload });
+  },
+
+  deleteDeck(id: string): Promise<void> {
+    return apiRequest<void>(`/me/decks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   fetchPublicProfile(username: string): Promise<PublicProfileResponse> {

@@ -98,3 +98,21 @@ export interface PublicProfileResponse {
 export interface RankingsResponse {
   rankings: RankingEntry[];
 }
+
+export interface ServerDeck {
+  id: string;
+  name: string;
+  /** JSON string of the deck payload, persisted as JSONB on the server. */
+  data: string;
+  /** ISO-8601 timestamp of the last update. */
+  updatedAt: string;
+}
+
+export interface ServerDeckListResponse {
+  decks: ServerDeck[];
+}
+
+export interface SaveDeckPayload {
+  name: string;
+  data: string;
+}

@@ -38,6 +38,14 @@ data class ProfileStats(
     val currentStreak: Int,
 )
 
+data class Deck(
+    val id: String,
+    val playerId: String,
+    val name: String,
+    val data: String,
+    val updatedAt: Instant,
+)
+
 // ---------------------------------------------------------------------------
 // Wire DTOs (all JSON-facing; createdAt is an ISO-8601 string)
 // ---------------------------------------------------------------------------
@@ -136,6 +144,25 @@ data class MatchListResponse(
 )
 
 @Serializable
+data class DeckListResponse(
+    val decks: List<DeckDto>,
+)
+
+@Serializable
+data class DeckRequest(
+    val name: String,
+    val data: String,
+)
+
+@Serializable
+data class DeckDto(
+    val id: String,
+    val name: String,
+    val data: String,
+    val updatedAt: String,
+)
+
+@Serializable
 data class PublicProfileResponse(
     val player: PlayerDto,
     val stats: StatsDto,
@@ -179,6 +206,13 @@ fun DuelResultRecord.toDto(): MatchDto = MatchDto(
     playerShieldsLeft = playerShieldsLeft,
     opponentShieldsLeft = opponentShieldsLeft,
     createdAt = createdAt.toString(),
+)
+
+fun Deck.toDto(): DeckDto = DeckDto(
+    id = id,
+    name = name,
+    data = data,
+    updatedAt = updatedAt.toString(),
 )
 
 fun ProfileStats.toDto(): StatsDto = StatsDto(
