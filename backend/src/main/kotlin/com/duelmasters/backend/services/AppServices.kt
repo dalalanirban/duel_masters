@@ -1,6 +1,8 @@
 package com.duelmasters.backend.services
 
+import com.duelmasters.backend.mail.EmailSender
 import com.duelmasters.backend.security.JwtService
+import com.duelmasters.backend.security.OtpStore
 import com.duelmasters.backend.store.DeckStore
 import com.duelmasters.backend.store.DuelResultStore
 import com.duelmasters.backend.store.PlayerStore
@@ -14,4 +16,6 @@ data class AppServices(
     val results: DuelResultStore,
     val decks: DeckStore,
     val jwt: JwtService,
+    val emailSender: EmailSender,
+    val otpStore: OtpStore = OtpStore(),
 )

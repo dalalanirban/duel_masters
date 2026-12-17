@@ -1,6 +1,7 @@
 package com.duelmasters.backend.routes
 
 import com.duelmasters.backend.module
+import com.duelmasters.backend.mail.NoOpEmailSender
 import com.duelmasters.backend.security.JwtService
 import com.duelmasters.backend.services.AppServices
 import com.duelmasters.backend.store.InMemoryDeckStore
@@ -39,6 +40,7 @@ class RoutesTest {
             results,
             InMemoryDeckStore(),
             JwtService("routes-test-secret".toByteArray()),
+            NoOpEmailSender(),
         )
     }
 
