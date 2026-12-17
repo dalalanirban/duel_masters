@@ -42,6 +42,11 @@ class InMemoryPlayerStore(
         return players.firstOrNull { it.username == normalized }
     }
 
+    override fun findByEmail(email: String): Player? {
+        val normalized = email.trim().lowercase()
+        return players.firstOrNull { it.email.trim().lowercase() == normalized }
+    }
+
     override fun findById(id: String): Player? = players.firstOrNull { it.id == id }
 
     override fun updateProfile(

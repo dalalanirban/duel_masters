@@ -27,6 +27,8 @@ class JwtService(
 
     companion object {
         const val DEFAULT_VALIDITY_SECONDS = 7L * 24 * 60 * 60
+        /** Short-lived reset token lifetime (proposed 15 min). */
+        const val RESET_TOKEN_SECONDS = 15L * 60
         private const val HEADER = """{"alg":"HS256","typ":"JWT"}"""
         private val logger = LoggerFactory.getLogger(JwtService::class.java)
 
@@ -57,6 +59,10 @@ class JwtService(
             "." + encoder.encodeToString(payload.toByteArray(Charsets.UTF_8))
         return signingInput + "." + encoder.encodeToString(sign(signingInput))
     }
+
+    /** Issues a short-lived reset token bound to [playerId]. */
+    fun resetToken(playerId: String, username: String): String =
+        JwtService(secret, RESET_TOKEN_SECONDS).issue(playerId, username)
 
     fun verify(token: String): JwtPrincipal? {
         return try {

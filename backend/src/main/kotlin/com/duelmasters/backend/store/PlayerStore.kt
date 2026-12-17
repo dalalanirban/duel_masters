@@ -29,6 +29,9 @@ interface PlayerStore {
     /** Case-insensitive lookup; null when unknown. */
     fun findByUsername(username: String): Player?
 
+    /** Case-insensitive lookup by stored email; null when unknown. */
+    fun findByEmail(email: String): Player?
+
     fun findById(id: String): Player?
 
     /**
