@@ -94,6 +94,27 @@ export interface AuthResponse {
   player: Player;
 }
 
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface VerifyOtpPayload {
+  userId: string;
+  otp: string;
+}
+
+export interface ResetPasswordPayload {
+  newPassword: string;
+}
+
+export interface ForgotPasswordResponse {
+  sent: boolean;
+}
+
+export interface VerifyOtpResponse {
+  token: string;
+}
+
 export interface MeResponse {
   player: Player;
   stats: PlayerStats;

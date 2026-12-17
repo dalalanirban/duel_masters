@@ -82,6 +82,23 @@ class JdbcPlayerStore(private val connectionProvider: () -> Connection) : Player
         }
     }
 
+    override fun findByEmail(email: String): Player? {
+        connectionProvider().use { connection ->
+            connection.prepareStatement(
+                """
+                SELECT $PLAYER_COLUMNS
+                FROM players
+                WHERE LOWER(email) = LOWER(?)
+                """.trimIndent()
+            ).use { statement ->
+                statement.setString(1, email)
+                statement.executeQuery().use { rows ->
+                    return if (rows.next()) rows.toPlayer() else null
+                }
+            }
+        }
+    }
+
     override fun findById(id: String): Player? {
         connectionProvider().use { connection ->
             connection.prepareStatement(

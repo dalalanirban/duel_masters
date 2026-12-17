@@ -245,4 +245,43 @@ describe('API client — typed api methods', () => {
     assert.equal(captured[0].url, '/api/me/matches/a%2Fb%20c');
     assert.equal(captured[0].init.method, 'DELETE');
   });
+
+  it('api.forgotPassword POSTs the email to /api/auth/forgot-password', async () => {
+    const { result, captured } = await withMockFetch(
+      async () => jsonResponse(200, { sent: true }),
+      () => api.forgotPassword('deb@example.com')
+    );
+    assert.deepEqual(result, { sent: true });
+    assert.equal(captured[0].url, '/api/auth/forgot-password');
+    assert.equal(captured[0].init.method, 'POST');
+    assert.deepEqual(JSON.parse(captured[0].init.body), { email: 'deb@example.com' });
+    assert.equal(captured[0].init.headers['Content-Type'], 'application/json');
+  });
+
+  it('api.verifyAndResetPassword POSTs userId+otp and returns the reset token', async () => {
+    const { result, captured } = await withMockFetch(
+      async () => jsonResponse(200, { token: 'reset.jwt' }),
+      () => api.verifyAndResetPassword('user-123', '482910')
+    );
+    assert.equal(result.token, 'reset.jwt');
+    assert.equal(captured[0].url, '/api/auth/verify-otp');
+    assert.equal(captured[0].init.method, 'POST');
+    assert.deepEqual(JSON.parse(captured[0].init.body), { userId: 'user-123', otp: '482910' });
+  });
+
+  it('api.resetPassword POSTs a Bearer token + newPassword and returns { ok: true }', async () => {
+    await withMockStorage(() => {
+      setAuthToken('reset.jwt');
+      return withMockFetch(
+        async () => jsonResponse(200, { ok: true }),
+        () => api.resetPassword('reset.jwt', 'brandnewpass123')
+      );
+    }).then(({ result, captured }) => {
+      assert.deepEqual(result, { ok: true });
+      assert.equal(captured[0].url, '/api/auth/reset-password');
+      assert.equal(captured[0].init.method, 'POST');
+      assert.equal(captured[0].init.headers.Authorization, 'Bearer reset.jwt');
+      assert.deepEqual(JSON.parse(captured[0].init.body), { newPassword: 'brandnewpass123' });
+    });
+  });
 });

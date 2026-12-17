@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  ForgotPasswordResponse,
   LoginPayload,
   MatchListResponse,
   MeResponse,
@@ -13,7 +14,8 @@ import type {
   ServerDeckListResponse,
   ServerMatch,
   SaveDeckPayload,
-  UpdateProfilePayload
+  UpdateProfilePayload,
+  VerifyOtpResponse
 } from '../types/profile';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'dm_auth_token_v1';
@@ -74,6 +76,8 @@ export function setAuthToken(token: string | null): void {
 export interface ApiRequestInit {
   method?: string;
   body?: unknown;
+  /** Extra headers merged over the defaults (e.g. a per-call Bearer token). */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -92,6 +96,10 @@ export async function apiRequest<T>(path: string, init?: ApiRequestInit): Promis
   const token = getAuthToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  // Per-call headers (e.g. an ephemeral reset token) override the stored bearer.
+  if (init?.headers) {
+    Object.assign(headers, init.headers);
   }
 
   let res: Response;
@@ -158,6 +166,28 @@ export const api = {
     body: { currentPassword?: string; newPassword: string },
   ): Promise<{ ok: boolean }> {
     return apiRequest<{ ok: boolean }>('/me/password', { method: 'POST', body });
+  },
+
+  forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return apiRequest<ForgotPasswordResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    });
+  },
+
+  verifyAndResetPassword(userId: string, otp: string): Promise<VerifyOtpResponse> {
+    return apiRequest<VerifyOtpResponse>('/auth/verify-otp', {
+      method: 'POST',
+      body: { userId, otp },
+    });
+  },
+
+  resetPassword(token: string, newPassword: string): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>('/auth/reset-password', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { newPassword },
+    });
   },
 
   fetchStats(): Promise<PlayerStats> {

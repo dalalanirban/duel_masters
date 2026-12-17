@@ -32,6 +32,8 @@ export interface AuthContextValue {
     email?: string,
   ): Promise<void>;
   updatePassword(currentPassword: string, newPassword: string): Promise<void>;
+  forgotPassword(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
   refresh(): Promise<void>;
 }
 
@@ -152,6 +154,22 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     [refresh],
   );
 
+  const forgotPassword = useCallback(
+    async (email: string): Promise<void> => {
+      await api.forgotPassword(email);
+    },
+    [],
+  );
+
+  const resetPassword = useCallback(
+    async (token: string, newPassword: string): Promise<void> => {
+      // The reset token is ephemeral and single-use; it is consumed by this call,
+      // so it must not be persisted via setAuthToken.
+      await api.resetPassword(token, newPassword);
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -162,9 +180,11 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       logout,
       updateProfile,
       updatePassword,
+      forgotPassword,
+      resetPassword,
       refresh,
     }),
-    [status, user, stats, login, register, logout, updateProfile, updatePassword, refresh]
+    [status, user, stats, login, register, logout, updateProfile, updatePassword, forgotPassword, resetPassword, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

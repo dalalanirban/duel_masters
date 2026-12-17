@@ -1,9 +1,14 @@
 package com.duelmasters.backend.routes
 
 import com.duelmasters.backend.model.AuthResponse
+import com.duelmasters.backend.model.ForgotPasswordRequest
+import com.duelmasters.backend.model.ForgotPasswordResponse
 import com.duelmasters.backend.model.LoginRequest
 import com.duelmasters.backend.model.MeResponse
+import com.duelmasters.backend.model.ResetPasswordRequest
 import com.duelmasters.backend.model.RegisterRequest
+import com.duelmasters.backend.model.VerifyOtpRequest
+import com.duelmasters.backend.model.VerifyOtpResponse
 import com.duelmasters.backend.config.Env
 import com.duelmasters.backend.model.toDto
 import com.duelmasters.backend.security.PasswordHasher
@@ -95,5 +100,96 @@ fun Route.authRoutes(services: AppServices) {
         val player = call.requirePlayer(services) ?: return@get
         val stats = StatsCalculator.compute(services.results.allForPlayer(player.id))
         call.respond(HttpStatusCode.OK, MeResponse(player.toDto(), stats.toDto()))
+    }
+
+    post("/api/auth/forgot-password") {
+        val request = try {
+            call.receive<ForgotPasswordRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val email = try {
+            Validation.email(request.email)
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        // Case-insensitive lookup; a generic "sent" response avoids user enumeration.
+        val player = services.players.findByEmail(email)
+        if (player != null) {
+            val otp = services.otpStore.issue(player.id)
+            services.emailSender.send(
+                to = player.email,
+                subject = "Reset your Duel Masters password",
+                body = "Your user id is ${player.id}. Your one-time code is $otp.",
+            )
+        }
+        call.respond(HttpStatusCode.OK, ForgotPasswordResponse(sent = true))
+    }
+
+    post("/api/auth/verify-otp") {
+        val request = try {
+            call.receive<VerifyOtpRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        // A wrong, expired, or already-consumed OTP yields 400; an unknown user yields 404.
+        if (services.players.findById(request.userId) == null) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "unknown user")
+            return@post
+        }
+        if (!services.otpStore.consume(request.userId, request.otp)) {
+            call.respondError(HttpStatusCode.BadRequest, "invalid_otp", "incorrect or expired code")
+            return@post
+        }
+
+        val player = services.players.findById(request.userId)
+            ?: return@post call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")
+        call.respond(HttpStatusCode.OK, VerifyOtpResponse(services.jwt.resetToken(player.id, player.username)))
+    }
+
+    post("/api/auth/reset-password") {
+        val token = call.bearerToken()
+        if (token == null) {
+            call.respondError(HttpStatusCode.Unauthorized, "unauthorized", "a valid bearer token is required")
+            return@post
+        }
+        val principal = services.jwt.verify(token)
+        if (principal == null) {
+            call.respondError(HttpStatusCode.Unauthorized, "invalid_token", "token is invalid or expired")
+            return@post
+        }
+
+        val request = try {
+            call.receive<ResetPasswordRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val newPassword = try {
+            Validation.password(request.newPassword)
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        val updated = services.players.updatePassword(
+            principal.playerId,
+            PasswordHasher.hash(newPassword, PBKDF2_ITERATIONS),
+        )
+        if (updated == null) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")
+            return@post
+        }
+        call.respond(HttpStatusCode.OK, mapOf("ok" to true))
     }
 }
