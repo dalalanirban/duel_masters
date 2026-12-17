@@ -1,5 +1,7 @@
 import type {
   AuthResponse,
+  ForgotPasswordPayload,
+  ForgotPasswordResponse,
   LoginPayload,
   MatchListResponse,
   MeResponse,
@@ -9,11 +11,14 @@ import type {
   RankingsResponse,
   RecordMatchPayload,
   RegisterPayload,
+  ResetPasswordPayload,
   ServerDeck,
   ServerDeckListResponse,
   ServerMatch,
   SaveDeckPayload,
-  UpdateProfilePayload
+  UpdateProfilePayload,
+  VerifyOtpPayload,
+  VerifyOtpResponse
 } from '../types/profile';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'dm_auth_token_v1';
@@ -158,6 +163,27 @@ export const api = {
     body: { currentPassword?: string; newPassword: string },
   ): Promise<{ ok: boolean }> {
     return apiRequest<{ ok: boolean }>('/me/password', { method: 'POST', body });
+  },
+
+  forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return apiRequest<ForgotPasswordResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    });
+  },
+
+  verifyAndResetPassword(userId: string, otp: string): Promise<VerifyOtpResponse> {
+    return apiRequest<VerifyOtpResponse>('/auth/verify-otp', {
+      method: 'POST',
+      body: { userId, otp },
+    });
+  },
+
+  resetPassword(token: string, newPassword: string): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>('/auth/reset-password', {
+      method: 'POST',
+      body: { newPassword },
+    });
   },
 
   fetchStats(): Promise<PlayerStats> {
