@@ -20,6 +20,7 @@ export const AuthPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [avatarId, setAvatarId] = useState<AvatarId>('duelist');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -38,7 +39,7 @@ export const AuthPage: React.FC = () => {
       if (mode === 'login') {
         await login(username.trim(), password);
       } else {
-        await register(username.trim(), password, displayName.trim(), avatarId);
+        await register(username.trim(), password, displayName.trim(), avatarId, email.trim());
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
@@ -137,6 +138,22 @@ export const AuthPage: React.FC = () => {
                   onChange={(event) => setDisplayName(event.target.value)}
                   maxLength={32}
                   placeholder="Defaults to your username"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="auth-email" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+                  Email <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
                   className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
                 />
               </div>

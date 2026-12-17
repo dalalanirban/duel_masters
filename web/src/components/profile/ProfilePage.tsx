@@ -128,6 +128,7 @@ export const ProfilePage: React.FC<{
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editAvatar, setEditAvatar] = useState<AvatarId>('duelist');
+  const [editEmail, setEditEmail] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -189,6 +190,7 @@ export const ProfilePage: React.FC<{
     if (!user) return;
     setEditName(user.displayName);
     setEditAvatar(user.avatarId);
+    setEditEmail(user.email);
     setEditError(null);
     setEditOldPassword('');
     setEditNewPassword('');
@@ -208,7 +210,7 @@ export const ProfilePage: React.FC<{
     setSavingProfile(true);
     setEditError(null);
     try {
-      await updateProfile(editName.trim(), editAvatar);
+      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim());
       const newPassword = editNewPassword.trim();
       if (newPassword !== '') {
         const confirm = editConfirmPassword.trim();
@@ -380,6 +382,9 @@ export const ProfilePage: React.FC<{
                   {user.displayName}
                 </h1>
                 <p className="text-sm text-slate-400 truncate">@{user.username}</p>
+                {user.email !== '' && (
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">{user.email}</p>
+                )}
                 {memberYear !== null && (
                   <p className="text-xs text-slate-500 mt-0.5">Duelist since {memberYear}</p>
                 )}
@@ -445,6 +450,20 @@ export const ProfilePage: React.FC<{
                       value={editName}
                       onChange={(event) => setEditName(event.target.value)}
                       maxLength={32}
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="profile-email" className={LABEL_CLASS}>
+                      Email
+                    </label>
+                    <input
+                      id="profile-email"
+                      type="email"
+                      value={editEmail}
+                      onChange={(event) => setEditEmail(event.target.value)}
+                      autoComplete="email"
+                      placeholder="you@example.com"
                       className={INPUT_CLASS}
                     />
                   </div>

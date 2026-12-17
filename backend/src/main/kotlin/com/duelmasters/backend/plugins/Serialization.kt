@@ -12,6 +12,7 @@ fun Application.configureSerialization() {
             Json {
                 ignoreUnknownKeys = true
                 prettyPrint = true
+                encodeDefaults = true
             }
         )
     }

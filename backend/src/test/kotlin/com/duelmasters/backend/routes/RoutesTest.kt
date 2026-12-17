@@ -46,10 +46,11 @@ class RoutesTest {
         header(HttpHeaders.Authorization, "Bearer $token")
     }
 
-    private suspend fun HttpClient.register(username: String = "deb", password: String = "password123"): String {
+    private suspend fun HttpClient.register(username: String = "deb", password: String = "password123", email: String = ""): String {
+        val emailJson = if (email.isEmpty()) "\"\"" else "\"$email\""
         val res = post("/api/auth/register") {
             contentType(ContentType.Application.Json)
-            setBody("""{"username":"$username","password":"$password"}""")
+            setBody("""{"username":"$username","password":"$password","email":$emailJson}""")
         }
         assertEquals(HttpStatusCode.Created, res.status)
         return Json.parseToJsonElement(res.bodyAsText()).jsonObject["token"]!!.jsonPrimitive.content
@@ -86,8 +87,55 @@ class RoutesTest {
         assertEquals("deb", player["username"]!!.jsonPrimitive.content)
         assertEquals("deb", player["displayName"]!!.jsonPrimitive.content) // falls back to username
         assertEquals("duelist", player["avatarId"]!!.jsonPrimitive.content) // default avatar
+        assertEquals("", player["email"]!!.jsonPrimitive.content) // unset by default
         assertNotNull(player["id"])
         assertNotNull(player["createdAt"])
+    }
+
+    @Test
+    fun registerStoresAndUpdatesEmail() = testApplication {
+        val svc = services()
+        application { module(svc) }
+
+        // email is accepted and round-trips through the player DTO.
+        val token = client.register("deb", email = "deb@example.com")
+        val me = client.get("/api/auth/me") { bearer(token) }
+        val meJson = Json.parseToJsonElement(me.bodyAsText()).jsonObject
+        assertEquals("deb@example.com", meJson["player"]!!.jsonObject["email"]!!.jsonPrimitive.content)
+
+        // invalid email -> 400
+        val badEmail = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"username":"bad","password":"password123","email":"nope"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, badEmail.status)
+        assertEquals("validation_error", Json.errorCode(badEmail.bodyAsText()))
+
+        // profile update is the editable surface; blank keeps the current value.
+        val updated = client.put("/api/me/profile") {
+            bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"new@example.com"}""")
+        }
+        assertEquals(HttpStatusCode.OK, updated.status)
+        assertEquals("new@example.com", Json.parseToJsonElement(updated.bodyAsText()).jsonObject["email"]!!.jsonPrimitive.content)
+
+        val blank = client.put("/api/me/profile") {
+            bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":""}""")
+        }
+        assertEquals(HttpStatusCode.OK, blank.status)
+        assertEquals("new@example.com", Json.parseToJsonElement(blank.bodyAsText()).jsonObject["email"]!!.jsonPrimitive.content)
+
+        // invalid email on profile update -> 400
+        val badProfileEmail = client.put("/api/me/profile") {
+            bearer(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"also bad"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, badProfileEmail.status)
+        assertEquals("validation_error", Json.errorCode(badProfileEmail.bodyAsText()))
     }
 
     @Test

@@ -14,6 +14,8 @@ export interface Player {
   createdAt: string;
   /** Player's explicit, editable favorite card choice (free text, nullable). */
   favoriteCard: string | null;
+  /** Player's email address. Empty string means "unset". */
+  email: string;
 }
 
 export interface PlayerStats {
@@ -77,12 +79,14 @@ export interface RegisterPayload {
   password: string;
   displayName?: string;
   avatarId?: string;
+  email?: string;
 }
 
 export interface UpdateProfilePayload {
   displayName?: string;
   avatarId?: string;
   favoriteCard?: string | null;
+  email?: string;
 }
 
 export interface AuthResponse {

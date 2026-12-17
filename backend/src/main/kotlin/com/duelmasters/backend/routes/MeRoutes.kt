@@ -46,6 +46,7 @@ fun Route.meRoutes(services: AppServices) {
         val avatarId: String
         val displayCiv: String?
         val displayCard: String?
+        val email: String
         try {
             val trimmedDisplay = request.displayName?.trim()
             displayName = if (trimmedDisplay.isNullOrEmpty()) {
@@ -61,6 +62,7 @@ fun Route.meRoutes(services: AppServices) {
             }
             displayCiv = request.favoriteCivilization?.trim().orEmpty()
             displayCard = request.favoriteCard?.trim().orEmpty()
+            email = Validation.email(request.email)
         } catch (e: ValidationException) {
             call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
             return@put
@@ -72,6 +74,7 @@ fun Route.meRoutes(services: AppServices) {
             avatarId = avatarId,
             favoriteCivilization = if (displayCiv.isEmpty()) null else displayCiv,
             favoriteCard = if (displayCard.isEmpty()) null else displayCard,
+            email = email,
         )
         if (updated == null) {
             call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")

@@ -40,18 +40,20 @@ fun Route.authRoutes(services: AppServices) {
         val password: String
         val displayName: String
         val avatarId: String
+        val email: String
         try {
             username = Validation.username(request.username)
             password = Validation.password(request.password)
             displayName = Validation.displayName(request.displayName, username)
             avatarId = Validation.avatarId(request.avatarId)
+            email = Validation.email(request.email)
         } catch (e: ValidationException) {
             call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
             return@post
         }
 
         val player = try {
-            services.players.create(username, PasswordHasher.hash(password, PBKDF2_ITERATIONS), displayName, avatarId)
+            services.players.create(username, PasswordHasher.hash(password, PBKDF2_ITERATIONS), displayName, avatarId, email)
         } catch (_: DuplicateUsernameException) {
             call.respondError(HttpStatusCode.Conflict, "username_taken", "that username is already taken")
             return@post
