@@ -44,7 +44,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
     setError(null);
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+  const handleSubmit = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
@@ -80,7 +80,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
         : 'Reset password';
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <div onSubmit={handleSubmit} className="space-y-4">
       {stage === 'email' && (
         <div>
           <label htmlFor="forgot-email" className={LABEL_CLASS}>
@@ -158,7 +158,8 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
       )}
 
       <button
-        type="submit"
+        type="button"
+        onClick={handleSubmit}
         disabled={submitting}
         className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-sm shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
       >
@@ -174,6 +175,6 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
           Start over
         </button>
       </p>
-    </form>
+    </div>
   );
 };
