@@ -1,6 +1,5 @@
 import type {
   AuthResponse,
-  ForgotPasswordPayload,
   ForgotPasswordResponse,
   LoginPayload,
   MatchListResponse,
@@ -11,13 +10,11 @@ import type {
   RankingsResponse,
   RecordMatchPayload,
   RegisterPayload,
-  ResetPasswordPayload,
   ServerDeck,
   ServerDeckListResponse,
   ServerMatch,
   SaveDeckPayload,
   UpdateProfilePayload,
-  VerifyOtpPayload,
   VerifyOtpResponse
 } from '../types/profile';
 
@@ -79,6 +76,8 @@ export function setAuthToken(token: string | null): void {
 export interface ApiRequestInit {
   method?: string;
   body?: unknown;
+  /** Extra headers merged over the defaults (e.g. a per-call Bearer token). */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -97,6 +96,10 @@ export async function apiRequest<T>(path: string, init?: ApiRequestInit): Promis
   const token = getAuthToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  // Per-call headers (e.g. an ephemeral reset token) override the stored bearer.
+  if (init?.headers) {
+    Object.assign(headers, init.headers);
   }
 
   let res: Response;
@@ -182,6 +185,7 @@ export const api = {
   resetPassword(token: string, newPassword: string): Promise<{ ok: boolean }> {
     return apiRequest<{ ok: boolean }>('/auth/reset-password', {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
       body: { newPassword },
     });
   },
