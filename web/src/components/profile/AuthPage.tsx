@@ -4,8 +4,9 @@ import { useAuth } from '../../hooks/useAuth.tsx';
 import { AVATAR_PRESETS } from '../../utils/avatarPresets.ts';
 import type { AvatarId } from '../../types/profile.ts';
 import { AvatarBadge } from './AvatarBadge.tsx';
+import { ForgotPasswordView } from './ForgotPasswordView.tsx';
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register' | 'forgot';
 
 /**
  * Full-page auth gate. Presents register/login so the app cannot be entered as a
@@ -93,6 +94,10 @@ export const AuthPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'forgot' ? (
+            <ForgotPasswordView onDone={() => switchMode('login')} />
+          ) : (
+          <>
           <div>
             <label htmlFor="auth-username" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
               Username
@@ -206,18 +211,48 @@ export const AuthPage: React.FC = () => {
           >
             {submitting ? 'Please wait…' : isLogin ? 'Sign In' : 'Register'}
           </button>
-        </form>
+          </>
+          )}
 
         <p className="mt-4 text-center text-xs text-slate-400">
-          {isLogin ? 'New to Duel Masters?' : 'Already have an account?'}{' '}
-          <button
-            type="button"
-            onClick={() => switchMode(isLogin ? 'register' : 'login')}
-            className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
-          >
-            {isLogin ? 'Create an account' : 'Sign in'}
-          </button>
+          {isLogin ? 'New to Duel Masters?' : mode === 'register' ? 'Already have an account?' : 'Remembered your password?'}{' '}
+          {mode === 'forgot' ? (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+            >
+              Back to sign in
+            </button>
+          ) : isLogin ? (
+            <>
+              <button
+                type="button"
+                onClick={() => switchMode('forgot')}
+                className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+              >
+                Forgot Password?
+              </button>
+              {' '}
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+              >
+                Create an account
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+            >
+              Sign in
+            </button>
+          )}
         </p>
+        </form>
       </div>
     </div>
   );
