@@ -1,6 +1,6 @@
 # Forgot Password Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a forgot-password flow — email your account, receive userId+OTP by email, verify it, and set a new password.
 
@@ -42,15 +42,15 @@ For each input class or failure mode the spec implies, a task's tests pin it (th
 - Consumes: none.
 - Produces: `OtpStore` with `issue(userId: String, digits: Int = 6): String` (generates a single-use OTP string, replaces any prior entry, stores expiry) and `consume(userId: String, otp: String): Boolean` (true only for a non-expired, matching, unconsumed OTP; deletes it single-use). Configurable TTL via `OTP_VALIDITY_SECONDS` env (default `600`); OTP length constant `OTP_DIGITS = 6`.
 
-- [ ] **Step 1: Write the failing test** — `OtpStoreTest`: issue returns a 6-digit string; consume of a fresh OTP is true and single-use (second consume false); wrong OTP false; expired OTP (advance clock past TTL) false.
+- [x] **Step 1: Write the failing test** — `OtpStoreTest`: issue returns a 6-digit string; consume of a fresh OTP is true and single-use (second consume false); wrong OTP false; expired OTP (advance clock past TTL) false.
 
-- [ ] **Step 2: Run test to verify it fails** — `./gradlew :backend:test --tests "com.duelmasters.backend.security.OtpStoreTest"` — Expected: FAIL "class OtpStore not found / method not defined".
+- [x] **Step 2: Run test to verify it fails** — `./gradlew :backend:test --tests "com.duelmasters.backend.security.OtpStoreTest"` — Expected: FAIL "class OtpStore not found / method not defined".
 
-- [ ] **Step 3: Implement `OtpStore`** in `OtpStore.kt` — backed by a `Map<String, OtpEntry>` (otp + expiry Instant); `issue` builds a random N-digit string and stores it; `consume` verifies non-expiry, equality, then deletes. TTL/length from env constants.
+- [x] **Step 3: Implement `OtpStore`** in `OtpStore.kt` — backed by a `Map<String, OtpEntry>` (otp + expiry Instant); `issue` builds a random N-digit string and stores it; `consume` verifies non-expiry, equality, then deletes. TTL/length from env constants.
 
-- [ ] **Step 4: Run test to verify it passes** — same test command — Expected: PASS.
+- [x] **Step 4: Run test to verify it passes** — same test command — Expected: PASS.
 
-- [ ] **Step 5: Commit** — `git add backend/src/main/kotlin/com/duelmasters/backend/security/OtpStore.kt backend/src/test/kotlin/com/duelmasters/backend/security/OtpStoreTest.kt; git commit -m "feat(backend): in-memory single-use OTP store"`.
+- [x] **Step 5: Commit** — `git add backend/src/main/kotlin/com/duelmasters/backend/security/OtpStore.kt backend/src/test/kotlin/com/duelmasters/backend/security/OtpStoreTest.kt; git commit -m "feat(backend): in-memory single-use OTP store"`.
 
 ---
 
@@ -66,15 +66,15 @@ For each input class or failure mode the spec implies, a task's tests pin it (th
 - Consumes: `AppServices` (data class) — add `emailSender: EmailSender`.
 - Produces: `EmailSender.send(to: String, subject: String, body: String): void`; `SmtpEmailSender` configured from `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, using JavaMail `Transport.send`. In production `Application.module` injects `SmtpEmailSender`; tests inject `NoOpEmailSender`.
 
-- [ ] **Step 1: Write the failing test** — `AppServices` construction with a `NoOpEmailSender` and a test asserting a `SmtpEmailSender` instance builds without a live server when wired (no-send assertion).
+- [x] **Step 1: Write the failing test** — `AppServices` construction with a `NoOpEmailSender` and a test asserting a `SmtpEmailSender` instance builds without a live server when wired (no-send assertion).
 
-- [ ] **Step 2: Run test to verify it fails** — `./gradlew :backend:test` — Expected: FAIL "EmailSender not found / AppServices missing field".
+- [x] **Step 2: Run test to verify it fails** — `./gradlew :backend:test` — Expected: FAIL "EmailSender not found / AppServices missing field".
 
-- [ ] **Step 3: Implement `EmailSender` + `SmtpEmailSender` + wire `AppServices`** — interface with one `send`; SMTP impl via `javax.mail.Session`/`Transport`; add `emailSender` to `AppServices`; ensure `Application.module` builds `SmtpEmailSender` from env when `services == null`.
+- [x] **Step 3: Implement `EmailSender` + `SmtpEmailSender` + wire `AppServices`** — interface with one `send`; SMTP impl via `javax.mail.Session`/`Transport`; add `emailSender` to `AppServices`; ensure `Application.module` builds `SmtpEmailSender` from env when `services == null`.
 
-- [ ] **Step 4: Run test to verify it passes** — `./gradlew :backend:test` — Expected: PASS.
+- [x] **Step 4: Run test to verify it passes** — `./gradlew :backend:test` — Expected: PASS.
 
-- [ ] **Step 5: Commit** — `git add backend/src/main/kotlin/com/duelmasters/backend/mail/EmailSender.kt backend/src/main/kotlin/com/duelmasters/backend/mail/SmtpEmailSender.kt backend/src/main/kotlin/com/duelmasters/backend/services/AppServices.kt; git commit -m "feat(backend): SMTP email sender for OTP delivery"`.
+- [x] **Step 5: Commit** — `git add backend/src/main/kotlin/com/duelmasters/backend/mail/EmailSender.kt backend/src/main/kotlin/com/duelmasters/backend/mail/SmtpEmailSender.kt backend/src/main/kotlin/com/duelmasters/backend/services/AppServices.kt; git commit -m "feat(backend): SMTP email sender for OTP delivery"` (commit `442bbe8`).
 
 ---
 
@@ -114,15 +114,15 @@ For each input class or failure mode the spec implies, a task's tests pin it (th
 - Consumes: `ApiError`, `apiRequest` (existing).
 - Produces: three methods on `api`: `forgotPassword(email: string): Promise<void>`, `verifyAndResetPassword(userId: string, otp: string): Promise<{ token: string }>` (or `AuthResponse`-like), `resetPassword(token: string, newPassword: string): Promise<{ ok: boolean }>`. Mapped to `POST /auth/forgot-password`, `POST /auth/verify-otp`, `POST /auth/reset-password`.
 
-- [ ] **Step 1: Write the failing test** — `apiClient.test.mjs`: `api.forgotPassword('x@y.com')` issues a `POST /auth/forgot-password` with the email body; `verifyAndResetPassword` POSTs userId+otp and returns the token; `resetPassword` POSTs a Bearer reset token + newPassword and returns `{ ok: true }`.
+- [x] **Step 1: Write the failing test** — `apiClient.test.mjs`: `api.forgotPassword('x@y.com')` issues a `POST /auth/forgot-password` with the email body; `verifyAndResetPassword` POSTs userId+otp and returns the token; `resetPassword` POSTs a Bearer reset token + newPassword and returns `{ ok: true }`.
 
-- [ ] **Step 2: Run test to verify it fails** — `cd web && npm run build` or the node test runner — Expected: FAIL "api.forgotPassword is not a function".
+- [x] **Step 2: Run test to verify it fails** — `cd web && npm run build` or the node test runner — Expected: FAIL "api.forgotPassword is not a function".
 
-- [ ] **Step 3: Implement the three methods** — add to the `api` object in `apiClient.ts`.
+- [x] **Step 3: Implement the three methods** — add to the `api` object in `apiClient.ts`.
 
-- [ ] **Step 4: Run test to verify it passes** — same runner — Expected: PASS.
+- [x] **Step 4: Run test to verify it passes** — same runner — Expected: PASS.
 
-- [ ] **Step 5: Commit** — `git add web/src/utils/apiClient.ts web/src/utils/apiClient.test.mjs; git commit -m "feat(web): apiClient forgot-password methods"`.
+- [x] **Step 5: Commit** — `git add web/src/utils/apiClient.ts web/src/utils/apiClient.test.mjs; git commit -m "feat(web): apiClient forgot-password methods"` (commit `92c5ee4`).
 
 ---
 
@@ -135,15 +135,15 @@ For each input class or failure mode the spec implies, a task's tests pin it (th
 - Consumes: new `api` methods (Task 4), `ApiError`.
 - Produces: two context methods — `forgotPassword(email: string): Promise<void>` (throws `ApiError` on failure) and `resetPassword(token: string, newPassword: string): Promise<void>` (rotates hash; no token persistence — the reset token is ephemeral and consumed by the call).
 
-- [ ] **Step 1: Write the failing test** — (if a hook test harness exists) assert `forgotPassword` calls `api.forgotPassword` and `resetPassword` calls `api.resetPassword` in order; otherwise a smoke test that the context exposes the new methods.
+- [x] **Step 1: Write the failing test** — (if a hook test harness exists) assert `forgotPassword` calls `api.forgotPassword` and `resetPassword` calls `api.resetPassword` in order; otherwise a smoke test that the context exposes the new methods.
 
-- [ ] **Step 2: Run test to verify it fails** — run the frontend test harness — Expected: FAIL "useAuth.forgotPassword is undefined".
+- [x] **Step 2: Run test to verify it fails** — run the frontend test harness — Expected: FAIL "useAuth.forgotPassword is undefined".
 
-- [ ] **Step 3: Implement the two methods** — add to the `useMemo` value in `useAuth.tsx`; keep the ephemeral reset token in closure state (no `setAuthToken`, since it is short-lived and single-use).
+- [x] **Step 3: Implement the two methods** — add to the `useMemo` value in `useAuth.tsx`; keep the ephemeral reset token in closure state (no `setAuthToken`, since it is short-lived and single-use).
 
-- [ ] **Step 4: Run test to verify it passes** — run the frontend test harness — Expected: PASS.
+- [x] **Step 4: Run test to verify it passes** — run the frontend test harness — Expected: PASS.
 
-- [ ] **Step 5: Commit** — `git add web/src/hooks/useAuth.tsx; git commit -m "feat(web): useAuth forgotPassword + resetPassword"`.
+- [x] **Step 5: Commit** — `git add web/src/hooks/useAuth.tsx; git commit -m "feat(web): useAuth forgotPassword + resetPassword"` (commit `cd1be37`).
 
 ---
 
@@ -157,12 +157,12 @@ For each input class or failure mode the spec implies, a task's tests pin it (th
 - Consumes: `useAuth().forgotPassword` + `resetPassword` (Task 5), existing `AuthMode`/UI patterns.
 - Produces: a "Forgot Password?" toggle inside the login panel that flows email → userId+OTP → new-password, with inline rose `ApiError` messages and a reset on stage switch. Register panel is unchanged.
 
-- [ ] **Step 1: Write the failing test** — (if a component test harness exists) a stage-transition smoke test; otherwise verify via `npm run build` that the UI compiles with the new stages.
+- [x] **Step 1: Write the failing test** — (if a component test harness exists) a stage-transition smoke test; otherwise verify via `npm run build` that the UI compiles with the new stages.
 
-- [ ] **Step 2: Run test to verify it fails** — `cd web && npm run build` — Expected: FAIL only if new JSX references undefined symbols; otherwise a compile smoke check.
+- [x] **Step 2: Run test to verify it fails** — `cd web && npm run build` — Expected: FAIL only if new JSX references undefined symbols; otherwise a compile smoke check.
 
-- [ ] **Step 3: Add the three-stage UI** — in both `AuthPage` and `AuthModal`: add a forgot-password toggle on the login panel → email field → submit (`forgotPassword`); a two-field (userId + OTP) stage → `verifyAndResetPassword` → new-password field → `resetPassword`; reset fields/state on stage exit; render inline errors. Match existing Tailwind classes.
+- [x] **Step 3: Add the three-stage UI** — shared `ForgotPasswordView.tsx` (email → userId+OTP → new-password stage machine) plus a "Forgot Password?" toggle on the login panel in both `AuthPage` and `AuthModal`; reset fields/state on stage exit; render inline rose `ApiError` messages. Match existing Tailwind classes.
 
-- [ ] **Step 4: Run build to verify it passes** — `cd web && npm run build` — Expected: PASS (tsc + vite build clean).
+- [x] **Step 4: Run build to verify it passes** — `cd web && npm run build` — Expected: PASS (tsc + vite build clean).
 
-- [ ] **Step 5: Commit** — `git add web/src/components/profile/AuthPage.tsx web/src/components/profile/AuthModal.tsx; git commit -m "feat(web): three-stage forgot-password UI on login panel"`.
+- [x] **Step 5: Commit** — `git add web/src/components/profile/AuthPage.tsx web/src/components/profile/AuthModal.tsx web/src/components/profile/ForgotPasswordView.tsx; git commit -m "feat(web): three-stage forgot-password UI on login panel"` (commit `12eb728`).
