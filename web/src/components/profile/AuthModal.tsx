@@ -252,18 +252,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
               <>
                 <button
                   type="button"
-                  onClick={() => switchMode('forgot')}
-                  className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
-                >
-                  Forgot Password?
-                </button>
-                {' '}
-                <button
-                  type="button"
                   onClick={() => switchMode('register')}
                   className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
                 >
                   Create an account
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+                >
+                  Forgot Password?
                 </button>
               </>
             ) : (
