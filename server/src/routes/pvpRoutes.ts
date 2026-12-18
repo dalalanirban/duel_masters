@@ -42,8 +42,10 @@ export async function handlePvpRoutes(
 
   if (method === 'POST' && pathname === '/api/pvp/rooms') {
     try {
-      const body = await readJsonBody<{ displayName?: unknown }>(req, { allowEmpty: true });
-      const created = await manager.createRoom(body.displayName);
+      const body = await readJsonBody<{ displayName?: unknown; lobbyConfig?: unknown }>(req, {
+        allowEmpty: true
+      });
+      const created = await manager.createRoom(body.displayName, body.lobbyConfig);
       sendJson(res, 201, created);
     } catch (err) {
       handlePvpError(res, err);

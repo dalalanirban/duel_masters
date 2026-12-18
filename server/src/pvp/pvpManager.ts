@@ -4,6 +4,7 @@ import { step } from '../../../web/src/engine/reducer.ts';
 import { canSeatDispatchAction } from '../../../web/src/engine/interactionHelpers.ts';
 import { maskStateForSeat } from '../../../web/src/engine/networkMask.ts';
 import type { GameAction, GameState, PlayerId } from '../../../web/src/engine/types.ts';
+import type { LobbyConfig } from '../../../web/src/types/lobby.ts';
 import { ValidationError } from '../security/validation.ts';
 import { validateAndHydratePvpDeck } from './deckValidator.ts';
 import type {
@@ -67,6 +68,24 @@ function normalizeDisplayName(raw: unknown, fallback: string): string {
   return trimmed;
 }
 
+/**
+ * Coerces a raw create-room payload into a `LobbyConfig`, defaulting to a
+ * Gacha lobby. A `STANDARD` lobby must carry an explicit `allowGachaDecksInStandard`
+ * boolean; anything else (missing, malformed, or an unsupported `lobbyMode`)
+ * falls back to a Gacha lobby. See issue #82.
+ */
+function normalizeLobbyConfig(raw: unknown): LobbyConfig {
+  if (typeof raw !== 'object' || raw === null) {
+    return { lobbyMode: 'GACHA' };
+  }
+  const candidate = raw as { lobbyMode?: unknown; allowGachaDecksInStandard?: unknown };
+  if (candidate.lobbyMode === 'STANDARD') {
+    const allow = candidate.allowGachaDecksInStandard === true;
+    return { lobbyMode: 'STANDARD', allowGachaDecksInStandard: allow };
+  }
+  return { lobbyMode: 'GACHA' };
+}
+
 function cryptoFloat(): number {
   return randomBytes(4).readUInt32BE(0) / 0x100000000;
 }
@@ -108,6 +127,7 @@ export function toPublicRoomSummary(room: PvpRoomRecord, viewerSeat: PlayerId): 
         deckName: revealDeckNames || viewerSeat === 'opponent' ? room.seats.opponent.deckName : null
       }
     },
+    lobbyMode: room.lobbyConfig.lobbyMode,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt
   };
@@ -209,7 +229,10 @@ export class PvpRoomManager {
     }
   }
 
-  async createRoom(rawDisplayName?: unknown): Promise<{
+  async createRoom(
+    rawDisplayName?: unknown,
+    rawLobbyConfig?: unknown
+  ): Promise<{
     roomCode: string;
     seat: PlayerId;
     seatToken: string;
@@ -217,6 +240,7 @@ export class PvpRoomManager {
     room: PublicRoomSummary;
   }> {
     const displayName = normalizeDisplayName(rawDisplayName, 'Player 1');
+    const lobbyConfig = normalizeLobbyConfig(rawLobbyConfig);
 
     for (let attempt = 0; attempt < 8; attempt++) {
       const code = generateRoomCode();
@@ -250,6 +274,7 @@ export class PvpRoomManager {
         coinToss: null,
         state: null,
         winner: null,
+        lobbyConfig,
         createdAt: now,
         updatedAt: now
       };

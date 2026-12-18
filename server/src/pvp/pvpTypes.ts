@@ -1,5 +1,6 @@
 import type { Deck } from '../../../web/src/types/card.ts';
 import type { GameAction, GameState, PlayerId } from '../../../web/src/engine/types.ts';
+import type { LobbyConfig } from '../../../web/src/types/lobby.ts';
 
 export type RoomStatus = 'WAITING_FOR_PLAYER' | 'DECK_SELECT' | 'IN_PROGRESS' | 'FINISHED';
 
@@ -26,6 +27,11 @@ export interface PvpRoomRecord {
   coinToss: CoinTossResult | null;
   state: GameState | null;
   winner: PlayerId | null;
+  /**
+   * Lobby / matchmaking rule schema for this room. Defaults to a Gacha lobby
+   * so existing rooms without an explicit config remain Gacha. See issue #82.
+   */
+  lobbyConfig: LobbyConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +50,8 @@ export interface PublicRoomSummary {
   viewerSeat: PlayerId;
   coinToss: CoinTossResult | null;
   seats: Record<PlayerId, SeatPublicInfo>;
+  /** Lobby/matchmaking mode advertised to clients (GACHA | STANDARD). */
+  lobbyMode: 'GACHA' | 'STANDARD';
   createdAt: string;
   updatedAt: string;
 }
