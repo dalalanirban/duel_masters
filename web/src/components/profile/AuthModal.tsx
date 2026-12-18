@@ -249,7 +249,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                 Back to sign in
               </button>
             ) : mode === 'login' ? (
-              <>
+              <div className="flex flex-col items-center gap-2">
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
@@ -257,7 +257,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                 >
                   Create an account
                 </button>
-                {' '}
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
@@ -265,7 +264,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                 >
                   Forgot Password?
                 </button>
-              </>
+              </div>
             ) : (
               <button
                 type="button"

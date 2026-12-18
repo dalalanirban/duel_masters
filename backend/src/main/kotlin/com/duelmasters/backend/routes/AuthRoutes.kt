@@ -24,6 +24,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.response.respond
 import kotlinx.coroutines.CancellationException
+import org.slf4j.LoggerFactory
+
+/** Logger for non-fatal auth-route failures (e.g. email delivery). */
+private val authLogger = LoggerFactory.getLogger("com.duelmasters.backend.routes.AuthRoutes")
 
 /** PBKDF2 work factor; overridable per deployment via the PBKDF2_ITERATIONS env var. */
 val PBKDF2_ITERATIONS: Int =
@@ -122,11 +126,19 @@ fun Route.authRoutes(services: AppServices) {
         val player = services.players.findByEmail(email)
         if (player != null) {
             val otp = services.otpStore.issue(player.id)
-            services.emailSender.send(
-                to = player.email,
-                subject = "Reset your Duel Masters password",
-                body = "Your user id is ${player.id}. Your one-time code is $otp.",
-            )
+            try {
+                services.emailSender.send(
+                    to = player.email,
+                    subject = "Reset your Duel Masters password",
+                    body = "Your user id is ${player.id}. Your one-time code is $otp.",
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Email delivery is best-effort; a transport failure must not turn
+                // into a 500. Log and still report "sent" so the client can prompt
+                // the user to enter the code manually.
+                authLogger.warn("OTP email delivery failed for user {}: {}", player.id, e.message)
+            }
         }
         call.respond(HttpStatusCode.OK, ForgotPasswordResponse(sent = true))
     }
