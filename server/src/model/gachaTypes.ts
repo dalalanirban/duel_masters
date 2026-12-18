@@ -2,7 +2,16 @@ import type { DeckItem, Rarity, CardDefinition } from '../../../web/src/types/ca
 import type { SetId } from '../../../web/src/types/catalogue.ts';
 import { buildCardMap } from '../../../web/src/data/cardCatalogCore.ts';
 import { PRESET_DECK_RECIPES } from '../../../web/src/data/presetRecipes.ts';
+import { getCanonicalCardName, LEGAL_DECK_SIZE, MAX_COPIES_PER_CANONICAL_NAME } from '../../../web/src/utils/deckStorage.ts';
+import { generatePack } from './packGenerator.ts';
 import allCardsData from '../../../web/src/data/all_cards.json' with { type: 'json' };
+
+/**
+ * Authoritative catalogue keyed by canonical card id, used by `validateStandardDeck`
+ * to reject tampered or unknown cards. Built once at module load (mirrors the
+ * server catalog in `server/src/pvp/deckValidator.ts`).
+ */
+const SERVER_CARD_MAP = buildCardMap(allCardsData as unknown as CardDefinition[]);
 
 /**
  * Backend domain models for the player-mode / gacha subsystem.
@@ -190,6 +199,8 @@ export interface PackOpenOutcome {
   dailyPacksUsed: number;
   /** Whether the one-time starter bonus was claimed as part of this outcome. */
   starterBonusClaimed: boolean;
+  /** Updated collection with the pulled cards added to `ownedCards`. */
+  collection: GachaCollection;
 }
 
 /**
@@ -346,4 +357,164 @@ export function claimStarterBonus(
     collection: addGainedCards(collection, granted),
     deck
   };
+}
+
+/**
+ * A single validation failure against a `GachaCollection`.
+ */
+export interface GachaDeckViolation {
+  /** Canonical card id that violated the rule. */
+  cardId: string;
+  /** Human-readable reason. */
+  reason: string;
+}
+
+/**
+ * Result of validating a deck against a collection or catalogue.
+ */
+export interface DeckValidationResult {
+  /** `true` only when there are no violations. */
+  isValid: boolean;
+  /** All violations found, empty when the deck is valid. */
+  violations: GachaDeckViolation[];
+}
+
+/**
+ * Opens a single free daily pack for a player, satisfying issue #85's
+ * "pulled cards update `GachaCollection` accurately" criterion.
+ *
+ * Enforces the 2-free-packs-per-day cap (`canOpenPackToday` semantics), then
+ * opens the pack via the injected `PackGenerator` seam (issue #84's concrete
+ * generator lives behind this seam) and permanently adds the pulled cards to
+ * the player's `GachaCollection`. The function is pure and unit-testable.
+ *
+ * @param profile the player's profile (must have room under the daily cap)
+ * @param collection the player's collection (accumulates the pulled cards)
+ * @param setId the set to draw from (`DM-01`–`DM-12`)
+ * @param today the ISO `YYYY-MM-DD` calendar day the daily cap is scoped to
+ * @param packGenerator injects pack generation; defaults to the real generator
+ * @throws if the daily pack cap has already been used today
+ */
+export function openDailyPack(
+  profile: PlayerProfile,
+  collection: GachaCollection,
+  setId: SetId,
+  today: string,
+  packGenerator: PackGenerator = generatePack
+): PackOpenOutcome {
+  const usedToday = profile.lastPackDate === today ? profile.dailyPacksUsed : 0;
+  if (usedToday >= MAX_DAILY_PACKS) {
+    throw new Error('Daily pack allowance (2/day) has been used.');
+  }
+
+  const result = packGenerator(setId);
+  const gained: Record<string, number> = {};
+  for (const drop of result.pulls) {
+    gained[drop.cardId] = (gained[drop.cardId] ?? 0) + drop.quantity;
+  }
+  const dailyPacksUsed = usedToday + 1;
+  return {
+    packId: result.packId,
+    result,
+    gained,
+    dailyPacksUsed,
+    starterBonusClaimed: profile.starterBonusClaimed,
+    collection: addGainedCards(collection, gained)
+  };
+}
+
+/**
+ * Validates a `GachaDeck` against a player's `GachaCollection`.
+ *
+ * Acceptance criteria (issue #85): a `GachaDeck` is invalid if it includes any
+ * card the player does not own, or any card whose count exceeds the owned
+ * quantity. Both are hard failures.
+ *
+ * @param deck the deck to validate
+ * @param collection the player's owned collection
+ */
+export function validateGachaDeck(deck: GachaDeck, collection: GachaCollection): DeckValidationResult {
+  const violations: GachaDeckViolation[] = [];
+  const owned = collection.ownedCards;
+
+  for (const item of deck.items) {
+    const cardId = item.card.id;
+    const ownedQty = owned[cardId] ?? 0;
+    if (ownedQty === 0) {
+      violations.push({ cardId, reason: `Card ${cardId} is not owned.` });
+      continue;
+    }
+    if (item.count > ownedQty) {
+      violations.push({
+        cardId,
+        reason: `Deck has ${item.count} copies of ${cardId}, but only ${ownedQty} are owned.`
+      });
+    }
+  }
+
+  return { isValid: violations.length === 0, violations };
+}
+
+/**
+ * Validates a `StandardDeck` against the authoritative catalogue.
+ *
+ * Acceptance criteria (issue #85): a `StandardDeck` accepts any valid card from
+ * the full catalogue. Each submitted card must exist in the catalogue, the
+ * aggregated per-card-name copy counts must stay within the 4-copy limit, and
+ * the deck must total exactly `LEGAL_DECK_SIZE` (40) cards.
+ *
+ * @param deck the deck to validate
+ */
+export function validateStandardDeck(deck: StandardDeck): DeckValidationResult {
+  const violations: GachaDeckViolation[] = [];
+
+  // Rehydrate each item against the authoritative catalogue so tampered card
+  // definitions and unknown ids are rejected, mirroring the server deck
+  // validator. Aggregate counts by canonical card name for the 4-copy rule.
+  const byCanonical = new Map<string, { name: string; count: number }>();
+  let totalCards = 0;
+
+  for (const item of deck.items || []) {
+    const cardId = item.card?.id;
+    if (!cardId || typeof cardId !== 'string') {
+      violations.push({ cardId: '(deck)', reason: 'Each deck item must specify a cardId.' });
+      continue;
+    }
+    const authoritative = SERVER_CARD_MAP.get(cardId);
+    if (!authoritative) {
+      violations.push({ cardId, reason: `Unknown cardId: ${cardId}.` });
+      continue;
+    }
+    if (!Number.isInteger(item.count) || item.count <= 0) {
+      violations.push({ cardId, reason: `Invalid copy count for ${cardId}: ${item.count}.` });
+      continue;
+    }
+
+    const canonicalName = getCanonicalCardName(authoritative.name);
+    const existing = byCanonical.get(canonicalName);
+    if (existing) {
+      existing.count += item.count;
+    } else {
+      byCanonical.set(canonicalName, { name: authoritative.name.trim(), count: item.count });
+    }
+    totalCards += item.count;
+  }
+
+  for (const [canonicalName, entry] of byCanonical.entries()) {
+    if (entry.count > MAX_COPIES_PER_CANONICAL_NAME) {
+      violations.push({
+        cardId: canonicalName,
+        reason: `Deck exceeds ${MAX_COPIES_PER_CANONICAL_NAME}-copy limit for "${entry.name}" (${entry.count}/${MAX_COPIES_PER_CANONICAL_NAME}).`
+      });
+    }
+  }
+
+  if (totalCards !== LEGAL_DECK_SIZE) {
+    violations.push({
+      cardId: '(deck)',
+      reason: `Standard deck must contain exactly ${LEGAL_DECK_SIZE} cards (received ${totalCards}).`
+    });
+  }
+
+  return { isValid: violations.length === 0, violations };
 }

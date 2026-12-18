@@ -231,6 +231,7 @@ The core domain types that power the gacha and tournament game modes live in `we
 - **Lobby & matchmaking schemas** (`web/src/types/lobby.ts`, `server/src/pvp/pvpTypes.ts`) — a `LobbyConfig` discriminated union declaring a room's `lobbyMode` (`GACHA` | `STANDARD`) plus, for Standard rooms, an explicit `allowGachaDecksInStandard` boolean toggle. The server persists it per room (`PvpRoomRecord.lobbyConfig`), advertises the mode on the room summary (`PublicRoomSummary.lobbyMode`), and accepts it via the create-room request. *(Issue #82 — implemented)*
 - **Starter bonus logic** (`server/src/model/gachaTypes.ts`) — `claimStarterBonus(profile, collection, choice, packGenerator)` grants a new Gacha player one of two mutually exclusive one-time choices: 10 starter packs (each 10 cards from a chosen set `DM-01`–`DM-12`, via an injected `PackGenerator`) or 1 pre-constructed starter deck (built from a preset recipe). It marks `starterBonusClaimed`, blocks subsequent claims, adds granted cards to `GachaCollection`, and leaves the 2-per-day free-pack allowance untouched. The function is pure and unit-testable (pack generation is injected), decoupling it from issue #84's concrete rarity-weighted generator. *(Issue #83 — implemented)*
 - **Daily pack allowance & set RNG generator** (`server/src/model/packGenerator.ts`) — `generatePack(setId)` draws a 10-card pack from a chosen set (`DM-01`–`DM-12`) weighted by the confirmed rarity distribution (Common 52 / Uncommon 24 / Rare 12 / Very Rare 8 / Super Rare 4), and `canOpenPackToday(profile, today)` enforces the 2-free-packs-per-day cap while resetting when the day rolls over. Both are pure and unit-testable. *(Issue #84 — implemented)*
+- **Collection & deck validation** (`server/src/model/gachaTypes.ts`) — `openDailyPack(profile, collection, setId, today, packGenerator)` opens a free daily pack under the 2/day cap and permanently adds the pulled cards to `GachaCollection`. `validateGachaDeck(deck, collection)` rejects a Gacha deck that includes any card the player does not own or more copies than owned (hard fail on both). `validateStandardDeck(deck)` rehydrates each item against the authoritative catalogue, aggregates by canonical card name for the 4-copy rule, and requires exactly 40 cards — accepting any valid catalogue card. Gacha and Standard decks stay strictly separated with no cross-mode mutation. *(Issue #85 — implemented)*
 
 Type-checks (`tsc --noEmit` on `web` and `server`) pass cleanly.
 
@@ -310,6 +311,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [x] Lobby & matchmaking rule schemas (LobbyConfig: lobbyMode + allowGachaDecksInStandard) — Issue #82
 - [x] One-time Gacha starter bonus (10 starter packs or 1 pre-constructed starter deck) — Issue #83
 - [x] Daily pack allowance & set RNG generator (2 free packs/day, 10-card weighted pack `DM-01`–`DM-12`) — Issue #84
+- [x] Collection & deck validation rules (daily-pack collection updates, GachaDeck unowned/over-owned hard-fail, StandardDeck 40-card / 4-copy catalogue validation) — Issue #85
 
 ## License
 
