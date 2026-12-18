@@ -225,7 +225,7 @@ export const AuthPage: React.FC = () => {
               Back to sign in
             </button>
           ) : isLogin ? (
-            <>
+            <div className="flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => switchMode('register')}
@@ -233,7 +233,6 @@ export const AuthPage: React.FC = () => {
               >
                 Create an account
               </button>
-              {' '}
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
@@ -241,7 +240,7 @@ export const AuthPage: React.FC = () => {
               >
                 Forgot Password?
               </button>
-            </>
+            </div>
           ) : (
             <button
               type="button"
