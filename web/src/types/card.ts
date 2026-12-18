@@ -1,3 +1,5 @@
+import type { SetId } from './catalogue';
+
 export type Civilization = 'Light' | 'Water' | 'Darkness' | 'Fire' | 'Nature';
 
 export type CardType = 'Creature' | 'Spell' | 'Evolution Creature';
@@ -7,7 +9,7 @@ export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Very Rare' | 'Super Rare'
 export interface CardDefinition {
   id: string;
   name: string;
-  set: string;
+  set: SetId | 'SYNTH';
   collectorNumber: string;
   civilizations: Civilization[];
   type: CardType;
@@ -48,7 +50,7 @@ export interface CardFilterOptions {
   civilizations?: Civilization[];
   types?: CardType[];
   cardTypes?: CardType[];
-  set?: string; // e.g. "DM-01", "DM-02", ... or "all"
+  set?: string; // e.g. "DM-01", "DM-02", ... or "all" (search filter; values drawn from SetId)
   manaCosts?: number[];
   keywords?: string[]; // trigger, blocker, slayer, speed-attacker, evolution, survivor, charger, multi-civ
   isShieldTrigger?: boolean;
