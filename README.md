@@ -8,7 +8,7 @@ A Duel Masters card game for Android with local and online multiplayer support.
 |-------|------------|
 | **Android UI** | Kotlin, Jetpack Compose, Material 3 |
 | **Local storage** | Room Database |
-| **Backend** | Kotlin, Ktor |
+| **Backend** | Node.js, TypeScript, PostgreSQL |
 | **Online database** | PostgreSQL |
 
 ## Project structure
@@ -231,7 +231,7 @@ Production hosting is split across two providers, matching the stack:
 | **Backend** (`server/`) | **Render** | Docker-built web service from `server/Dockerfile`; reads env vars Render provides natively; Flyway migrates on boot |
 | **Frontend** (`web/`) + **database** | **Prisma** | Alchemy stack (`web/alchemy.run.ts`) deploys the Vite SPA to Prisma Compute and a Prisma Postgres database |
 
-The backend connects to the Prisma Postgres database over JDBC (`?sslmode=require`); Flyway applies migrations `V1`/`V2` automatically on boot.
+The backend connects to the Prisma Postgres database over a secure Postgres connection string (`?sslmode=require`); Flyway applies migrations `V1`/`V2` automatically on boot.
 
 ### Tag-driven deploy pipeline
 
@@ -268,7 +268,7 @@ The pipeline is ready to run, but the services and secrets must be wired up once
    - `FRONTEND_API_BASE_URL` — the frontend's public URL once deployed (baked into the build via `VITE_API_BASE_URL`)
    - and a repository **variable** `RENDER_SERVICE_ID` (Settings → Variables).
 3. **First Alchemy deploy:** run `npx alchemy deploy --stage prod --yes` from `web/` once (with `PRISMA_SERVICE_TOKEN` set) to provision the database and frontend. It prints the database connection string and the frontend URL.
-4. **Point the backend at the database:** set these as Render env vars on the backend service — `DATABASE_URL` (the Prisma JDBC string, with `?sslmode=require`), `DATABASE_USER`, `DATABASE_PASSWORD`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `SERVER_PORT=10000`, and `JWT_SECRET`. Then trigger a backend deploy.
+4. **Point the backend at the database:** set these as Render env vars on the backend service — `DATABASE_URL` (the Prisma Postgres connection string, with `?sslmode=require`), `DATABASE_USER`, `DATABASE_PASSWORD`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `SERVER_PORT=10000`, and `JWT_SECRET`. Then trigger a backend deploy.
 
 After these steps, the `Deploy` workflow can ship any tag with a single click.
 
@@ -290,7 +290,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [x] Core card game rules engine (DM-01–DM-12)
 - [x] Local single-player Duel Arena vs AI
 - [ ] Room persistence for decks and match history
-- [ ] Online matchmaking and real-time sync via Ktor WebSockets
+- [ ] Online matchmaking and real-time sync via Node.js rooms (HTTP polling + broadcast stream)
 - [x] PostgreSQL-backed player accounts and rankings
 
 ## License
