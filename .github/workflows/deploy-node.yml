@@ -11,10 +11,10 @@ name: Deploy Node
 # the repository (Settings -> Secrets and variables) before the first run.
 #
 # The Render backend service was migrated from Kotlin (backend/) to Node.js
-# (server/). Its Dockerfile path is repointed to server/Dockerfile on every
-# deploy via the Render REST API (PUT /v1/services/{id}), so the pipeline stays
-# the single source of truth without needing a new service or losing the
-# existing service's env vars (DATABASE_URL, JWT_SECRET, etc.).
+# (server/). Its Dockerfile path is repointed to server/Dockerfile in the
+# Render Dashboard (manually, once), so every deploy builds the Node image
+# without needing a new service or losing the existing service's env vars
+# (DATABASE_URL, JWT_SECRET, etc.).
 
 on:
   workflow_dispatch:
