@@ -1,4 +1,8 @@
-import type { DeckItem, Rarity } from '../../../web/src/types/card.ts';
+import type { DeckItem, Rarity, CardDefinition } from '../../../web/src/types/card.ts';
+import type { SetId } from '../../../web/src/types/catalogue.ts';
+import { buildCardMap } from '../../../web/src/data/cardCatalogCore.ts';
+import { PRESET_DECK_RECIPES } from '../../../web/src/data/presetRecipes.ts';
+import allCardsData from '../../../web/src/data/all_cards.json' with { type: 'json' };
 
 /**
  * Backend domain models for the player-mode / gacha subsystem.
@@ -22,6 +26,46 @@ export type ActiveMode = 'GACHA' | 'STANDARD';
  * "up to 2/day" rule in issue #81.
  */
 export const MAX_DAILY_PACKS = 2;
+
+/**
+ * How many starter packs a new Gacha player receives when claiming the
+ * one-time starter bonus via the `PACKS` choice. Each pack yields 10 cards
+ * from a chosen set (see issue #83). Mirrors the "10 starter packs" option.
+ */
+export const STARTER_PACK_COUNT = 10;
+
+/**
+ * A pack generator for a chosen set, producing a single 10-card `PackResult`.
+ *
+ * Decoupled from issue #84's concrete rarity-weighted generator so the
+ * starter-bonus logic in this module stays pure and unit-testable: callers
+ * (and tests) inject any generator matching this signature.
+ */
+export type PackGenerator = (setId: SetId) => PackResult;
+
+/**
+ * The two mutually exclusive one-time starter-bonus choices a new Gacha player
+ * may claim (see issue #83). Exactly one variant is active per call.
+ */
+export type StarterBonusChoice =
+  | { kind: 'PACKS'; setId: SetId }
+  | { kind: 'DECK'; deckId: string };
+
+/**
+ * The result of claiming the one-time starter bonus: the updated profile and
+ * collection, plus, depending on the chosen branch, the opened `packResults`
+ * (PACKS) or the granted `deck` (DECK).
+ */
+export interface StarterBonusOutcome {
+  /** Updated profile with `starterBonusClaimed` set to `true`. */
+  profile: PlayerProfile;
+  /** Updated collection with the granted cards added to `ownedCards`. */
+  collection: GachaCollection;
+  /** The pre-constructed starter deck, present only for the `DECK` choice. */
+  deck?: GachaDeck;
+  /** The opened starter packs, present only for the `PACKS` choice. */
+  packResults?: PackResult[];
+}
 
 /**
  * A player's profile in the mode/gacha subsystem: which game mode is active,
@@ -183,4 +227,123 @@ export function canPullToday(profile: PlayerProfile): boolean {
  */
 export function packTotal(result: PackResult): number {
   return result.pulls.reduce((sum, drop) => sum + drop.quantity, 0);
+}
+
+/**
+ * Builds a `GachaDeck` from a preset recipe's `cardCounts` (cardId -> quantity)
+ * by resolving each card id against the authoritative catalogue. Cards that
+ * resolve to nothing are skipped, so a recipe with a missing id degrades
+ * gracefully rather than throwing.
+ *
+ * @param cardCounts map of canonical card id to owned quantity
+ * @param cardMap authoritative catalogue keyed by card id
+ * @param id deck id (e.g. the preset recipe id)
+ * @param name deck name
+ */
+export function buildDeckFromCardCounts(
+  cardCounts: Record<string, number>,
+  cardMap: Map<string, CardDefinition>,
+  id: string,
+  name: string
+): GachaDeck {
+  const items: DeckItem[] = [];
+  for (const [cardId, count] of Object.entries(cardCounts)) {
+    const card = cardMap.get(cardId);
+    if (card && Number.isInteger(count) && count > 0) {
+      items.push({ card, count });
+    }
+  }
+  return { kind: 'GACHA', id, name, items, updatedAt: Date.now() };
+}
+
+/**
+ * Resolves the preset recipes referenced by the starter-bonus DECK choice into
+ * a lookup keyed by recipe id, so callers can fetch a starter deck by id.
+ */
+export function buildPresetDeckMap(): Map<string, GachaDeck> {
+  const cardMap = buildCardMap(allCardsData as unknown as CardDefinition[]);
+  const map = new Map<string, GachaDeck>();
+  for (const recipe of PRESET_DECK_RECIPES) {
+    map.set(recipe.id, buildDeckFromCardCounts(recipe.cardCounts, cardMap, recipe.id, recipe.name));
+  }
+  return map;
+}
+
+/**
+ * Adds a set of newly-gained card quantities into a collection, returning a
+ * fresh `GachaCollection` with `ownedCards` mutated in place.
+ */
+function addGainedCards(collection: GachaCollection, gained: Record<string, number>): GachaCollection {
+  const ownedCards = { ...collection.ownedCards };
+  for (const [cardId, count] of Object.entries(gained)) {
+    if (count > 0) {
+      ownedCards[cardId] = (ownedCards[cardId] ?? 0) + count;
+    }
+  }
+  return { ...collection, ownedCards };
+}
+
+/**
+ * Claims the one-time Gacha starter bonus for a player, satisfying issue #83.
+ *
+ * The function is pure and unit-testable: it performs no UI or database calls
+ * and delegates pack generation to an injected `PackGenerator` (issue #84's
+ * concrete rarity-weighted generator lives behind this seam).
+ *
+ * Acceptance criteria:
+ * - First-time Gacha claim supports choosing either 10 starter packs or 1
+ *   pre-constructed starter deck (`choice.kind` selects the branch).
+ * - Claiming marks `starterBonusClaimed` `true` and blocks subsequent starter
+ *   claims (a caller must reject a second claim when the flag is already set).
+ * - Neither choice alters or consumes the player's 2-packs-per-day allowance:
+ *   `dailyPacksUsed` and `lastPackDate` are left untouched.
+ * - The granted cards are added to the player's `GachaCollection`.
+ *
+ * @param profile the player's profile (must have `starterBonusClaimed === false`)
+ * @param collection the player's collection (starts at 0 for a new Gacha player)
+ * @param choice the one-time choice: `PACKS` (a chosen set) or `DECK` (a preset id)
+ * @param packGenerator injects pack generation; required for the `PACKS` branch
+ * @throws if the starter bonus was already claimed
+ */
+export function claimStarterBonus(
+  profile: PlayerProfile,
+  collection: GachaCollection,
+  choice: StarterBonusChoice,
+  packGenerator: PackGenerator
+): StarterBonusOutcome {
+  if (profile.starterBonusClaimed) {
+    throw new Error('Starter bonus has already been claimed.');
+  }
+
+  const granted: Record<string, number> = {};
+
+  if (choice.kind === 'PACKS') {
+    const packResults: PackResult[] = [];
+    for (let i = 0; i < STARTER_PACK_COUNT; i += 1) {
+      const result = packGenerator(choice.setId);
+      packResults.push(result);
+      for (const drop of result.pulls) {
+        granted[drop.cardId] = (granted[drop.cardId] ?? 0) + drop.quantity;
+      }
+    }
+    return {
+      profile: { ...profile, starterBonusClaimed: true },
+      collection: addGainedCards(collection, granted),
+      packResults
+    };
+  }
+
+  const presetMap = buildPresetDeckMap();
+  const deck = presetMap.get(choice.deckId);
+  if (!deck) {
+    throw new Error(`Unknown starter deck id: ${choice.deckId}`);
+  }
+  for (const item of deck.items) {
+    granted[item.card.id] = (granted[item.card.id] ?? 0) + item.count;
+  }
+  return {
+    profile: { ...profile, starterBonusClaimed: true },
+    collection: addGainedCards(collection, granted),
+    deck
+  };
 }

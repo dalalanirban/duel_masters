@@ -229,6 +229,7 @@ The core domain types that power the gacha and tournament game modes live in `we
 - **Mode & catalogue types** (`web/src/types/catalogue.ts`, `web/src/types/card.ts`) — `GameMode` (`GACHA` | `STANDARD`), the twelve physical set IDs `DM-01` through `DM-12`, rarity tiers, and the base `Card` contract (id, set id, rarity). These compile with zero runtime or business-logic dependencies so they are safe to import from both the web app and the Node backend. *(Issue #80 — implemented)*
 - **Player-mode / gacha backend models** (`server/src/model/gachaTypes.ts`) — `PlayerProfile` (active mode, one-time starter-bonus-claimed flag, and a 2-per-day free-pack counter), `GachaCollection` (owned card counts per card id), `PackResult` (a 10-card pack opening), and a discriminated `GachaDeck` vs `StandardDeck` union so the two deck kinds cannot be confused at the type level. *(Issue #81 — implemented)*
 - **Lobby & matchmaking schemas** (`web/src/types/lobby.ts`, `server/src/pvp/pvpTypes.ts`) — a `LobbyConfig` discriminated union declaring a room's `lobbyMode` (`GACHA` | `STANDARD`) plus, for Standard rooms, an explicit `allowGachaDecksInStandard` boolean toggle. The server persists it per room (`PvpRoomRecord.lobbyConfig`), advertises the mode on the room summary (`PublicRoomSummary.lobbyMode`), and accepts it via the create-room request. *(Issue #82 — implemented)*
+- **Starter bonus logic** (`server/src/model/gachaTypes.ts`) — `claimStarterBonus(profile, collection, choice, packGenerator)` grants a new Gacha player one of two mutually exclusive one-time choices: 10 starter packs (each 10 cards from a chosen set `DM-01`–`DM-12`, via an injected `PackGenerator`) or 1 pre-constructed starter deck (built from a preset recipe). It marks `starterBonusClaimed`, blocks subsequent claims, adds granted cards to `GachaCollection`, and leaves the 2-per-day free-pack allowance untouched. The function is pure and unit-testable (pack generation is injected), decoupling it from issue #84's concrete rarity-weighted generator. *(Issue #83 — implemented)*
 
 Type-checks (`tsc --noEmit` on `web` and `server`) pass cleanly.
 
@@ -305,6 +306,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [x] Mode & card catalogue types (GameMode, DM-01–DM-12 sets, rarity, Card) — Issues #80
 - [x] Player-mode / gacha backend models (PlayerProfile, GachaCollection, PackResult, Gacha/Standard decks) — Issue #81
 - [x] Lobby & matchmaking rule schemas (LobbyConfig: lobbyMode + allowGachaDecksInStandard) — Issue #82
+- [x] One-time Gacha starter bonus (10 starter packs or 1 pre-constructed starter deck) — Issue #83
 
 ## License
 
