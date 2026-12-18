@@ -7,6 +7,7 @@ import type { GameAction, GameState, PlayerId } from '../../../web/src/engine/ty
 import type { LobbyConfig } from '../../../web/src/types/lobby.ts';
 import { ValidationError } from '../security/validation.ts';
 import { validateAndHydratePvpDeck } from './deckValidator.ts';
+import { checkRoomEligibility } from './eligibility.ts';
 import type {
   PublicRoomSummary,
   PvpRoomRecord,
@@ -356,6 +357,10 @@ export class PvpRoomManager {
       }
 
       const validatedDeck = validateAndHydratePvpDeck(body.deck);
+      const eligibility = checkRoomEligibility(room.lobbyConfig, validatedDeck);
+      if (!eligibility.eligible) {
+        throw new ValidationError(eligibility.reason || 'Deck is not eligible for this lobby.');
+      }
       room.seats[seat].deck = validatedDeck;
       room.seats[seat].deckName = validatedDeck.name;
       room.seats[seat].ready = true;
