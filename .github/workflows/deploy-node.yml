@@ -67,18 +67,6 @@ jobs:
         id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Repoint Render backend Dockerfile to server/Dockerfile
-        env:
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
-        run: |
-          echo "Repointing service $RENDER_SERVICE_ID to server/Dockerfile"
-          curl --fail-with-body --request PUT \
-            --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}" \
-            --header "Authorization: Bearer ${RENDER_API_KEY}" \
-            --header "Content-Type: application/json" \
-            --data '{"serviceDetails":{"dockerfilePath":"server/Dockerfile"}}'
-
       - name: Deploy backend to Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
