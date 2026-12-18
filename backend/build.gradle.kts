@@ -33,6 +33,8 @@ dependencies {
 
     implementation("ch.qos.logback:logback-classic:1.5.12")
 
+    implementation("com.sun.mail:javax.mail:1.6.2")
+
     testImplementation("io.ktor:ktor-server-test-host-jvm")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.0.21")
 }

@@ -14,6 +14,13 @@ data class Player(
     val avatarId: String,
     val createdAt: Instant,
     val passwordHash: String?,
+    /** Player's explicit, editable favorite civilization choice (nullable). */
+    val favoriteCivilization: String? = null,
+    /** Player's explicit, editable favorite card choice (free text, nullable). */
+    val favoriteCard: String? = null,
+    /** Player's email address, captured at registration and editable via the profile form.
+     *  Non-null; empty string means "unset". */
+    val email: String = "",
 )
 
 data class DuelResultRecord(
@@ -36,6 +43,16 @@ data class ProfileStats(
     val winRate: Double,
     val favoriteCivilization: String?,
     val currentStreak: Int,
+    /** Favourite deck (most played), auto-calculated from match history. */
+    val favoriteDeck: String? = null,
+)
+
+data class Deck(
+    val id: String,
+    val playerId: String,
+    val name: String,
+    val data: String,
+    val updatedAt: Instant,
 )
 
 // ---------------------------------------------------------------------------
@@ -49,6 +66,10 @@ data class PlayerDto(
     val displayName: String,
     val avatarId: String,
     val createdAt: String,
+    /** Player's explicit, editable favorite card choice (free text, nullable). */
+    val favoriteCard: String? = null,
+    /** Player's email address. Empty string means "unset". */
+    val email: String = "",
 )
 
 @Serializable
@@ -59,6 +80,7 @@ data class StatsDto(
     val winRate: Double,
     val favoriteCivilization: String?,
     val currentStreak: Int,
+    val favoriteDeck: String? = null,
 )
 
 @Serializable
@@ -92,6 +114,7 @@ data class RegisterRequest(
     val password: String,
     val displayName: String? = null,
     val avatarId: String? = null,
+    val email: String = "",
 )
 
 @Serializable
@@ -113,9 +136,18 @@ data class MeResponse(
 )
 
 @Serializable
+data class UpdatePasswordRequest(
+    val currentPassword: String? = null,
+    val newPassword: String,
+)
+
+@Serializable
 data class UpdateProfileRequest(
     val displayName: String? = null,
     val avatarId: String? = null,
+    val favoriteCivilization: String? = null,
+    val favoriteCard: String? = null,
+    val email: String? = null,
 )
 
 @Serializable
@@ -133,6 +165,25 @@ data class RecordMatchRequest(
 data class MatchListResponse(
     val matches: List<MatchDto>,
     val total: Int,
+)
+
+@Serializable
+data class DeckListResponse(
+    val decks: List<DeckDto>,
+)
+
+@Serializable
+data class DeckRequest(
+    val name: String,
+    val data: String,
+)
+
+@Serializable
+data class DeckDto(
+    val id: String,
+    val name: String,
+    val data: String,
+    val updatedAt: String,
 )
 
 @Serializable
@@ -167,6 +218,8 @@ fun Player.toDto(): PlayerDto = PlayerDto(
     displayName = displayName,
     avatarId = avatarId,
     createdAt = createdAt.toString(),
+    favoriteCard = favoriteCard,
+    email = email,
 )
 
 fun DuelResultRecord.toDto(): MatchDto = MatchDto(
@@ -181,6 +234,13 @@ fun DuelResultRecord.toDto(): MatchDto = MatchDto(
     createdAt = createdAt.toString(),
 )
 
+fun Deck.toDto(): DeckDto = DeckDto(
+    id = id,
+    name = name,
+    data = data,
+    updatedAt = updatedAt.toString(),
+)
+
 fun ProfileStats.toDto(): StatsDto = StatsDto(
     games = games,
     wins = wins,
@@ -188,4 +248,5 @@ fun ProfileStats.toDto(): StatsDto = StatsDto(
     winRate = winRate,
     favoriteCivilization = favoriteCivilization,
     currentStreak = currentStreak,
+    favoriteDeck = favoriteDeck,
 )

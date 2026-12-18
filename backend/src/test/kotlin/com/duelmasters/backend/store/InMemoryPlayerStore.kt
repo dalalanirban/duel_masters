@@ -15,7 +15,13 @@ class InMemoryPlayerStore(
 
     private val players = mutableListOf<Player>()
 
-    override fun create(username: String, passwordHash: String, displayName: String, avatarId: String): Player {
+    override fun create(
+        username: String,
+        passwordHash: String,
+        displayName: String,
+        avatarId: String,
+        email: String,
+    ): Player {
         val normalized = username.trim().lowercase()
         if (players.any { it.username == normalized }) throw DuplicateUsernameException()
         val player = Player(
@@ -25,6 +31,7 @@ class InMemoryPlayerStore(
             avatarId = avatarId,
             createdAt = Instant.now(),
             passwordHash = passwordHash,
+            email = email,
         )
         players += player
         return player
@@ -35,12 +42,39 @@ class InMemoryPlayerStore(
         return players.firstOrNull { it.username == normalized }
     }
 
+    override fun findByEmail(email: String): Player? {
+        val normalized = email.trim().lowercase()
+        return players.firstOrNull { it.email.trim().lowercase() == normalized }
+    }
+
     override fun findById(id: String): Player? = players.firstOrNull { it.id == id }
 
-    override fun updateProfile(id: String, displayName: String, avatarId: String): Player? {
+    override fun updateProfile(
+        id: String,
+        displayName: String,
+        avatarId: String,
+        favoriteCivilization: String?,
+        favoriteCard: String?,
+        email: String,
+    ): Player? {
         val index = players.indexOfFirst { it.id == id }
         if (index < 0) return null
-        val updated = players[index].copy(displayName = displayName, avatarId = avatarId)
+        val updated = players[index].copy(
+            displayName = displayName,
+            avatarId = avatarId,
+            favoriteCivilization = favoriteCivilization,
+            favoriteCard = favoriteCard,
+            // Partial-update: blank email keeps the current value.
+            email = if (email.isBlank()) players[index].email else email,
+        )
+        players[index] = updated
+        return updated
+    }
+
+    override fun updatePassword(id: String, passwordHash: String): Player? {
+        val index = players.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val updated = players[index].copy(passwordHash = passwordHash)
         players[index] = updated
         return updated
     }

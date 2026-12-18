@@ -69,6 +69,18 @@ class StatsCalculatorTest {
     }
 
     @Test
+    fun favoriteDeckCountsMostPlayed() {
+        // All results use "Deck A" → most-played deck is Deck A.
+        val results = listOf(rec("win", "Fire", 0), rec("loss", "Water", 1), rec("win", "Fire", 2))
+        assertEquals("Deck A", StatsCalculator.compute(results).favoriteDeck)
+    }
+
+    @Test
+    fun favoriteDeckIsNullWhenNoDeckRecorded() {
+        assertNull(StatsCalculator.compute(emptyList()).favoriteDeck)
+    }
+
+    @Test
     fun currentStreakCountsLeadingWinsOnly() {
         val results = listOf(rec("win", null, 0), rec("win", null, 1), rec("loss", null, 2), rec("win", null, 3))
         assertEquals(2, StatsCalculator.compute(results).currentStreak)

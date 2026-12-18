@@ -14,6 +14,10 @@ object Validation {
 
     private val USERNAME_REGEX = Regex("^[A-Za-z0-9_]{3,32}$")
 
+    /** Case-insensitive RFC-5322-ish single-address check. */
+    private val EMAIL_REGEX =
+        Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", RegexOption.IGNORE_CASE)
+
     /** Validates and normalizes to the lowercase storage form. */
     fun username(raw: String): String {
         val candidate = raw.trim()
@@ -55,5 +59,31 @@ object Validation {
             throw ValidationException("Result must be 'win' or 'loss'")
         }
         return raw
+    }
+
+    /** Trimmed 1-64 chars; required. */
+    fun deckName(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            throw ValidationException("Deck name is required")
+        }
+        if (trimmed.length > 64) {
+            throw ValidationException("Deck name must be at most 64 characters")
+        }
+        return trimmed
+    }
+
+    /**
+     * Validates and trims an email address. Required at registration. An empty
+     * string is treated as "unset" (returns ""), matching the column default; a
+     * supplied value must be a well-formed email.
+     */
+    fun email(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        if (!EMAIL_REGEX.matches(trimmed)) {
+            throw ValidationException("Enter a valid email address")
+        }
+        return trimmed
     }
 }

@@ -21,10 +21,19 @@ export interface AuthContextValue {
     username: string,
     password: string,
     displayName?: string,
-    avatarId?: string
+    avatarId?: string,
+    email?: string
   ): Promise<void>;
   logout(): void;
-  updateProfile(displayName: string, avatarId: string): Promise<void>;
+  updateProfile(
+    displayName: string,
+    avatarId: string,
+    favoriteCard?: string | null,
+    email?: string,
+  ): Promise<void>;
+  updatePassword(currentPassword: string, newPassword: string): Promise<void>;
+  forgotPassword(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
   refresh(): Promise<void>;
 }
 
@@ -97,9 +106,10 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       username: string,
       password: string,
       displayName?: string,
-      avatarId?: string
+      avatarId?: string,
+      email?: string
     ): Promise<void> => {
-      const res = await api.register({ username, password, displayName, avatarId });
+      const res = await api.register({ username, password, displayName, avatarId, email });
       setAuthToken(res.token);
       setUser(res.player);
       setStatus('authed');
@@ -116,17 +126,65 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
   }, []);
 
   const updateProfile = useCallback(
-    async (displayName: string, avatarId: string): Promise<void> => {
-      const updated = await api.updateProfile({ displayName, avatarId });
+    async (
+      displayName: string,
+      avatarId: string,
+      favoriteCard?: string | null,
+      email?: string,
+    ): Promise<void> => {
+      const updated = await api.updateProfile({
+        displayName,
+        avatarId,
+        favoriteCard,
+        email,
+      });
       setUser(updated);
       await refresh();
     },
-    [refresh]
+    [refresh],
+  );
+
+  const updatePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<void> => {
+      // Token is unchanged; only the stored hash rotates, so a refresh rehydrates
+      // the player + stats from the server.
+      await api.updatePassword({ currentPassword, newPassword });
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const forgotPassword = useCallback(
+    async (email: string): Promise<void> => {
+      await api.forgotPassword(email);
+    },
+    [],
+  );
+
+  const resetPassword = useCallback(
+    async (token: string, newPassword: string): Promise<void> => {
+      // The reset token is ephemeral and single-use; it is consumed by this call,
+      // so it must not be persisted via setAuthToken.
+      await api.resetPassword(token, newPassword);
+    },
+    [],
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, stats, login, register, logout, updateProfile, refresh }),
-    [status, user, stats, login, register, logout, updateProfile, refresh]
+    () => ({
+      status,
+      user,
+      stats,
+      login,
+      register,
+      logout,
+      updateProfile,
+      updatePassword,
+      forgotPassword,
+      resetPassword,
+      refresh,
+    }),
+    [status, user, stats, login, register, logout, updateProfile, updatePassword, forgotPassword, resetPassword, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

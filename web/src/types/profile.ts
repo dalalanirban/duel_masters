@@ -12,6 +12,10 @@ export interface Player {
   avatarId: AvatarId;
   /** ISO-8601 timestamp of account creation. */
   createdAt: string;
+  /** Player's explicit, editable favorite card choice (free text, nullable). */
+  favoriteCard: string | null;
+  /** Player's email address. Empty string means "unset". */
+  email: string;
 }
 
 export interface PlayerStats {
@@ -22,6 +26,8 @@ export interface PlayerStats {
   winRate: number;
   favoriteCivilization: string | null;
   currentStreak: number;
+  /** Favourite deck (most played), auto-calculated from match history. */
+  favoriteDeck: string | null;
 }
 
 export interface ServerMatch {
@@ -73,16 +79,40 @@ export interface RegisterPayload {
   password: string;
   displayName?: string;
   avatarId?: string;
+  email?: string;
 }
 
 export interface UpdateProfilePayload {
   displayName?: string;
   avatarId?: string;
+  favoriteCard?: string | null;
+  email?: string;
 }
 
 export interface AuthResponse {
   token: string;
   player: Player;
+}
+
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface VerifyOtpPayload {
+  userId: string;
+  otp: string;
+}
+
+export interface ResetPasswordPayload {
+  newPassword: string;
+}
+
+export interface ForgotPasswordResponse {
+  sent: boolean;
+}
+
+export interface VerifyOtpResponse {
+  token: string;
 }
 
 export interface MeResponse {
@@ -97,4 +127,22 @@ export interface PublicProfileResponse {
 
 export interface RankingsResponse {
   rankings: RankingEntry[];
+}
+
+export interface ServerDeck {
+  id: string;
+  name: string;
+  /** JSON string of the deck payload, persisted as JSONB on the server. */
+  data: string;
+  /** ISO-8601 timestamp of the last update. */
+  updatedAt: string;
+}
+
+export interface ServerDeckListResponse {
+  decks: ServerDeck[];
+}
+
+export interface SaveDeckPayload {
+  name: string;
+  data: string;
 }

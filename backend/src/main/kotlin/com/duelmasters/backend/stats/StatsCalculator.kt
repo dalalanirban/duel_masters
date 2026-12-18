@@ -26,6 +26,15 @@ object StatsCalculator {
             .firstOrNull()
             ?.key
 
+        val favoriteDeck = results
+            .filter { it.playerDeckName.isNotBlank() }
+            .groupingBy { it.playerDeckName }
+            .eachCount()
+            .entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .firstOrNull()
+            ?.key
+
         var streak = 0
         for (record in results) {
             if (record.result == "win") streak++ else break
@@ -38,6 +47,7 @@ object StatsCalculator {
             winRate = roundRate(wins, games),
             favoriteCivilization = favoriteCivilization,
             currentStreak = streak,
+            favoriteDeck = favoriteDeck,
         )
     }
 

@@ -1,10 +1,14 @@
 package com.duelmasters.backend.routes
 
 import com.duelmasters.backend.model.DuelResultRecord
+import com.duelmasters.backend.model.DeckListResponse
+import com.duelmasters.backend.model.DeckRequest
 import com.duelmasters.backend.model.MatchListResponse
 import com.duelmasters.backend.model.RecordMatchRequest
+import com.duelmasters.backend.model.UpdatePasswordRequest
 import com.duelmasters.backend.model.UpdateProfileRequest
 import com.duelmasters.backend.model.toDto
+import com.duelmasters.backend.security.PasswordHasher
 import com.duelmasters.backend.security.Validation
 import com.duelmasters.backend.security.ValidationException
 import com.duelmasters.backend.services.AppServices
@@ -40,6 +44,9 @@ fun Route.meRoutes(services: AppServices) {
         // Partial-update semantics: null/blank fields keep the current value.
         val displayName: String
         val avatarId: String
+        val displayCiv: String?
+        val displayCard: String?
+        val email: String
         try {
             val trimmedDisplay = request.displayName?.trim()
             displayName = if (trimmedDisplay.isNullOrEmpty()) {
@@ -53,17 +60,67 @@ fun Route.meRoutes(services: AppServices) {
             } else {
                 Validation.avatarId(trimmedAvatar)
             }
+            displayCiv = request.favoriteCivilization?.trim().orEmpty()
+            displayCard = request.favoriteCard?.trim().orEmpty()
+            email = Validation.email(request.email)
         } catch (e: ValidationException) {
             call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
             return@put
         }
 
-        val updated = services.players.updateProfile(player.id, displayName, avatarId)
+        val updated = services.players.updateProfile(
+            id = player.id,
+            displayName = displayName,
+            avatarId = avatarId,
+            favoriteCivilization = if (displayCiv.isEmpty()) null else displayCiv,
+            favoriteCard = if (displayCard.isEmpty()) null else displayCard,
+            email = email,
+        )
         if (updated == null) {
             call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")
             return@put
         }
         call.respond(HttpStatusCode.OK, updated.toDto())
+    }
+
+    post("/api/me/password") {
+        val player = call.requirePlayer(services) ?: return@post
+        val request = try {
+            call.receive<UpdatePasswordRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val currentPassword: String?
+        val newPassword: String
+        try {
+            currentPassword = request.currentPassword
+            newPassword = Validation.password(request.newPassword)
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        // When a current password is supplied, verify it before rotating.
+        if (currentPassword != null) {
+            val storedHash = player.passwordHash
+            if (storedHash == null || !PasswordHasher.verify(currentPassword, storedHash)) {
+                call.respondError(HttpStatusCode.Unauthorized, "invalid_current_password", "incorrect current password")
+                return@post
+            }
+        }
+
+        val updated = services.players.updatePassword(
+            player.id,
+            PasswordHasher.hash(newPassword, PBKDF2_ITERATIONS),
+        )
+        if (updated == null) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "player not found")
+            return@post
+        }
+        call.respond(HttpStatusCode.OK, mapOf("ok" to true))
     }
 
     get("/api/me/stats") {
@@ -136,6 +193,52 @@ fun Route.meRoutes(services: AppServices) {
         val deleted = id != null && services.results.delete(id, player.id)
         if (!deleted) {
             call.respondError(HttpStatusCode.NotFound, "not_found", "match not found")
+            return@delete
+        }
+        call.respondText("", status = HttpStatusCode.NoContent)
+    }
+
+    get("/api/me/decks") {
+        val player = call.requirePlayer(services) ?: return@get
+        val decks = services.decks.list(player.id)
+        call.respond(HttpStatusCode.OK, DeckListResponse(decks.map { it.toDto() }))
+    }
+
+    post("/api/me/decks") {
+        val player = call.requirePlayer(services) ?: return@post
+        val request = try {
+            call.receive<DeckRequest>()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", "malformed request body")
+            return@post
+        }
+
+        val name: String
+        val data: String
+        try {
+            name = Validation.deckName(request.name)
+            val trimmedData = request.data?.trim()
+            data = if (trimmedData.isNullOrEmpty()) {
+                throw ValidationException("deck payload is required")
+            } else {
+                trimmedData
+            }
+        } catch (e: ValidationException) {
+            call.respondError(HttpStatusCode.BadRequest, "validation_error", e.message ?: "invalid input")
+            return@post
+        }
+
+        val saved = services.decks.save(player.id, name, data)
+        call.respond(HttpStatusCode.Created, saved.toDto())
+    }
+
+    delete("/api/me/decks/{id}") {
+        val player = call.requirePlayer(services) ?: return@delete
+        val id = call.parameters["id"]
+        val deleted = id != null && services.decks.delete(player.id, id)
+        if (!deleted) {
+            call.respondError(HttpStatusCode.NotFound, "not_found", "deck not found")
             return@delete
         }
         call.respondText("", status = HttpStatusCode.NoContent)

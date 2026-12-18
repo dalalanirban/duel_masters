@@ -15,6 +15,7 @@ import {
   ACTIVE_DECK_STORAGE_KEY,
   type DeckLegalityResult
 } from '../utils/deckStorage';
+import { persistDeckToServer, deleteDeckFromServer } from '../utils/deckSync';
 
 /**
  * Rehydrates a deck object loaded from JSON / localStorage, ensuring that all
@@ -216,6 +217,7 @@ export function useDeckBuilder(catalog: CardCatalog) {
       } catch (e) {
         console.error('Failed to persist deck during saveDeck', e);
       }
+      persistDeckToServer(updatedDeck);
       return true;
     },
     [activeDeck, savedDecks]
@@ -270,6 +272,7 @@ export function useDeckBuilder(catalog: CardCatalog) {
       } catch (e) {
         console.error('Failed to persist saved decks on deletion', e);
       }
+      deleteDeckFromServer(deckId);
 
       if (activeDeck.id === deckId) {
         const fallbackDeck = presetDecks[0];

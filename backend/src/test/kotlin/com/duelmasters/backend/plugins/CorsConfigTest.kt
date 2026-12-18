@@ -2,9 +2,12 @@ package com.duelmasters.backend.plugins
 
 import com.duelmasters.backend.module
 import com.duelmasters.backend.security.JwtService
+import com.duelmasters.backend.mail.NoOpEmailSender
 import com.duelmasters.backend.services.AppServices
+import com.duelmasters.backend.store.InMemoryDeckStore
 import com.duelmasters.backend.store.InMemoryDuelResultStore
 import com.duelmasters.backend.store.InMemoryPlayerStore
+import com.duelmasters.backend.security.OtpStore
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.options
@@ -60,7 +63,10 @@ class CorsIntegrationTest {
         return AppServices(
             InMemoryPlayerStore(results),
             results,
+            InMemoryDeckStore(),
             JwtService("cors-test-secret".toByteArray()),
+            NoOpEmailSender(),
+            OtpStore(),
         )
     }
 
