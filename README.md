@@ -230,6 +230,7 @@ The core domain types that power the gacha and tournament game modes live in `we
 - **Player-mode / gacha backend models** (`server/src/model/gachaTypes.ts`) — `PlayerProfile` (active mode, one-time starter-bonus-claimed flag, and a 2-per-day free-pack counter), `GachaCollection` (owned card counts per card id), `PackResult` (a 10-card pack opening), and a discriminated `GachaDeck` vs `StandardDeck` union so the two deck kinds cannot be confused at the type level. *(Issue #81 — implemented)*
 - **Lobby & matchmaking schemas** (`web/src/types/lobby.ts`, `server/src/pvp/pvpTypes.ts`) — a `LobbyConfig` discriminated union declaring a room's `lobbyMode` (`GACHA` | `STANDARD`) plus, for Standard rooms, an explicit `allowGachaDecksInStandard` boolean toggle. The server persists it per room (`PvpRoomRecord.lobbyConfig`), advertises the mode on the room summary (`PublicRoomSummary.lobbyMode`), and accepts it via the create-room request. *(Issue #82 — implemented)*
 - **Starter bonus logic** (`server/src/model/gachaTypes.ts`) — `claimStarterBonus(profile, collection, choice, packGenerator)` grants a new Gacha player one of two mutually exclusive one-time choices: 10 starter packs (each 10 cards from a chosen set `DM-01`–`DM-12`, via an injected `PackGenerator`) or 1 pre-constructed starter deck (built from a preset recipe). It marks `starterBonusClaimed`, blocks subsequent claims, adds granted cards to `GachaCollection`, and leaves the 2-per-day free-pack allowance untouched. The function is pure and unit-testable (pack generation is injected), decoupling it from issue #84's concrete rarity-weighted generator. *(Issue #83 — implemented)*
+- **Daily pack allowance & set RNG generator** (`server/src/model/packGenerator.ts`) — `generatePack(setId)` draws a 10-card pack from a chosen set (`DM-01`–`DM-12`) weighted by the confirmed rarity distribution (Common 52 / Uncommon 24 / Rare 12 / Very Rare 8 / Super Rare 4), and `canOpenPackToday(profile, today)` enforces the 2-free-packs-per-day cap while resetting when the day rolls over. Both are pure and unit-testable. *(Issue #84 — implemented)*
 
 Type-checks (`tsc --noEmit` on `web` and `server`) pass cleanly.
 
@@ -289,6 +290,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [Removal & Bounce Spec-First Sweep (DM-01–DM-12)](docs/superpowers/specs/2026-12-02-removal-bounce-spec-sweep-design.md)
 - [Engine Primitive Audit & Consolidation Spec](docs/superpowers/specs/2026-12-02-engine-primitive-consolidation-design.md)
 - [Battle Arena v2 (Lite + Anime Drama) Design Spec](docs/superpowers/specs/2026-11-27-battle-arena-ui-vfx-design.md)
+- [Daily Pack Allowance & Set RNG Generator Spec](docs/superpowers/specs/2026-12-18-daily-pack-generator-design.md)
 - [Rules Engine & Interactive UI Architecture](docs/RULES_ENGINE_ARCHITECTURE.md)
 - [Game Overview, Rules & Mechanics Specification](docs/GAME_OVERVIEW.md)
 - [Web-First Architecture & Strategy](docs/WEB_FIRST_STRATEGY.md)
@@ -307,6 +309,7 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [x] Player-mode / gacha backend models (PlayerProfile, GachaCollection, PackResult, Gacha/Standard decks) — Issue #81
 - [x] Lobby & matchmaking rule schemas (LobbyConfig: lobbyMode + allowGachaDecksInStandard) — Issue #82
 - [x] One-time Gacha starter bonus (10 starter packs or 1 pre-constructed starter deck) — Issue #83
+- [x] Daily pack allowance & set RNG generator (2 free packs/day, 10-card weighted pack `DM-01`–`DM-12`) — Issue #84
 
 ## License
 
