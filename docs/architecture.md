@@ -2,11 +2,11 @@
 
 ## Overview
 
-This repository is a monorepo containing the active Web client & Duel Masters rules engine (`web/`), the Android Jetpack Compose client (`app/`), and the online multiplayer backend (`backend/`).
+This repository is a monorepo containing the active Web client & Duel Masters rules engine (`web/`), the Android Jetpack Compose client (`app/`), and the online multiplayer backend (`server/`).
 
 ```
 Web Client (React/TS) ──► Pure-TS Rules Engine (DM-01–DM-12) & AI Agent
-Android App (Compose)  <--REST/WebSocket-->  Ktor Backend  -->  PostgreSQL
+Android App (Compose)  <--REST/WebSocket-->  Node.js Backend  -->  PostgreSQL
         |
      Room DB (local decks, offline cache)
 ```
@@ -25,12 +25,12 @@ Android App (Compose)  <--REST/WebSocket-->  Ktor Backend  -->  PostgreSQL
 - **Local persistence**: Room for decks and cached game data
 - **Networking**: Ktor Client for REST and WebSocket communication with the backend
 
-## Backend (`backend/`)
+## Backend (`server/`)
 
-- **Framework**: Ktor on Netty
-- **API**: REST endpoints for accounts/matches; WebSockets for real-time duel sync
+- **Framework**: Node.js (http) with `pg`
+- **API**: REST endpoints for accounts/matches; WebSockets (SSE) for real-time duel sync
 - **Database**: PostgreSQL with Flyway migrations
-- **Connection pooling**: HikariCP
+- **Connection pooling**: `pg` pool
 
 ## Data flow (online multiplayer)
 

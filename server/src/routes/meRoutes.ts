@@ -7,6 +7,7 @@ import {
   type DuelResultRecord
 } from '../model/types.ts';
 import { Validation, ValidationError } from '../security/validation.ts';
+import { hashPassword, verifyPassword } from '../security/passwordHasher.ts';
 import { StatsCalculator } from '../stats/statsCalculator.ts';
 import {
   BadJsonError,
@@ -28,7 +29,8 @@ export async function handleMeRoutes(
   res: ServerResponse,
   pathname: string,
   searchParams: URLSearchParams,
-  services: AppServices
+  services: AppServices,
+  options: { pbkdf2Iterations: number }
 ): Promise<boolean> {
   const method = req.method?.toUpperCase() ?? 'GET';
 
@@ -49,6 +51,9 @@ export async function handleMeRoutes(
 
     let displayName: string;
     let avatarId: string;
+    let email: string;
+    let favoriteCivilization: string | null;
+    let favoriteCard: string | null;
     try {
       const trimmedDisplay = typeof body.displayName === 'string' ? body.displayName.trim() : '';
       if (body.displayName !== undefined && body.displayName !== null && typeof body.displayName !== 'string') {
@@ -63,6 +68,17 @@ export async function handleMeRoutes(
         throw new ValidationError('malformed request body');
       }
       avatarId = !trimmedAvatar ? player.avatarId : Validation.avatarId(trimmedAvatar);
+
+      email = Validation.email(body.email);
+      favoriteCivilization = Validation.primaryCivilization(
+        body.favoriteCivilization === undefined || body.favoriteCivilization === null || body.favoriteCivilization === ''
+          ? null
+          : body.favoriteCivilization
+      );
+      favoriteCard =
+        body.favoriteCard === undefined || body.favoriteCard === null || body.favoriteCard === ''
+          ? null
+          : Validation.deckName(body.favoriteCard);
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -71,12 +87,141 @@ export async function handleMeRoutes(
       throw err;
     }
 
-    const updated = await services.players.updateProfile(player.id, displayName, avatarId);
+    const updated = await services.players.updateProfile(
+      player.id,
+      displayName,
+      avatarId,
+      favoriteCivilization,
+      favoriteCard,
+      email
+    );
     if (!updated) {
       sendError(res, 404, 'not_found', 'player not found');
       return true;
     }
     sendJson(res, 200, playerToDto(updated));
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/me/password') {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      if (err instanceof BadJsonError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    if (typeof body.newPassword !== 'string') {
+      sendError(res, 400, 'validation_error', 'malformed request body');
+      return true;
+    }
+
+    let newPassword: string;
+    try {
+      newPassword = Validation.password(body.newPassword);
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    let passwordHash: string;
+    if (body.currentPassword === undefined || body.currentPassword === null) {
+      passwordHash = await hashPassword(newPassword, options.pbkdf2Iterations);
+    } else {
+      if (typeof body.currentPassword !== 'string') {
+        sendError(res, 400, 'validation_error', 'malformed request body');
+        return true;
+      }
+      const currentPasswordHash = player.passwordHash;
+      const validCurrent =
+        currentPasswordHash !== null && currentPasswordHash !== undefined && (await verifyPassword(body.currentPassword, currentPasswordHash));
+      if (!validCurrent) {
+        sendError(res, 401, 'invalid_current_password', 'the current password does not match');
+        return true;
+      }
+      passwordHash = await hashPassword(newPassword, options.pbkdf2Iterations);
+    }
+
+    const updated = await services.players.updatePassword(player.id, passwordHash);
+    if (!updated) {
+      sendError(res, 404, 'not_found', 'player not found');
+      return true;
+    }
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/me/decks') {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+    const decks = await services.decks.list(player.id);
+    sendJson(res, 200, { decks: decks.map((d) => ({ id: d.id, name: d.name, data: d.data, updatedAt: d.updatedAt.toISOString() })) });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/me/decks') {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      if (err instanceof BadJsonError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    if (body.name === undefined || body.data === undefined) {
+      sendError(res, 400, 'validation_error', 'malformed request body');
+      return true;
+    }
+
+    let name: string;
+    let data: unknown;
+    try {
+      name = Validation.deckName(body.name);
+      data = Validation.deckData(body.data);
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    const deck = await services.decks.save(player.id, name, data);
+    sendJson(res, 201, { id: deck.id, name: deck.name, data: deck.data, updatedAt: deck.updatedAt.toISOString() });
+    return true;
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/api/me/decks/')) {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+
+    const idSegment = pathname.slice('/api/me/decks/'.length);
+    if (!idSegment || idSegment.includes('/')) {
+      return false;
+    }
+    const id = decodeURIComponent(idSegment);
+    const deleted = await services.decks.delete(player.id, id);
+    if (!deleted) {
+      sendError(res, 404, 'not_found', 'deck not found');
+      return true;
+    }
+    sendNoContent(res);
     return true;
   }
 

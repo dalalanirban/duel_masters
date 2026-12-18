@@ -5,6 +5,9 @@ export interface Player {
   avatarId: string;
   createdAt: Date;
   passwordHash: string | null;
+  email: string;
+  favoriteCivilization: string | null;
+  favoriteCard: string | null;
 }
 
 export interface DuelResultRecord {
@@ -26,10 +29,12 @@ export interface ProfileStats {
   losses: number;
   winRate: number;
   favoriteCivilization: string | null;
+  favoriteDeck: string | null;
   currentStreak: number;
 }
 
 export interface RankingCandidate {
+  id: string;
   username: string;
   displayName: string;
   avatarId: string;
@@ -45,6 +50,9 @@ export interface PlayerDto {
   displayName: string;
   avatarId: string;
   createdAt: string;
+  email: string;
+  favoriteCivilization: string | null;
+  favoriteCard: string | null;
 }
 
 export interface StatsDto {
@@ -53,6 +61,7 @@ export interface StatsDto {
   losses: number;
   winRate: number;
   favoriteCivilization: string | null;
+  favoriteDeck: string | null;
   currentStreak: number;
 }
 
@@ -85,7 +94,10 @@ export function playerToDto(player: Player): PlayerDto {
     username: player.username,
     displayName: player.displayName,
     avatarId: player.avatarId,
-    createdAt: player.createdAt.toISOString()
+    createdAt: player.createdAt.toISOString(),
+    email: player.email,
+    favoriteCivilization: player.favoriteCivilization,
+    favoriteCard: player.favoriteCard
   };
 }
 
@@ -110,6 +122,7 @@ export function profileStatsToDto(stats: ProfileStats): StatsDto {
     losses: stats.losses,
     winRate: stats.winRate,
     favoriteCivilization: stats.favoriteCivilization,
+    favoriteDeck: stats.favoriteDeck,
     currentStreak: stats.currentStreak
   };
 }

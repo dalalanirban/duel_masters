@@ -10,7 +10,9 @@ import {
 } from '../src/config/env.ts';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
-import { InMemoryDuelResultStore, InMemoryPlayerStore } from '../src/store/memoryStore.ts';
+import { InMemoryDuelResultStore, InMemoryPlayerStore, InMemoryDeckStore } from '../src/store/memoryStore.ts';
+import { OtpStore } from '../src/security/otpStore.ts';
+import { NoOpEmailSender } from '../src/mail/emailSender.ts';
 import { PvpRoomManager } from '../src/pvp/pvpManager.ts';
 import { MemoryPvpRoomStore } from '../src/pvp/roomStore.ts';
 
@@ -18,9 +20,12 @@ async function withServer(corsAllowedOrigins, fn) {
   const results = new InMemoryDuelResultStore();
   const players = new InMemoryPlayerStore(results);
   const jwt = new JwtService('cors-test-secret');
+  const decks = new InMemoryDeckStore();
+  const emailSender = new NoOpEmailSender();
+  const otpStore = new OtpStore();
   const pvpManager = new PvpRoomManager(new MemoryPvpRoomStore());
   const server = createAppServer({
-    services: { players, results, jwt },
+    services: { players, results, decks, jwt, emailSender, otpStore },
     pvpManager,
     corsAllowedOrigins,
     pbkdf2Iterations: 1000,

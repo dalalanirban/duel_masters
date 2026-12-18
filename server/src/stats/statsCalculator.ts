@@ -44,6 +44,7 @@ export const StatsCalculator = {
       losses,
       winRate: this.roundRate(wins, games),
       favoriteCivilization,
+      favoriteDeck: null,
       currentStreak
     };
   },

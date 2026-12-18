@@ -61,7 +61,9 @@ export function createAppHandler(options: CreateAppOptions) {
         return;
       }
 
-      if (await handleMeRoutes(req, res, pathname, searchParams, options.services)) {
+      if (await handleMeRoutes(req, res, pathname, searchParams, options.services, {
+        pbkdf2Iterations
+      })) {
         return;
       }
 

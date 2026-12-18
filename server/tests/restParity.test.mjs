@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
 import { InMemoryDuelResultStore, InMemoryPlayerStore } from '../src/store/memoryStore.ts';
+import { InMemoryDeckStore } from '../src/store/memoryStore.ts';
+import { OtpStore } from '../src/security/otpStore.ts';
+import { NoOpEmailSender } from '../src/mail/emailSender.ts';
 import { PvpRoomManager } from '../src/pvp/pvpManager.ts';
 import { MemoryPvpRoomStore } from '../src/pvp/roomStore.ts';
 
@@ -10,9 +13,12 @@ async function withTestApp(fn) {
   const results = new InMemoryDuelResultStore();
   const players = new InMemoryPlayerStore(results);
   const jwt = new JwtService('routes-test-secret');
+  const otpStore = new OtpStore();
+  const emailSender = new NoOpEmailSender();
+  const decks = new InMemoryDeckStore();
   const pvpManager = new PvpRoomManager(new MemoryPvpRoomStore());
   const server = createAppServer({
-    services: { players, results, jwt },
+    services: { players, results, decks, jwt, emailSender, otpStore },
     pvpManager,
     corsAllowedOrigins: ['http://localhost:3000'],
     pbkdf2Iterations: 1000,

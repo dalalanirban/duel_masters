@@ -1,7 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Player } from '../model/types.ts';
 import type { JwtService } from '../security/jwt.ts';
+import type { EmailSender } from '../mail/emailSender.ts';
+import type { OtpStore } from '../security/otpStore.ts';
 import type { DuelResultStore, PlayerStore } from '../store/types.ts';
+import type { DeckStore } from '../store/deckStore.ts';
 
 export class BadJsonError extends Error {
   constructor(message: string = 'malformed request body') {
@@ -13,7 +16,10 @@ export class BadJsonError extends Error {
 export interface AppServices {
   players: PlayerStore;
   results: DuelResultStore;
+  decks: DeckStore;
   jwt: JwtService;
+  emailSender: EmailSender;
+  otpStore: OtpStore;
 }
 
 export function applyCorsHeaders(

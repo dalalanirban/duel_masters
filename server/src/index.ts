@@ -6,9 +6,20 @@ import { createPgPool } from './db/pool.ts';
 import { PvpRoomManager } from './pvp/pvpManager.ts';
 import { MemoryPvpRoomStore, PgPvpRoomStore, type PvpRoomStore } from './pvp/roomStore.ts';
 import { JwtService } from './security/jwt.ts';
-import { InMemoryDuelResultStore, InMemoryPlayerStore } from './store/memoryStore.ts';
-import { PgDuelResultStore, PgPlayerStore } from './store/pgStore.ts';
+import { OtpStore } from './security/otpStore.ts';
+import { NoOpEmailSender, SmtpEmailSender, type EmailSender } from './mail/emailSender.ts';
+import {
+  InMemoryDuelResultStore,
+  InMemoryDeckStore,
+  InMemoryPlayerStore
+} from './store/memoryStore.ts';
+import {
+  PgDuelResultStore,
+  PgDeckStore,
+  PgPlayerStore
+} from './store/pgStore.ts';
 import type { DuelResultStore, PlayerStore } from './store/types.ts';
+import type { DeckStore } from './store/deckStore.ts';
 
 async function main(): Promise<void> {
   const config = resolveServerConfig();
@@ -16,27 +27,34 @@ async function main(): Promise<void> {
   let pool: Pool | null = null;
   let players: PlayerStore;
   let results: DuelResultStore;
+  let decks: DeckStore;
+  let emailSender: EmailSender;
   let roomStore: PvpRoomStore;
 
   if (config.inMemoryStore || !config.database) {
     console.info('[server] Running with IN_MEMORY_STORE enabled (no PostgreSQL required).');
     const memResults = new InMemoryDuelResultStore();
     players = new InMemoryPlayerStore(memResults);
+    decks = new InMemoryDeckStore();
     results = memResults;
+    emailSender = new NoOpEmailSender();
     roomStore = new MemoryPvpRoomStore();
   } else {
     pool = createPgPool(config.database);
     await ensureSchema(pool);
     players = new PgPlayerStore(pool);
+    decks = new PgDeckStore(pool);
     results = new PgDuelResultStore(pool);
+    emailSender = new SmtpEmailSender();
     roomStore = new PgPvpRoomStore(pool);
   }
 
   const jwt = JwtService.fromEnv(config.jwtSecret);
+  const otpStore = new OtpStore();
   const pvpManager = new PvpRoomManager(roomStore);
 
   const server = createAppServer({
-    services: { players, results, jwt },
+    services: { players, results, decks, jwt, emailSender, otpStore },
     pvpManager,
     corsAllowedOrigins: config.corsAllowedOrigins,
     pbkdf2Iterations: config.pbkdf2Iterations,

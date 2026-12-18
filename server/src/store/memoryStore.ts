@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
 import { StatsCalculator } from '../stats/statsCalculator.ts';
+import { assertObjectData, type Deck, type DeckStore } from './deckStore.ts';
 import { DuplicateUsernameError, type DuelResultStore, type PlayerStore } from './types.ts';
 
 export class InMemoryDuelResultStore implements DuelResultStore {
@@ -50,7 +51,8 @@ export class InMemoryPlayerStore implements PlayerStore {
     username: string,
     passwordHash: string,
     displayName: string,
-    avatarId: string
+    avatarId: string,
+    email = ''
   ): Promise<Player> {
     const normalized = username.trim().toLowerCase();
     if (this.players.some((p) => p.username === normalized)) {
@@ -62,7 +64,10 @@ export class InMemoryPlayerStore implements PlayerStore {
       displayName,
       avatarId,
       createdAt: new Date(),
-      passwordHash
+      passwordHash,
+      email: email.trim(),
+      favoriteCivilization: null,
+      favoriteCard: null
     };
     this.players.push(player);
     return player;
@@ -73,18 +78,42 @@ export class InMemoryPlayerStore implements PlayerStore {
     return this.players.find((p) => p.username === normalized) ?? null;
   }
 
+  async findByEmail(email: string): Promise<Player | null> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return null;
+    return this.players.find((p) => p.email.trim().toLowerCase() === normalized) ?? null;
+  }
+
   async findById(id: string): Promise<Player | null> {
     return this.players.find((p) => p.id === id) ?? null;
   }
 
-  async updateProfile(id: string, displayName: string, avatarId: string): Promise<Player | null> {
+  async updateProfile(
+    id: string,
+    displayName: string,
+    avatarId: string,
+    favoriteCivilization: string | null,
+    favoriteCard: string | null,
+    email: string
+  ): Promise<Player | null> {
     const idx = this.players.findIndex((p) => p.id === id);
     if (idx < 0) return null;
     const updated: Player = {
       ...this.players[idx],
       displayName,
-      avatarId
+      avatarId,
+      favoriteCivilization,
+      favoriteCard,
+      email: email.trim()
     };
+    this.players[idx] = updated;
+    return updated;
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<Player | null> {
+    const idx = this.players.findIndex((p) => p.id === id);
+    if (idx < 0) return null;
+    const updated: Player = { ...this.players[idx], passwordHash };
     this.players[idx] = updated;
     return updated;
   }
@@ -96,6 +125,7 @@ export class InMemoryPlayerStore implements PlayerStore {
       if (results.length === 0) continue;
       const stats = StatsCalculator.compute(results);
       candidates.push({
+        id: player.id,
         username: player.username,
         displayName: player.displayName,
         avatarId: player.avatarId,
@@ -113,5 +143,52 @@ export class InMemoryPlayerStore implements PlayerStore {
       return a.createdAt.getTime() - b.createdAt.getTime();
     });
     return candidates.slice(0, limit);
+  }
+}
+
+export class InMemoryDeckStore implements DeckStore {
+  private readonly decks: Deck[] = [];
+
+  async save(playerId: string, name: string, data: unknown): Promise<Deck> {
+    assertObjectData(data);
+    const normalized = name.trim();
+    const existingIdx = this.decks.findIndex(
+      (d) => d.playerId === playerId && d.name.toLowerCase() === normalized.toLowerCase()
+    );
+    const now = new Date();
+    if (existingIdx >= 0) {
+      const existing = this.decks[existingIdx];
+      const updated: Deck = {
+        id: existing.id,
+        playerId: existing.playerId,
+        name: existing.name,
+        data,
+        updatedAt: now
+      };
+      this.decks[existingIdx] = updated;
+      return updated;
+    }
+    const deck: Deck = {
+      id: randomUUID(),
+      playerId,
+      name: normalized,
+      data,
+      updatedAt: now
+    };
+    this.decks.push(deck);
+    return deck;
+  }
+
+  async list(playerId: string): Promise<Deck[]> {
+    return this.decks
+      .filter((d) => d.playerId === playerId)
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  async delete(playerId: string, id: string): Promise<boolean> {
+    const idx = this.decks.findIndex((d) => d.id === id && d.playerId === playerId);
+    if (idx < 0) return false;
+    this.decks.splice(idx, 1);
+    return true;
   }
 }

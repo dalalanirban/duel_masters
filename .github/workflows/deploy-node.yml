@@ -1,0 +1,122 @@
+name: Deploy Node
+
+# Manual, tag-driven production deploy for the Node.js backend.
+#
+# Pass the git tag to deploy. The workflow checks out that tag, resolves its
+# commit SHA, and replaces the previous production deployment:
+#   - backend (Node.js, server/) -> Render (Docker build of server/Dockerfile)
+#   - frontend + database -> Prisma (Alchemy stack in web/alchemy.run.ts)
+#
+# Each new tag supersedes the previous one. Secrets/vars below must be set in
+# the repository (Settings -> Secrets and variables) before the first run.
+#
+# The Render backend service was migrated from Kotlin (backend/) to Node.js
+# (server/). Its Dockerfile path is repointed to server/Dockerfile on every
+# deploy via the Render REST API (PUT /v1/services/{id}), so the pipeline stays
+# the single source of truth without needing a new service or losing the
+# existing service's env vars (DATABASE_URL, JWT_SECRET, etc.).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Git tag to deploy (must already exist in the repository, e.g. 1.0.2)'
+        required: true
+        type: string
+        default: '1.0.2'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      # Alchemy keeps the deployed Prisma stack's identity in web/.alchemy/.
+      # Without it every deploy provisions a brand-new stack (duplicate
+      # database + frontend). Restore the previous state so deploys update the
+      # existing stack in place. The ALCHEMY_STATE_B64 secret (a tarball of
+      # web/.alchemy) is a fallback for when the cache is empty or evicted.
+      - name: Restore Alchemy state
+        id: alchemy-cache
+        uses: actions/cache@v4
+        with:
+          path: web/.alchemy
+          key: alchemy-state-${{ github.run_id }}
+          restore-keys: alchemy-state-
+
+      - name: Bootstrap Alchemy state from secret
+        if: steps.alchemy-cache.outputs.cache-hit != 'true'
+        env:
+          ALCHEMY_STATE_B64: ${{ secrets.ALCHEMY_STATE_B64 }}
+        run: |
+          if [ -z "$ALCHEMY_STATE_B64" ]; then
+            echo "::error::No Alchemy state cache and no ALCHEMY_STATE_B64 secret."
+            echo "Refusing to deploy: a stateless deploy would provision a duplicate Prisma stack."
+            echo "Seed the secret with a tarball of web/.alchemy, then re-run."
+            exit 1
+          fi
+          mkdir -p web
+          printf '%s' "$ALCHEMY_STATE_B64" | base64 -d | tar -xzf - -C web
+          ls -la web/.alchemy/state
+
+      - name: Resolve commit SHA
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Repoint Render backend Dockerfile to server/Dockerfile
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          echo "Repointing service $RENDER_SERVICE_ID to server/Dockerfile"
+          curl --fail-with-body --request PUT \
+            --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}" \
+            --header "Authorization: Bearer ${RENDER_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{"serviceDetails":{"dockerfilePath":"server/Dockerfile"}}'
+
+      - name: Deploy backend to Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: |
+          echo "Deploying backend at commit ${{ steps.sha.outputs.sha }}"
+          # Retry a few times: Render builds can take a while and the API is
+          # occasionally rate-limited. A build failure is surfaced via
+          # --fail-with-body so the step fails loudly.
+          ok=0
+          for i in 1 2 3 4 5; do
+            if curl --fail-with-body --request POST \
+              --url "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys" \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Content-Type: application/json" \
+              --data "{\"commitId\": \"${{ steps.sha.outputs.sha }}\"" ; then
+              ok=1
+              echo "Backend deploy accepted."
+              break
+            fi
+            if [ "$i" -lt 5 ]; then
+              echo "Deploy attempt $i failed; retrying in 10s..."
+              sleep 10
+            fi
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Render deploy was not accepted after 5 attempts."
+            exit 1
+          fi
+
+      - name: Install frontend (Alchemy) dependencies
+        working-directory: web
+        run: npm ci --legacy-peer-deps
+
+      - name: Deploy frontend + database to Prisma
+        working-directory: web
+        env:
+          PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
+          FRONTEND_API_BASE_URL: ${{ secrets.FRONTEND_API_BASE_URL }}
+          CI: true
+        run: npx alchemy deploy --stage prod --yes --adopt

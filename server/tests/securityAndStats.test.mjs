@@ -125,6 +125,7 @@ describe('StatsCalculator & InMemoryStore parity', () => {
       losses: 0,
       winRate: 0,
       favoriteCivilization: null,
+      favoriteDeck: null,
       currentStreak: 0
     });
 

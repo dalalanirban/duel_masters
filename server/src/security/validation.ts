@@ -18,6 +18,7 @@ export const AVATAR_IDS = new Set([
 export const CIVILIZATIONS = new Set(['Light', 'Water', 'Darkness', 'Fire', 'Nature']);
 
 const USERNAME_REGEX = /^[A-Za-z0-9_]{3,32}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const Validation = {
   username(raw: unknown): string {
@@ -29,6 +30,19 @@ export const Validation = {
       throw new ValidationError('Username must be 3-32 characters using letters, numbers, or underscores');
     }
     return candidate.toLowerCase();
+  },
+
+  email(raw: unknown): string {
+    if (raw === null || raw === undefined) return '';
+    if (typeof raw !== 'string') {
+      throw new ValidationError('Invalid email');
+    }
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (!EMAIL_REGEX.test(trimmed)) {
+      throw new ValidationError('Invalid email address');
+    }
+    return trimmed;
   },
 
   password(raw: unknown): string {
@@ -82,5 +96,23 @@ export const Validation = {
       throw new ValidationError(`unknown civilization: ${trimmed}`);
     }
     return trimmed;
+  },
+
+  deckName(raw: unknown): string {
+    if (typeof raw !== 'string') {
+      throw new ValidationError('Deck name is required');
+    }
+    const trimmed = raw.trim();
+    if (trimmed.length < 1 || trimmed.length > 64) {
+      throw new ValidationError('Deck name must be between 1 and 64 characters');
+    }
+    return trimmed;
+  },
+
+  deckData(raw: unknown): unknown {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new ValidationError('Deck data must be an object');
+    }
+    return raw;
   }
 };

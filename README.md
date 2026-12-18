@@ -16,7 +16,7 @@ A Duel Masters card game for Android with local and online multiplayer support.
 ```
 duel-masters-game-android/
 ├── app/          # Android client (Compose + Room)
-├── backend/      # Ktor server for online multiplayer
+├── server/       # Node.js server for online multiplayer
 └── docs/         # Architecture and setup notes
 ```
 
@@ -29,7 +29,7 @@ This guide walks a complete beginner through running the **web game** (Card Expl
 | Piece | What it is | Where it runs |
 |-------|-----------|---------------|
 | **Web app** (`web/`) | The game itself: card explorer, deck builder, duels vs AI, player profiles | Your browser, served at http://localhost:3000 |
-| **Backend** (`backend/`) | Ktor REST API for accounts, profiles, match history & rankings, backed by PostgreSQL | Your machine, at http://localhost:8080 |
+| **Backend** (`server/`) | Node.js REST API for accounts, profiles, match history & rankings, backed by PostgreSQL | Your machine, at http://localhost:10000 |
 | **Android app** (`app/`) | Still in development. Once complete it will ship as downloadable **APK releases**, so no Android Studio setup is needed for now. | — |
 
 ### Step 0 — Install the tools
@@ -81,11 +81,11 @@ It will ask for the `postgres` password you set during installation. (`psql` liv
 
 ### Step 3 — Configure the backend
 
-The backend reads its settings from `backend/.env`. Copy the template, then open the copy in any text editor (Notepad is fine):
+The backend reads its settings from `server/.env`. Copy the template, then open the copy in any text editor (Notepad is fine):
 
 ```powershell
-Copy-Item backend\.env.example backend\.env    # macOS/Linux: cp backend/.env.example backend/.env
-notepad backend\.env
+Copy-Item server\.env.example server\.env    # macOS/Linux: cp server/.env.example server/.env
+notepad server\.env
 ```
 
 What to check in the file:
@@ -97,18 +97,21 @@ What to check in the file:
 | `JWT_SECRET` | — | set a long random string **now**; without it, every login is invalidated whenever the backend restarts |
 | `SERVER_PORT`, `PBKDF2_ITERATIONS`, `CORS_ALLOWED_ORIGINS` | almost always | only if you know why |
 
-Real OS environment variables always take precedence over the file, so Docker/CI deployments can skip `.env` entirely. `backend/.env` is git-ignored — your passwords never get committed.
+Real OS environment variables always take precedence over the file, so Docker/CI deployments can skip `.env` entirely. `server/.env` is git-ignored — your passwords never get committed.
 
 ### Step 4 — Run the backend
 
 ```powershell
-.\gradlew.bat :backend:run     # macOS/Linux: ./gradlew :backend:run
+cd server
+npm.cmd install
+npm.cmd run build
+node dist/server.mjs     # macOS/Linux: node dist/server.mjs
 ```
 
-- **The first run is slow** (several minutes): Gradle downloads itself plus all dependencies. Later runs take seconds. Keep internet connected.
+- **The first run is slow** (several minutes): npm downloads all dependencies. Later runs take seconds. Keep internet connected.
 - **Leave this terminal open** — it *is* the server. Open a **second** terminal for the web app.
-- **Success looks like:** a log line `Loading backend configuration from .env` (your file was picked up), Flyway applying migrations `V1` and `V2`, then the server reporting it listens on port `8080`.
-- **Verify:** open http://localhost:8080/api/rankings in your browser — you should see JSON like `{"rankings":[]}`.
+- **Success looks like:** Flyway applying migrations `V1` and `V2`, then the server reporting it listens on port `10000`.
+- **Verify:** open http://localhost:10000/api/rankings in your browser — you should see JSON like `{"rankings":[]}`.
 
 If the backend crashes instead, the console prints exactly why — match it against the Troubleshooting table below.
 
@@ -125,7 +128,7 @@ Then open **http://localhost:3000** — you should see the Card Explorer with 90
 
 Why `npm.cmd` instead of `npm`? On some Windows setups PowerShell blocks npm's script wrapper; see Troubleshooting. On macOS/Linux plain `npm` works.
 
-The dev server automatically forwards every `/api/*` call to the backend on port 8080 — no other configuration needed.
+The dev server automatically forwards every `/api/*` call to the backend on port 10000 — no other configuration needed.
 
 ### Step 6 — Test it end to end
 
@@ -140,17 +143,17 @@ The dev server automatically forwards every `/api/*` call to the backend on port
 
 ```powershell
 $body = @{ username = 'tester1'; password = 'password123'; displayName = 'Tester'; avatarId = 'fire' } | ConvertTo-Json
-$reg = Invoke-RestMethod -Uri http://localhost:8080/api/auth/register -Method Post -Body $body -ContentType 'application/json'
+$reg = Invoke-RestMethod -Uri http://localhost:10000/api/auth/register -Method Post -Body $body -ContentType 'application/json'
 $reg.token    # your JWT
-Invoke-RestMethod -Uri http://localhost:8080/api/auth/me -Headers @{ Authorization = "Bearer $($reg.token)" }
-Invoke-RestMethod -Uri http://localhost:8080/api/rankings
+Invoke-RestMethod -Uri http://localhost:10000/api/auth/me -Headers @{ Authorization = "Bearer $($reg.token)" }
+Invoke-RestMethod -Uri http://localhost:10000/api/rankings
 ```
 
 ### Step 7 — Run the automated checks (optional)
 
 | What | Command (from repo root) | Expected |
 |------|--------------------------|----------|
-| Backend tests | `.\gradlew.bat :backend:test --console=plain` | `BUILD SUCCESSFUL` (62 tests) |
+| Backend type-check + build | `npm.cmd --prefix server run build` | `✓ built in ...` with no `error TS` lines |
 | Web test sweep | `node --test "web/src/**/*.test.mjs"` | `2,217` pass / `0` fail |
 | Type-check + production build | `npm.cmd --prefix web run build` | `✓ built in ...` with no `error TS` lines |
 
@@ -163,10 +166,10 @@ Invoke-RestMethod -Uri http://localhost:8080/api/rankings
 | `'java' is not recognized`, or Gradle complains about Java | JDK not installed | Install Temurin JDK 17+, open a new terminal, re-check `java -version` |
 | Backend exits with `Connection to localhost:5432 refused` | PostgreSQL isn't running | Native: start the `postgresql-*` service. Docker: `docker start duel-masters-db` |
 | Backend exits with `database "duel_masters" does not exist` | Database not created | Do Step 2 — Option A creates it automatically; Option B needs the `CREATE DATABASE` command |
-| Backend exits with `password authentication failed for user "postgres"` | `.env` credentials don't match your PostgreSQL | Fix `DATABASE_USER`/`DATABASE_PASSWORD` in `backend/.env` |
-| `Port 8080 is already in use` | Another app occupies the port | Close it, or set `SERVER_PORT` in `.env` — and update the proxy target in `web/vite.config.ts` to match |
+| Backend exits with `password authentication failed for user "postgres"` | `.env` credentials don't match your PostgreSQL | Fix `DATABASE_USER`/`DATABASE_PASSWORD` in `server/.env` |
+| `Port 10000 is already in use` | Another app occupies the port | Close it, or set `SERVER_PORT` in `.env` — and update the proxy target in `web/vite.config.ts` to match |
 | Sign-up/sign-in fails with a network error in the browser | Backend isn't running | Complete Step 4 first — the web app proxies `/api` to it |
-| You're logged out every time the backend restarts | `JWT_SECRET` unset → random secret per boot | Set a long random `JWT_SECRET` in `backend/.env` |
+| You're logged out every time the backend restarts | `JWT_SECRET` unset → random secret per boot | Set a long random `JWT_SECRET` in `server/.env` |
 | First `gradlew` run takes many minutes | Gradle + dependencies downloading | Normal, happens once — keep internet connected |
 | Web app opens on a port other than 3000 | Port 3000 busy | Vite picks the next free port; use the URL printed in the terminal |
 
@@ -197,11 +200,11 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Player Profiles
 
-Signed-in duelist accounts backed by the Ktor/PostgreSQL backend: register & login (hand-rolled HS256 JWT + PBKDF2-HMAC-SHA256 password hashing), a profile page with avatar presets, win/loss record, win rate, current streak, and favorite civilization, server-side match history, public profiles, and a global rankings board.
+Signed-in duelist accounts backed by the Node.js/PostgreSQL backend (`server/`): register & login (hand-rolled HS256 JWT + PBKDF2-HMAC-SHA256 password hashing), a profile page with avatar presets, win/loss record, win rate, current streak, and favorite civilization, server-side match history, public profiles, and a global rankings board.
 
 ### Running the profile backend
 
-The backend reads its configuration from `backend/.env` (template: `backend/.env.example`); real OS environment variables always take precedence over file values:
+The backend reads its configuration from `server/.env` (template: `server/.env.example`); real OS environment variables always take precedence over file values:
 
 | Variable | Purpose |
 |----------|---------|
@@ -210,7 +213,7 @@ The backend reads its configuration from `backend/.env` (template: `backend/.env
 | `PBKDF2_ITERATIONS` | Password-hashing work factor (default `310000`) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the profile API (defaults: `http://localhost:3000,http://localhost:5173,http://localhost:4173`) |
 
-Start the server with `./gradlew :backend:run` — it listens on `http://localhost:8080`.
+Start the server with `cd server && node dist/server.mjs` (after `npm --prefix server run build`) — it listens on `http://localhost:10000`.
 
 ### Connecting the web app
 
@@ -225,7 +228,7 @@ Production hosting is split across two providers, matching the stack:
 
 | Layer | Hosted on | How it runs |
 |-------|-----------|-------------|
-| **Backend** (`backend/`) | **Render** | Docker-built web service from `backend/Dockerfile`; reads env vars Render provides natively; Flyway migrates on boot |
+| **Backend** (`server/`) | **Render** | Docker-built web service from `server/Dockerfile`; reads env vars Render provides natively; Flyway migrates on boot |
 | **Frontend** (`web/`) + **database** | **Prisma** | Alchemy stack (`web/alchemy.run.ts`) deploys the Vite SPA to Prisma Compute and a Prisma Postgres database |
 
 The backend connects to the Prisma Postgres database over JDBC (`?sslmode=require`); Flyway applies migrations `V1`/`V2` automatically on boot.
@@ -235,20 +238,20 @@ The backend connects to the Prisma Postgres database over JDBC (`?sslmode=requir
 A single manual GitHub Actions workflow deploys a specific git tag and **replaces the previous production deployment**:
 
 ```yaml
-# .github/workflows/deploy.yml
-name: Deploy
+# .github/workflows/deploy-node.yml
+name: Deploy Node
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Git tag to deploy (must already exist, e.g. 1.0.1)'
+        description: 'Git tag to deploy (must already exist, e.g. 1.0.2)'
         required: true
 ```
 
-Run it from the **Actions → Workflows → Deploy** tab, entering the tag to ship. The workflow:
+Run it from the **Actions → Workflows → Deploy Node** tab, entering the tag to ship. The workflow:
 
 1. Checks out the given tag and resolves its commit SHA.
-2. **Backend → Render:** triggers a deploy of that commit (`POST /v1/services/{id}/deploys` with `commitId`). Render rebuilds the Docker image and replaces the running service.
+2. **Backend → Render:** repoints the Render backend service's Dockerfile to `server/Dockerfile` (`PUT /v1/services/{id}`), then triggers a deploy of that commit (`POST /v1/services/{id}/deploys` with `commitId`). Render rebuilds the Docker image and replaces the running service.
 3. **Frontend + DB → Prisma:** runs `npx alchemy deploy --stage prod --yes`, which reconciles the stack (frontend + database) to the current `alchemy.run.ts`.
 
 Each new tag supersedes the previous one. **Auto-deploy is disabled on the Render service** so the pipeline is the only thing that triggers backend deploys.
@@ -257,7 +260,7 @@ Each new tag supersedes the previous one. **Auto-deploy is disabled on the Rende
 
 The pipeline is ready to run, but the services and secrets must be wired up once:
 
-1. **Create the Render backend service** (once): a git-linked Docker web service pointing at `backend/Dockerfile`, with auto-deploy **off**. This yields a `RENDER_SERVICE_ID` and the backend's public URL.
+1. **Create the Render backend service** (once): a git-linked Docker web service pointing at `server/Dockerfile`, with auto-deploy **off**. This yields a `RENDER_SERVICE_ID` and the backend's public URL.
 2. **Store repository secrets** (Settings → Secrets and variables → Secrets) — never commit these:
    - `RENDER_API_KEY` — a Render key scoped to **Deploys: Run**
    - `PRISMA_SERVICE_TOKEN` — Prisma CI service token

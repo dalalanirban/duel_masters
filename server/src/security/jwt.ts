@@ -20,6 +20,7 @@ const HEADER_B64 = Buffer.from('{"alg":"HS256","typ":"JWT"}', 'utf8').toString('
  */
 export class JwtService {
   static readonly DEFAULT_VALIDITY_SECONDS = 7 * 24 * 60 * 60;
+  static readonly RESET_TOKEN_SECONDS = 15 * 60;
 
   private readonly secret: Buffer;
   private readonly validitySeconds: number;
@@ -30,6 +31,18 @@ export class JwtService {
   ) {
     this.secret = typeof secret === 'string' ? Buffer.from(secret, 'utf8') : secret;
     this.validitySeconds = validitySeconds;
+  }
+
+  /**
+   * Issues a short-lived token for password-reset flows, wire-compatible with
+   * backend JwtService.resetToken.
+   */
+  resetToken(playerId: string, username: string, nowEpochSeconds?: number): string {
+    return new JwtService(this.secret, JwtService.RESET_TOKEN_SECONDS).issue(
+      playerId,
+      username,
+      nowEpochSeconds
+    );
   }
 
   static fromEnv(

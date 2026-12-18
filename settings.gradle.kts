@@ -22,4 +22,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "duel-masters-game-android"
 include(":app")
-include(":backend")
