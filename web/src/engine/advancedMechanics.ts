@@ -11,7 +11,7 @@ import {
   getOpponentId,
   hasDragonRace
 } from './cardUtils.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import {
   canOpponentTapCreature,
   getChoosableOpponentCreatures,
@@ -144,11 +144,11 @@ export function resolveWaveStrikerCIP(
   // 2. Hazaria, Duke of Thorns: opponent destroys 1 of their creatures
   if (nameLower.includes('hazaria')) {
     if (oppBZ.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(state, 'player', ['battleZone']);
+    if (isSeatHuman(state, opponent) && !targets?.length) {
+      const opts = buildZoneOptions(state, opponent, ['battleZone']);
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -220,11 +220,11 @@ export function resolveWaveStrikerCIP(
   // 6. Skyscraper Shell: opponent puts a creature into mana zone
   if (nameLower.includes('skyscraper shell')) {
     if (oppBZ.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(state, 'player', ['battleZone']);
+    if (isSeatHuman(state, opponent) && !targets?.length) {
+      const opts = buildZoneOptions(state, opponent, ['battleZone']);
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_MANA_SEND_BZ',
@@ -370,11 +370,11 @@ export function resolveTurboRushOnAttack(
         }
         return state;
       }
-      if (player === 'player' && state.interactiveHuman) {
+      if (isSeatHuman(state, player)) {
         const idSet = new Set(validTargets.map((c) => c.instanceId));
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: attacker.card.id,
           sourceCardName: attacker.card.name,
           actionKind: 'OPPONENT_DESTROY_BZ',
@@ -413,10 +413,10 @@ export function resolveTurboRushOnAttack(
     const oppShieldOpts = buildZoneOptions(state, opponent, ['shields'], undefined, { hideCards: true });
     if (oppShieldOpts.length > 0) {
       const maxCount = Math.min(2, oppShieldOpts.length);
-      if (player === 'player' && state.interactiveHuman) {
+      if (isSeatHuman(state, player)) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: attacker.card.id,
           sourceCardName: attacker.card.name,
           actionKind: 'PLAYER_SHIELD_PEEK',
@@ -485,12 +485,12 @@ export function resolveTurboRushOnUnblocked(
       }
       return state;
     }
-    if (player === 'player' && state.interactiveHuman && (choosableOpp.length > 0 || ownBZ.length > 0)) {
+    if (isSeatHuman(state, player) && (choosableOpp.length > 0 || ownBZ.length > 0)) {
       const opp = getOpponentId(player);
       const oppIdSet = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: attacker.card.id,
         sourceCardName: attacker.card.name,
         actionKind: 'OPPONENT_DESTROY_BZ',
@@ -669,11 +669,11 @@ export function resolveSilentSkill(
       canOpponentTapCreature(c, player)
     );
     if (choosableOpp.length > 0) {
-      if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(nextState, player) && !targets?.length) {
         const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: targetCreature.card.id,
           sourceCardName: targetCreature.card.name,
           actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -709,14 +709,14 @@ export function resolveSilentSkill(
   }
 
   if (nameLower.includes('gigamente')) {
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
-      const gyOpts = buildZoneOptions(nextState, 'player', ['graveyard'], (o) =>
+    if (isSeatHuman(nextState, player) && !targets?.length) {
+      const gyOpts = buildZoneOptions(nextState, player, ['graveyard'], (o) =>
         o.card.type.includes('Creature')
       );
       if (gyOpts.length > 0) {
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: targetCreature.card.id,
           sourceCardName: targetCreature.card.name,
           actionKind: 'PLAYER_SALVAGE_GY',
@@ -738,18 +738,18 @@ export function resolveSilentSkill(
     const oppMana = nextState.players[opponent].manaZone;
     const ownMana = nextState.players[player].manaZone;
 
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       const allOpts = [
         ...buildZoneOptions(nextState, opponent, ['battleZone'], (o) => oppIds.has(o.instanceId)),
         ...buildZoneOptions(nextState, opponent, ['manaZone']),
-        ...buildZoneOptions(nextState, 'player', ['battleZone']),
-        ...buildZoneOptions(nextState, 'player', ['manaZone'])
+        ...buildZoneOptions(nextState, player, ['battleZone']),
+        ...buildZoneOptions(nextState, player, ['manaZone'])
       ];
       if (allOpts.length > 0) {
         return enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: targetCreature.card.id,
           sourceCardName: targetCreature.card.name,
           actionKind: 'OPPONENT_MANA_TO_HAND',
@@ -853,15 +853,15 @@ export function resolveSilentSkill(
   if (nameLower.includes('charge whipper')) {
     const pS = nextState.players[player];
     if (pS.hand.length === 0) return nextState;
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: targetCreature.card.id,
         sourceCardName: targetCreature.card.name,
         actionKind: 'CHARGE_WHIPPER_HAND_TO_SHIELD',
         prompt: `${targetCreature.card.name}: Add 1 card from your hand to your shields face down? (Then put a shield into hand without Shield Trigger.)`,
-        options: buildZoneOptions(nextState, 'player', ['hand']),
+        options: buildZoneOptions(nextState, player, ['hand']),
         minSelections: 0,
         maxSelections: 1
       });
@@ -920,15 +920,15 @@ export function resolveSilentSkill(
   if (nameLower.includes('squawking lunatron')) {
     const pS = nextState.players[player];
     if (pS.manaZone.length === 0) return nextState;
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: targetCreature.card.id,
         sourceCardName: targetCreature.card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
         prompt: `${targetCreature.card.name}: Return up to 3 cards from your mana zone to your hand.`,
-        options: buildZoneOptions(nextState, 'player', ['manaZone']),
+        options: buildZoneOptions(nextState, player, ['manaZone']),
         minSelections: 0,
         maxSelections: Math.min(3, pS.manaZone.length)
       });
@@ -962,10 +962,10 @@ export function resolveSilentSkill(
   if (nameLower.includes('gazer eyes')) {
     const oppS = nextState.players[opponent];
     if (oppS.hand.length === 0) return nextState;
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: targetCreature.card.id,
         sourceCardName: targetCreature.card.name,
         actionKind: 'OPPONENT_DISCARD_HAND',
@@ -997,16 +997,16 @@ export function resolveSilentSkill(
         hasDragonRace(getCardRaces(m.card)) && canPutHandCreatureIntoBZ(m.card, pS.battleZone)
     );
     if (dragons.length === 0) return nextState;
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       const dSet = new Set(dragons.map((d) => d.instanceId));
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: targetCreature.card.id,
         sourceCardName: targetCreature.card.name,
         actionKind: 'PUT_MANA_CREATURE_TO_BZ',
         prompt: `${targetCreature.card.name}: Put a Dragon creature from your mana zone into the battle zone.`,
-        options: buildZoneOptions(nextState, 'player', ['manaZone'], (o) => dSet.has(o.instanceId)),
+        options: buildZoneOptions(nextState, player, ['manaZone'], (o) => dSet.has(o.instanceId)),
         minSelections: 1,
         maxSelections: 1
       });

@@ -6,15 +6,17 @@ import { CardBack } from './CardBack.tsx';
 export interface DeckPileProps {
   deck: CardInstance[];
   owner?: PlayerId;
+  localSeat?: PlayerId;
   className?: string;
 }
 
 export const DeckPile: React.FC<DeckPileProps> = ({
   deck,
   owner = 'player',
+  localSeat = 'player',
   className = ''
 }) => {
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
 
   return (
     <CardBack

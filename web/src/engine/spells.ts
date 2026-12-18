@@ -59,7 +59,7 @@ import {
 } from './zones.ts';
 import { shuffleCards } from './state.ts';
 import { triggerCIP } from './triggers.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import { dispatchRegisteredSpell, registerEngineDispatchHooks } from './cardEffectRegistry.ts';
 import { collectSpellCastWatcherBuffs, commitOrDeferSpellWatcherBuffs } from './spellWatchers.ts';
 
@@ -365,10 +365,10 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'justice jamming') {
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',
@@ -487,10 +487,10 @@ export function resolveSpellEffect(
       };
     }
 
-    if (player === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, player)) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'GRANT_UNBLOCKABLE_BZ',
@@ -673,16 +673,16 @@ export function resolveSpellEffect(
     return discardRandomHandCards(state, opponent, 1);
   }
   if (cardName === 'cranium clamp') {
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length && opponentState.hand.length > 0) {
+    if (isSeatHuman(state, opponent) && !targets?.length && opponentState.hand.length > 0) {
       const pickCount = Math.min(2, opponentState.hand.length);
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_DISCARD_HAND',
         prompt: `Cranium Clamp: Choose ${pickCount} card(s) in your hand to discard.`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, opponent, ['hand']),
         minSelections: pickCount,
         maxSelections: pickCount
       });
@@ -693,16 +693,16 @@ export function resolveSpellEffect(
     const oppLightCount = opponentState.battleZone.filter((c) =>
       getCardCivilizations(c.card).includes('Light')
     ).length;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length && oppLightCount > 0 && opponentState.hand.length > 0) {
+    if (isSeatHuman(state, opponent) && !targets?.length && oppLightCount > 0 && opponentState.hand.length > 0) {
       const pickCount = Math.min(oppLightCount, opponentState.hand.length);
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_DISCARD_HAND',
         prompt: `Soul Gulp: Choose ${pickCount} card(s) in your hand to discard.`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, opponent, ['hand']),
         minSelections: pickCount,
         maxSelections: pickCount
       });
@@ -926,15 +926,15 @@ export function resolveSpellEffect(
   // Proclamation of Death / Chains of Sacrifice / Intense Evil / Grinning Hunger / Crisis Boulder / Miraculous Rebirth
   if (cardName === 'proclamation of death') {
     if (opponentState.battleZone.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, opponent) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
         prompt: 'Proclamation of Death: Choose 1 of your creatures in the battle zone to destroy.',
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, opponent, ['battleZone']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -951,10 +951,10 @@ export function resolveSpellEffect(
       ...buildZoneOptions(state, opponent, ['manaZone'])
     ];
     if (opts.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, opponent) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_CRISIS_BOULDER',
@@ -991,10 +991,10 @@ export function resolveSpellEffect(
       ...buildZoneOptions(state, opponent, ['shields'], undefined, { hideCards: true })
     ];
     if (opts.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, opponent) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_GRINNING_HUNGER',
@@ -1137,12 +1137,12 @@ export function resolveSpellEffect(
         if (foundOpp) assertLegalCreatureTarget(foundOpp, player);
       }
     }
-    if (player === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, player) && !targets?.length) {
       if (lightCount > 0 && opponentState.manaZone.length > 0) {
         const oppManaOpts = buildZoneOptions(nextState, opponent, ['manaZone']);
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'OPPONENT_MANA_TO_HAND',
@@ -1161,7 +1161,7 @@ export function resolveSpellEffect(
         if (oppBZOpts.length > 0) {
           nextState = enqueueInteraction(nextState, {
             type: 'ZONE_SELECTION',
-            player: 'player',
+            player,
             sourceCardId: card.id,
             sourceCardName: card.name,
             actionKind: 'OPPONENT_BOUNCE_BZ',
@@ -1304,15 +1304,15 @@ export function resolveSpellEffect(
 
   if (cardName === 'vine charger') {
     if (opponentState.battleZone.length === 0) return state;
-    if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, opponent) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_MANA_SEND_BZ',
         prompt: 'Vine Charger: Choose 1 of your creatures in the battle zone to put into your mana zone.',
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, opponent, ['battleZone']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -1381,15 +1381,15 @@ export function resolveSpellEffect(
     const opponentShields = opponentState.shields.filter((s) => !s.isBroken).length;
     const diff = opponentShields - playerShields;
     if (diff > 0) {
-      if (opponent === 'player' && state.interactiveHuman && !targets?.length && playerShields > 0) {
+      if (isSeatHuman(state, opponent) && !targets?.length && playerShields > 0) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: opponent,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'MIRACULOUS_MELTDOWN_KEEP',
           prompt: `Miraculous Meltdown: Choose ${playerShields} shield(s) to KEEP (remaining ${diff} go to hand).`,
-          options: buildZoneOptions(state, 'player', ['shields'], undefined, { hideCards: true }),
+          options: buildZoneOptions(state, opponent, ['shields'], undefined, { hideCards: true }),
           minSelections: playerShields,
           maxSelections: playerShields
         });
@@ -1415,10 +1415,10 @@ export function resolveSpellEffect(
       getCardCapabilities(c.card).nameLower.includes('meloppe')
     );
     if (oppHasMeloppe || casterHasMeloppe) {
-      if (opponent === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, opponent) && !targets?.length) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: opponent,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'PLAYER_SHIELD_TO_GY',
@@ -1430,10 +1430,10 @@ export function resolveSpellEffect(
       }
       return destroyOpponentShields(state, player, 3, targets);
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_BURN_OPP_SHIELD',
@@ -1485,15 +1485,15 @@ export function resolveSpellEffect(
   ) {
     const curHand = casterState.hand;
     if (curHand.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_HAND_TO_SHIELD',
         prompt: `${card.name}: Choose 1 card from your hand to add to your shields face down.`,
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, player, ['hand']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -1538,17 +1538,17 @@ export function resolveSpellEffect(
     };
     const allMatching = pMana.filter(filterMana);
     if (allMatching.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+    if (isSeatHuman(state, player) && targets === undefined) {
       const mSet = new Set(allMatching.map((m) => m.instanceId));
       const pickMax = Math.min(maxCount, allMatching.length);
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
         prompt: `${card.name}: Return ${isUpTo ? `up to ${pickMax}` : '1'} card(s) from your mana zone to your hand.`,
-        options: buildZoneOptions(state, 'player', ['manaZone'], (o) => mSet.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['manaZone'], (o) => mSet.has(o.instanceId)),
         minSelections: isUpTo ? 0 : 1,
         maxSelections: pickMax
       });
@@ -1574,15 +1574,15 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'mana nexus' && casterState.manaZone.length > 0) {
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_MANA_TO_SHIELD',
         prompt: `${card.name}: Choose 1 card from your mana zone to add to your shields face down.`,
-        options: buildZoneOptions(state, 'player', ['manaZone']),
+        options: buildZoneOptions(state, player, ['manaZone']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -1608,16 +1608,16 @@ export function resolveSpellEffect(
   if (cardName === 'enchanted soil') {
     const allGraveCreatures = casterState.graveyard.filter((c) => c.card.type.includes('Creature'));
     if (allGraveCreatures.length === 0) return state;
-    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+    if (isSeatHuman(state, player) && targets === undefined) {
       const gSet = new Set(allGraveCreatures.map((c) => c.instanceId));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_GRAVEYARD_TO_MANA',
         prompt: `${card.name}: Put up to ${Math.min(2, allGraveCreatures.length)} creature(s) from your graveyard into your mana zone.`,
-        options: buildZoneOptions(state, 'player', ['graveyard'], (o) => gSet.has(o.instanceId)),
+        options: buildZoneOptions(state, player, ['graveyard'], (o) => gSet.has(o.instanceId)),
         minSelections: 0,
         maxSelections: Math.min(2, allGraveCreatures.length)
       });
@@ -1658,11 +1658,11 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} cast ${card.name}, but there are no creatures in the graveyard.`]
       };
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(state, 'player', ['graveyard'], (o) => o.card.type.includes('Creature'));
+    if (isSeatHuman(state, player) && !targets?.length) {
+      const opts = buildZoneOptions(state, player, ['graveyard'], (o) => o.card.type.includes('Creature'));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
@@ -1709,11 +1709,11 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} cast ${card.name}, but there are no creatures in the graveyard.`]
       };
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(state, 'player', ['graveyard'], (o) => o.card.type.includes('Creature'));
+    if (isSeatHuman(state, player) && !targets?.length) {
+      const opts = buildZoneOptions(state, player, ['graveyard'], (o) => o.card.type.includes('Creature'));
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
@@ -1769,8 +1769,8 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} cast ${card.name}, but there are no creatures in the graveyard.`]
       };
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(state, 'player', ['graveyard'], (o) => o.card.type.includes('Creature'));
+    if (isSeatHuman(state, player) && !targets?.length) {
+      const opts = buildZoneOptions(state, player, ['graveyard'], (o) => o.card.type.includes('Creature'));
       const raceSet = new Set<string>();
       for (const opt of opts) {
         for (const r of opt.card.races || []) {
@@ -1781,7 +1781,7 @@ export function resolveSpellEffect(
       }
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
@@ -1863,10 +1863,10 @@ export function resolveSpellEffect(
     let nextState = state;
     const oppMana = opponentState.manaZone;
     if (oppMana.length > 0) {
-      if (player === 'player' && state.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(state, player) && !targets?.length) {
         return enqueueInteraction(state, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player,
           sourceCardId: card.id,
           sourceCardName: card.name,
           actionKind: 'OPPONENT_MANA_TO_GY',
@@ -1874,7 +1874,7 @@ export function resolveSpellEffect(
           options: buildZoneOptions(state, opponent, ['manaZone']),
           minSelections: 1,
           maxSelections: 1,
-          contextData: { rampCaster: 'player', causedByPlayer: player }
+          contextData: { rampCaster: player, causedByPlayer: player }
         });
       }
       let targetIndex = 0;
@@ -1904,10 +1904,10 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} cast ${card.name}, but ${opponent} has no cards in the mana zone.`]
       };
     }
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_MANA_TO_GY',
@@ -1936,10 +1936,10 @@ export function resolveSpellEffect(
     const natureCount = casterState.battleZone.filter((c) => getCardCivilizations(c.card).includes('Nature')).length;
     const countToKill = Math.min(natureCount, opponentState.manaZone.length);
     if (countToKill <= 0) return state;
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'OPPONENT_MANA_TO_GY',
@@ -1968,15 +1968,15 @@ export function resolveSpellEffect(
   }
   if (cardName === 'emergency typhoon') {
     const drawn = drawCards(state, player, 2);
-    if (player === 'player' && drawn.interactiveHuman && drawn.players[player].hand.length > 0 && !targets?.length) {
+    if (isSeatHuman(drawn, player) && drawn.players[player].hand.length > 0 && !targets?.length) {
       return enqueueInteraction(drawn, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_DISCARD_FROM_HAND',
         prompt: 'Emergency Typhoon: Choose 1 card from your hand to discard.',
-        options: buildZoneOptions(drawn, 'player', ['hand']),
+        options: buildZoneOptions(drawn, player, ['hand']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -1984,15 +1984,15 @@ export function resolveSpellEffect(
     return drawn.players[player].hand.length > 0 ? discardRandomHandCards(drawn, player, 1) : drawn;
   }
   if (cardName === 'enigmatic cascade') {
-    if (player === 'player' && state.interactiveHuman && targets === undefined && casterState.hand.length > 0) {
+    if (isSeatHuman(state, player) && targets === undefined && casterState.hand.length > 0) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'PLAYER_DISCARD_FROM_HAND',
         prompt: 'Enigmatic Cascade: Choose any number of cards from your hand to discard (draw 1 per discarded card).',
-        options: buildZoneOptions(state, 'player', ['hand']),
+        options: buildZoneOptions(state, player, ['hand']),
         minSelections: 0,
         maxSelections: casterState.hand.length,
         contextData: { drawPerDiscard: true }
@@ -2040,10 +2040,10 @@ export function resolveSpellEffect(
     const topCount = Math.min(4, casterState.deck.length);
     const top4 = casterState.deck.slice(0, topCount);
     const restDeck = casterState.deck.slice(topCount);
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'LOOK_TOP_N_PICK_HAND_REST_BOTTOM',
@@ -2051,7 +2051,7 @@ export function resolveSpellEffect(
         options: top4.map((c) => ({
           instanceId: c.instanceId,
           zone: 'deck' as const,
-          owner: 'player' as const,
+          owner: player,
           card: c.card,
           label: c.card.name
         })),
@@ -2087,10 +2087,10 @@ export function resolveSpellEffect(
         actionLog: [...state.actionLog, `${player} looked at top ${topCount} cards with Rise and Shine (no blocker found).`]
       };
     }
-    if (player === 'player' && state.interactiveHuman && targets === undefined) {
+    if (isSeatHuman(state, player) && targets === undefined) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'LOOK_TOP_N_PICK_HAND_REST_BOTTOM',
@@ -2098,7 +2098,7 @@ export function resolveSpellEffect(
         options: blockerOpts.map((c) => ({
           instanceId: c.instanceId,
           zone: 'deck' as const,
-          owner: 'player' as const,
+          owner: player,
           card: c.card,
           label: c.card.name
         })),
@@ -2405,19 +2405,18 @@ export function resolveSpellEffect(
     const maxCount = cardName === 'laser wing' ? 2 : 1;
     if (
       cardName === 'laser wing' &&
-      player === 'player' &&
-      state.interactiveHuman &&
+      isSeatHuman(state, player) &&
       targets === undefined &&
       casterState.battleZone.length > 0
     ) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'GRANT_UNBLOCKABLE_BZ',
         prompt: `${card.name}: Choose up to 2 of your creatures that can't be blocked this turn.`,
-        options: buildZoneOptions(state, 'player', ['battleZone']),
+        options: buildZoneOptions(state, player, ['battleZone']),
         minSelections: 0,
         maxSelections: Math.min(2, casterState.battleZone.length)
       });
@@ -2425,7 +2424,7 @@ export function resolveSpellEffect(
     const ids = new Set(
       targets && targets.length > 0
         ? targets.slice(0, maxCount)
-        : cardName === 'laser wing' && player === 'player' && state.interactiveHuman && targets !== undefined
+        : cardName === 'laser wing' && isSeatHuman(state, player) && targets !== undefined
           ? []
           : casterState.battleZone.slice(0, maxCount).map((c) => c.instanceId)
     );
@@ -2453,10 +2452,10 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'impossible tunnel') {
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',
@@ -2495,10 +2494,10 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'unified resistance') {
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',
@@ -2525,10 +2524,10 @@ export function resolveSpellEffect(
   }
 
   if (cardName === 'miraculous truce') {
-    if (player === 'player' && state.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(state, player) && !targets?.length) {
       return enqueueInteraction(state, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player,
         sourceCardId: card.id,
         sourceCardName: card.name,
         actionKind: 'SPELL_CHOOSE_RACE',

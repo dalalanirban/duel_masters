@@ -430,7 +430,7 @@ describe('Sprint 4: Final 49 Missing Cards & Active-Trigger Coverage', () => {
 
       // Interactive human pauses before battle and untaps Ikaz if chosen
       const intAtk = declareAttack({ ...state, interactiveHuman: true }, 'o-vorg', { type: 'shield', index: 0 });
-      const intBlk = step(intAtk, { type: 'DECLARE_BLOCK', player: 'opponent', blockerId: 'p-ikaz' });
+      const intBlk = step(intAtk, { type: 'DECLARE_BLOCK', player: 'player', blockerId: 'p-ikaz' });
       assert.equal(intBlk.pendingInteraction?.actionKind, 'IKAZ_MARK_UNTAP_AFTER_BATTLE');
       const intDone = step(intBlk, {
         type: 'RESOLVE_ZONE_SELECTION',

@@ -3,7 +3,7 @@ import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
 import { canCreatureAttack, getCreatureEffectivePower } from './continuous.ts';
 import { destroyCreature, drawCards } from './zones.ts';
 import { autoResolveAiSilentSkillsDetailed, hasSilentSkill } from './advancedMechanics.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import { triggerEndTurn } from './triggers.ts';
 
 /**
@@ -28,15 +28,15 @@ function resolveStartOfTurnEvilIncarnate(state: GameState, activeId: PlayerId): 
     const activeBZ = nextState.players[activeId].battleZone;
     if (activeBZ.length === 0) break;
 
-    if (activeId === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, activeId)) {
       nextState = enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: activeId,
         sourceCardId: ei.card.id,
         sourceCardName: ei.card.name,
         actionKind: 'PLAYER_SACRIFICE_BZ',
         prompt: `${ei.card.name}: Choose 1 of your creatures to destroy.`,
-        options: buildZoneOptions(nextState, 'player', ['battleZone']),
+        options: buildZoneOptions(nextState, activeId, ['battleZone']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -213,10 +213,10 @@ function resolveStartOfTurnDrawAndUntapWatchers(
       );
     });
     for (const neb of nebulas) {
-      if (activeId === 'player' && nextState.interactiveHuman && nextState.players[activeId].deck.length > 0) {
+      if (isSeatHuman(nextState, activeId) && nextState.players[activeId].deck.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: 'player',
+          player: activeId,
           sourceCardId: neb.card.id,
           sourceInstanceId: neb.instanceId,
           abilityName: neb.card.name,
@@ -250,10 +250,10 @@ function resolveStartOfTurnDrawAndUntapWatchers(
         );
       });
       if (anyStrongerThanAll && pNow.deck.length > 0) {
-        if (activeId === 'player' && nextState.interactiveHuman) {
+        if (isSeatHuman(nextState, activeId)) {
           nextState = enqueueInteraction(nextState, {
             type: 'OPTIONAL_CHOICE',
-            player: 'player',
+            player: activeId,
             sourceCardId: moth.card.id,
             sourceInstanceId: moth.instanceId,
             abilityName: moth.card.name,
@@ -274,21 +274,21 @@ function resolveStartOfTurnDrawAndUntapWatchers(
     const tappedBZ = curS.battleZone.filter((c) => c.isTapped);
     const untappedMana = curS.manaZone.filter((m) => !m.isTapped);
     const maxUntaps = Math.min(tappedBZ.length, Math.floor(untappedMana.length / 2));
-    if (maxUntaps > 0 && activeId === 'player' && nextState.interactiveHuman) {
+    if (maxUntaps > 0 && isSeatHuman(nextState, activeId)) {
       nextState = enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: activeId,
         sourceCardId: 'warped-lunatron',
         sourceCardName: 'Warped Lunatron',
         actionKind: 'WARPED_LUNATRON_TAP_MANA',
         prompt: `Warped Lunatron: Tap pairs of untapped mana cards (2 per creature, up to ${
           maxUntaps * 2
         }) to untap that many of your battle zone creatures.`,
-        options: buildZoneOptions(nextState, 'player', ['manaZone'], (o) => !o.isTapped),
+        options: buildZoneOptions(nextState, activeId, ['manaZone'], (o) => !o.isTapped),
         minSelections: 0,
         maxSelections: maxUntaps * 2
       });
-    } else if (maxUntaps > 0 && activeId === 'opponent') {
+    } else if (maxUntaps > 0) {
       // AI heuristic: tap pairs of untapped mana cards to untap highest-power tapped battle zone creatures
       const manaToTapIds = new Set(untappedMana.slice(0, maxUntaps * 2).map((m) => m.instanceId));
       const oppNow = nextState.players[oppId];
@@ -341,16 +341,16 @@ function resolveStartOfTurnDrawAndUntapWatchers(
       (c) => canCreatureAttack(nextState, c, undefined, activeId).valid
     );
     if (readyAttackers.length === 0) break;
-    if (activeId === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, activeId)) {
       const validIds = new Set(readyAttackers.map((c) => c.instanceId));
       nextState = enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: activeId,
         sourceCardId: sp.card.id,
         sourceCardName: sp.card.name,
         actionKind: 'SPINAL_PARASITE_CHOOSE_ATTACKER',
         prompt: `${sp.card.name}: Choose 1 of your creatures that can attack. This turn, it attacks if able.`,
-        options: buildZoneOptions(nextState, 'player', ['battleZone'], (o) => validIds.has(o.instanceId)),
+        options: buildZoneOptions(nextState, activeId, ['battleZone'], (o) => validIds.has(o.instanceId)),
         minSelections: 1,
         maxSelections: 1
       });
@@ -449,15 +449,15 @@ export function startTurn(state: GameState): GameState {
 
   // 0b. Evaluate Silent Skills before the untap step
   let keptTappedIds = new Set<string>();
-  if (activeId === 'opponent') {
+  if (!isSeatHuman(preState, activeId)) {
     const silentRes = autoResolveAiSilentSkillsDetailed(preState, activeId);
     preState = silentRes.state;
     keptTappedIds = silentRes.keptTappedIds;
     if (Boolean(preState.winner)) {
       return preState;
     }
-  } else if (activeId === 'player' && preState.interactiveHuman) {
-    const silentCandidates = preState.players.player.battleZone.filter(
+  } else {
+    const silentCandidates = preState.players[activeId].battleZone.filter(
       (c) => c.isTapped && hasSilentSkill(c.card)
     );
     if (silentCandidates.length > 0) {
@@ -470,7 +470,7 @@ export function startTurn(state: GameState): GameState {
         },
         {
           type: 'SILENT_SKILL_CHOICE',
-          player: 'player',
+          player: activeId,
           creatureInstanceId: first.instanceId,
           card: first.card,
           remainingCreatureIds: rest.map((c) => c.instanceId),

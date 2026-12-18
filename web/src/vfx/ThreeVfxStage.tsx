@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import type { PlayerId } from '../engine/types.ts';
 import type { PresentationBeat } from '../presentation/types.ts';
 import type { StageAnchorRegistry, OrthoAnchorCoords } from './anchorRegistry.ts';
 import { getCivPalette } from './civColors.ts';
@@ -14,6 +15,7 @@ export interface ThreeVfxStageProps {
   activeBeat: PresentationBeat | null;
   anchorRegistry: StageAnchorRegistry;
   clearSignal: number;
+  localSeat?: PlayerId;
   onWebglFallback: (reason: string) => void;
 }
 
@@ -95,14 +97,19 @@ export const ThreeVfxStage: React.FC<ThreeVfxStageProps> = ({
   activeBeat,
   anchorRegistry,
   clearSignal,
+  localSeat = 'player',
   onWebglFallback
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fallbackRef = useRef(onWebglFallback);
   fallbackRef.current = onWebglFallback;
 
+  const localSeatRef = useRef<PlayerId>(localSeat);
+  localSeatRef.current = localSeat;
+
   const anchorRegistryRef = useRef(anchorRegistry);
   anchorRegistryRef.current = anchorRegistry;
+  anchorRegistry.setLocalSeat(localSeat);
 
   const lastBeatIdRef = useRef<string | null>(null);
   const lastClearSignalRef = useRef<number>(clearSignal);
@@ -627,14 +634,14 @@ export const ThreeVfxStage: React.FC<ThreeVfxStageProps> = ({
 
         const { event } = beat;
         const { primary, secondary } = getCivPalette(event.civilizations);
-        const src = reg.resolveOrtho(event.source) ?? {
+        const src = reg.resolveOrtho(event.source, localSeatRef.current) ?? {
           x: dims.width * 0.5,
-          y: event.actor === 'opponent' ? dims.height * 0.25 : dims.height * 0.75,
+          y: event.actor !== localSeatRef.current ? dims.height * 0.25 : dims.height * 0.75,
           width: 90,
           height: 120
         };
         const firstTarget =
-          reg.resolveOrtho(event.targets?.[0]) ?? {
+          reg.resolveOrtho(event.targets?.[0], localSeatRef.current) ?? {
             x: dims.width * 0.5,
             y: dims.height * 0.5,
             width: 90,
@@ -811,7 +818,7 @@ export const ThreeVfxStage: React.FC<ThreeVfxStageProps> = ({
           case 'SHIELD_TRIGGER': {
             const zoneCenter = {
               x: dims.width * 0.5,
-              y: event.actor === 'opponent' ? dims.height * 0.22 : dims.height * 0.78,
+              y: event.actor !== localSeatRef.current ? dims.height * 0.22 : dims.height * 0.78,
               width: 140,
               height: 140
             };

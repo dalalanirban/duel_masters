@@ -8,6 +8,7 @@ import { CivilizationIcon } from '../card/CivilizationIcon.tsx';
 export interface ManaZoneViewProps {
   manaZone: ManaCardInstance[];
   owner: PlayerId;
+  localSeat?: PlayerId;
   phase?: Phase;
   isPlayerTurn?: boolean;
   manaChargedThisTurn?: boolean;
@@ -26,6 +27,7 @@ export interface ManaZoneViewProps {
 export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
   manaZone,
   owner,
+  localSeat = 'player',
   phase = 'MANA_CHARGE',
   isPlayerTurn = true,
   manaChargedThisTurn = false,
@@ -39,7 +41,7 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
   onUndoMana,
   className = ''
 }) => {
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
   const selectedPaymentSet = new Set(selectedPaymentManaIds);
   const untappedMana = manaZone.filter((m) =>
     manaPaymentMode && !isOpponent ? !m.isSpent && !selectedPaymentSet.has(m.instanceId) : !m.isTapped
@@ -215,7 +217,7 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
         >
           {manaZone.map((manaCard) => {
               const card = manaCard.card;
-              const isPlayer = owner === 'player';
+              const isPlayer = owner === localSeat;
               const isSpent = Boolean(manaCard.isSpent);
               const isSelectedForPay = isPlayerPaymentMode && selectedPaymentSet.has(manaCard.instanceId);
               const isTapped = isPlayerPaymentMode ? isSpent || isSelectedForPay : manaCard.isTapped;

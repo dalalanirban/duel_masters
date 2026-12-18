@@ -171,6 +171,7 @@ export function maskHiddenInfo(
   return {
     ...state,
     interactiveHuman: false,
+    seatControl: { player: 'ai', opponent: 'ai' },
     actionLog: [],
     pendingInteraction: maskPendingInteraction(state.pendingInteraction, state),
     players: {

@@ -1,4 +1,5 @@
 import type { Civilization } from '../types/card.ts';
+import type { PlayerId } from '../engine/types.ts';
 import type { PresentationBeat } from '../presentation/types.ts';
 import type { UiTickKind } from './audioTypes.ts';
 import { CIVILIZATION_AUDIO_PATCHES } from './civilizationPatches.ts';
@@ -23,7 +24,7 @@ export interface AudioEngine {
   setMuted(muted: boolean): void;
   isMuted(): boolean;
   playUiTick(kind: UiTickKind): void;
-  playBeat(beat: PresentationBeat): void;
+  playBeat(beat: PresentationBeat, localSeat?: PlayerId): void;
   getActiveVoiceCount(): number;
   dispose(): void;
 }
@@ -345,7 +346,7 @@ export function createAudioEngine(initialVolume = 0.75, initialMuted = false): A
     }
   }
 
-  function playBeat(beat: PresentationBeat): void {
+  function playBeat(beat: PresentationBeat, localSeat: PlayerId = 'player'): void {
     const audioCtx = canSynthesizeNow();
     if (!audioCtx || !sfxGain) return;
 
@@ -525,7 +526,7 @@ export function createAudioEngine(initialVolume = 0.75, initialMuted = false): A
       }
 
       case 'GAME_OVER': {
-        const isWin = event.actor === 'player';
+        const isWin = event.actor === (localSeat ?? 'player');
         const chord = isWin ? [523.25, 659.25, 783.99, 1046.5] : [261.63, 233.08, 174.61];
         chord.forEach((f, idx) => {
           spawnTone(audioCtx, sfxGain!, {

@@ -20,11 +20,19 @@ type ActiveTab = 'explorer' | 'duel' | 'profile';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
-  const tab = new URLSearchParams(window.location.search).get('tab');
-  if (tab === 'duel') return 'duel';
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab === 'duel' || params.has('room')) return 'duel';
   if (tab === 'matchHistory') return 'profile';
   if (tab === 'profile') return 'profile';
   return 'explorer';
+}
+
+function resolveInitialRoomCode(): string | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('room');
+  const trimmed = raw?.trim().toUpperCase();
+  return trimmed ? trimmed : null;
 }
 
 /**
@@ -153,6 +161,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
   // restarts with that deck, so the rematch itself is recorded too.
   const [rematchDeckName, setRematchDeckName] = useState<string | null>(null);
   const [hasOpenedDuel, setHasOpenedDuel] = useState<boolean>(activeTab === 'duel');
+  const [initialRoomCode] = useState<string | null>(resolveInitialRoomCode);
 
   useEffect(() => {
     if (activeTab === 'duel') {
@@ -203,6 +212,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   presetDecks={catalog.presetDecks}
                   cardMap={catalog.cardMap}
                   isTabActive={activeTab === 'duel'}
+                  initialRoomCode={initialRoomCode}
                   onNavigateToBuilder={() => onSelectTab('explorer')}
                   onNavigateToMatchHistory={() => onSelectTab('profile')}
                   pendingRematchDeckName={rematchDeckName}

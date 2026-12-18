@@ -17,7 +17,11 @@ import { resolveSilentSkill } from './advancedMechanics.ts';
 import { canActivateTapAbility, resolveTapAbility } from './tapAbilities.ts';
 import { resolveZoneSelectionAction, resolveOptionalChoiceAction } from './zoneSelection.ts';
 import { putCardFromZoneIntoBZWithBait } from './cardEffectRegistry.ts';
-import { enqueueInteraction } from './interactionHelpers.ts';
+import {
+  canSeatDispatchAction,
+  enqueueInteraction,
+  resolvePendingInteractionPlayer
+} from './interactionHelpers.ts';
 import { isUntargetableByOpponent } from './targeting.ts';
 import { enforceZeroPowerDestruction, shuffleDeckForPlayer, destroyCreaturesBatch } from './zones.ts';
 import {
@@ -211,6 +215,49 @@ export function step(state: GameState, action: GameAction): GameState {
 }
 
 function stepAction(state: GameState, action: GameAction): GameState {
+  if (action.type === 'CONCEDE') {
+    const check = canSeatDispatchAction(state, action.player, action);
+    if (!check.valid) {
+      throw new Error(check.reason || 'Invalid concede action.');
+    }
+    const winner = getOpponentId(action.player);
+    return {
+      ...state,
+      combatState: null,
+      pendingInteraction: null,
+      pendingInteractionQueue: undefined,
+      pendingTriggerQueue: undefined,
+      pendingBatchDestroyIds: undefined,
+      winner,
+      actionLog: [
+        ...state.actionLog,
+        `${action.player} conceded the duel. ${winner} wins!`
+      ]
+    };
+  }
+
+  // Validate explicit player claims and pending-interrupt locks without breaking
+  // internal no-ops when a caller omits `player` on an already-cleared prompt.
+  const isNoOpClearedInterrupt =
+    !state.pendingInteraction &&
+    (action.type === 'SELECT_TARGETS' ||
+      action.type === 'RESOLVE_OPTIONAL_CHOICE' ||
+      action.type === 'RESOLVE_ZONE_SELECTION' ||
+      action.type === 'RESOLVE_SILENT_SKILL_CHOICE' ||
+      action.type === 'RESOLVE_DECK_SEARCH');
+
+  if (!isNoOpClearedInterrupt) {
+    const actingSeat: PlayerId =
+      action.player ??
+      (state.pendingInteraction
+        ? resolvePendingInteractionPlayer(state.pendingInteraction)
+        : state.activePlayer);
+    const ownershipCheck = canSeatDispatchAction(state, actingSeat, action);
+    if (!ownershipCheck.valid) {
+      throw new Error(ownershipCheck.reason || `Invalid action ${action.type}.`);
+    }
+  }
+
   switch (action.type) {
       case 'CHARGE_MANA': {
         const player: PlayerId = action.player || state.activePlayer;
@@ -590,7 +637,7 @@ function stepAction(state: GameState, action: GameAction): GameState {
       }
 
       case 'TOGGLE_MANA_TAP': {
-        const player = action.player || 'player';
+        const player = action.player || state.activePlayer;
         return toggleManaTap(state, player, action.cardInstanceId, action.forceTapped);
       }
 

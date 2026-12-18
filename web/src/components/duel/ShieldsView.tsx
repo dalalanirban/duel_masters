@@ -7,6 +7,7 @@ import type { CardDefinition } from '../../types/card';
 export interface ShieldsViewProps {
   shields: ShieldInstance[];
   owner: PlayerId;
+  localSeat?: PlayerId;
   canTargetShields?: boolean;
   canDirectAttack?: boolean;
   onDirectAttack?: () => void;
@@ -23,6 +24,7 @@ export interface ShieldsViewProps {
 export const ShieldsView: React.FC<ShieldsViewProps> = ({
   shields,
   owner,
+  localSeat = 'player',
   canTargetShields = false,
   canDirectAttack = false,
   onDirectAttack,
@@ -34,7 +36,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
   onInspectCard,
   className = ''
 }) => {
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
   const cardDimensions = 'w-8 h-11 sm:w-10 sm:h-14 md:w-11 md:h-[62px] aspect-[491/682]';
 
   // Direct Attack target when opponent has 0 unbroken shields

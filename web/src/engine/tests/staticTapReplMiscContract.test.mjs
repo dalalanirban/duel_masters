@@ -1570,6 +1570,7 @@ describe('Sweep #4 Contracts: COST_AND_RULE_MOD', () => {
       if (spec.canonicalName === 'warped lunatron') {
         const wl = makeInstance(card, 'player', 'wl-1', { isTapped: true });
         state.players.player.battleZone = [wl];
+        state.players.player.manaZone = [];
         const started = startTurn(state);
         assert.equal(started.players.player.battleZone[0].isTapped, true);
         return;

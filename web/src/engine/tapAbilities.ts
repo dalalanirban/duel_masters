@@ -17,7 +17,7 @@ import {
   hasCreatureBlocker,
   hasCreatureSpeedAttacker
 } from './continuous.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 import {
   canOpponentTapCreature,
   getChoosableOpponentCreatures,
@@ -353,11 +353,11 @@ function executeGrantedTapAbility(
         canOpponentTapCreature(c, owner)
       );
       if (choosableOpp.length === 0) return stateAfterTap;
-      if (owner === 'player' && stateAfterTap.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(stateAfterTap, owner) && !targets?.length) {
         const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
         return enqueueInteraction(stateAfterTap, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: owner,
           sourceCardId: creature.card.id,
           sourceCardName: 'Arc Bine, the Astounding',
           actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -478,10 +478,10 @@ export function resolveTapAbility(
     nameLower.includes("gigio's hammer") ||
     nameLower.includes('silvermoon trailblazer')
   ) {
-    if (owner === 'player' && nextState.interactiveHuman && !selectedRace && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !selectedRace && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'TAP_CHOOSE_RACE',
@@ -573,13 +573,13 @@ export function resolveTapAbility(
     );
     if (candidates.length === 0) return nextState;
 
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
-      const opts = buildZoneOptions(nextState, 'player', ['battleZone'], (o) =>
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
+      const opts = buildZoneOptions(nextState, owner, ['battleZone'], (o) =>
         candidates.some((c) => c.instanceId === o.instanceId)
       );
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'TAP_BUFF_FRIENDLY_BZ',
@@ -731,11 +731,11 @@ export function resolveTapAbility(
     const choosableOpp = getChoosableOpponentCreatures(nextState, owner);
     const legalAll = [...choosableOpp, ...pState.battleZone];
     if (legalAll.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_BOUNCE_BZ',
@@ -769,15 +769,15 @@ export function resolveTapAbility(
 
   if (nameLower.includes('tank mutant')) {
     if (oppState.battleZone.length === 0) return nextState;
-    if (opponent === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, opponent) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: opponent,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
         prompt: 'Tank Mutant: Choose 1 of your creatures in the battle zone to destroy.',
-        options: buildZoneOptions(nextState, 'player', ['battleZone']),
+        options: buildZoneOptions(nextState, opponent, ['battleZone']),
         minSelections: 1,
         maxSelections: 1
       });
@@ -795,11 +795,11 @@ export function resolveTapAbility(
       canOpponentTapCreature(c, owner)
     );
     if (choosableOpp.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       const oppIds = new Set(choosableOpp.map((c) => c.instanceId));
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_TAP_OPP_BZ',
@@ -841,10 +841,10 @@ export function resolveTapAbility(
         ]
       };
     }
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -876,10 +876,10 @@ export function resolveTapAbility(
         ) <= 2000
     );
     if (smallOpp.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -913,10 +913,10 @@ export function resolveTapAbility(
         ) < myPower
     );
     if (tappedOpp.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_SACRIFICE_BZ',
@@ -952,10 +952,10 @@ export function resolveTapAbility(
 
   if (nameLower.includes('aqua fencer')) {
     if (oppState.manaZone.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'OPPONENT_MANA_TO_HAND',
@@ -986,10 +986,10 @@ export function resolveTapAbility(
       ...buildZoneOptions(nextState, owner, ['shields'], undefined, { hideCards: true })
     ];
     if (allShields.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SHIELD_PEEK',
@@ -1012,10 +1012,10 @@ export function resolveTapAbility(
   if (nameLower.includes('garatyano')) {
     if (pState.deck.length === 0) return nextState;
     const top3 = pState.deck.slice(0, 3);
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'GARATYANO_TOP3',
@@ -1060,10 +1060,10 @@ export function resolveTapAbility(
   if (nameLower.includes('cosmogold')) {
     const spellMana = pState.manaZone.filter((m) => m.card.type === 'Spell');
     if (spellMana.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
@@ -1090,10 +1090,10 @@ export function resolveTapAbility(
   if (nameLower.includes('brood shell')) {
     const crMana = pState.manaZone.filter((m) => m.card.type.includes('Creature'));
     if (crMana.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_MANA_RECOVERY',
@@ -1122,10 +1122,10 @@ export function resolveTapAbility(
       (g) => g.card.type.includes('Creature') && getCardCivilizations(g.card).includes('Darkness')
     );
     if (darkCr.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SALVAGE_GY',
@@ -1152,10 +1152,10 @@ export function resolveTapAbility(
   if (nameLower.includes('tanzanyte')) {
     const crGy = pState.graveyard.filter((g) => g.card.type.includes('Creature'));
     if (crGy.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_SALVAGE_ALL_BY_NAME',
@@ -1183,10 +1183,10 @@ export function resolveTapAbility(
 
   if (nameLower.includes('bliss totem')) {
     if (pState.graveyard.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_GRAVEYARD_TO_MANA',
@@ -1213,10 +1213,10 @@ export function resolveTapAbility(
 
   if (nameLower.includes('rondobil')) {
     if (pState.battleZone.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'RONDOBIL_CREATURE_TO_SHIELD',
@@ -1232,10 +1232,10 @@ export function resolveTapAbility(
 
   if (nameLower.includes('tangle fist')) {
     if (pState.hand.length === 0) return nextState;
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       return enqueueInteraction(nextState, {
         type: 'ZONE_SELECTION',
-        player: 'player',
+        player: owner,
         sourceCardId: creature.card.id,
         sourceCardName: creature.card.name,
         actionKind: 'PLAYER_HAND_TO_MANA',
@@ -1265,15 +1265,15 @@ export function resolveTapAbility(
     for (const pid of [owner, opponent]) {
       const ps = nextState.players[pid];
       if (ps.manaZone.length === 0) continue;
-      if (pid === 'player' && nextState.interactiveHuman && !targets?.length) {
+      if (isSeatHuman(nextState, pid) && !targets?.length) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: pid,
           sourceCardId: creature.card.id,
           sourceCardName: creature.card.name,
           actionKind: 'PLAYER_MANA_TO_GY',
           prompt: 'Sky Crusher: Choose 1 card in your mana zone to put into your graveyard.',
-          options: buildZoneOptions(nextState, 'player', ['manaZone']),
+          options: buildZoneOptions(nextState, pid, ['manaZone']),
           minSelections: 1,
           maxSelections: 1,
           contextData: { causedByPlayer: owner }
@@ -1309,12 +1309,12 @@ export function resolveTapAbility(
         const nr = normalizeRace(r);
         return nr.includes('dragon') && !nr.includes('dragonoid');
       }) && canPutHandCreatureIntoBZ(c, nextState.players[owner].battleZone);
-    if (owner === 'player' && nextState.interactiveHuman && !targets?.length) {
+    if (isSeatHuman(nextState, owner) && !targets?.length) {
       const validIds = pState.deck.filter((ci) => isPlayableDragon(ci.card)).map((ci) => ci.instanceId);
       if (validIds.length > 0) {
         return enqueueInteraction(nextState, {
           type: 'DECK_SEARCH',
-          player: 'player',
+          player: owner,
           sourceCardName: 'Kachua, Keeper of the Icegate',
           filterDescription: 'Dragon',
           validCardInstanceIds: validIds,

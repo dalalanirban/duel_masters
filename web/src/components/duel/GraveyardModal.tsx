@@ -9,6 +9,7 @@ export interface GraveyardModalProps {
   onClose: () => void;
   cards: CardInstance[];
   owner: PlayerId;
+  localSeat?: PlayerId;
   title?: string;
   onHoverCard?: (card: CardDefinition | null) => void;
   onInspectCard?: (card: CardDefinition) => void;
@@ -41,6 +42,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
   onClose,
   cards,
   owner,
+  localSeat = 'player',
   title,
   onHoverCard,
   onInspectCard,
@@ -64,7 +66,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isOpponent = owner === 'opponent';
+  const isOpponent = owner !== localSeat;
   const modalTitle =
     title ||
     `${isOpponent ? "Opponent's" : "Your"} Graveyard (${cards.length} ${

@@ -4,7 +4,7 @@ name: Deploy
 #
 # Pass the git tag to deploy. The workflow checks out that tag, resolves its
 # commit SHA, and replaces the previous production deployment:
-#   - backend  -> Render (Docker build of backend/Dockerfile)
+#   - backend  -> Render (Docker build of server/Dockerfile)
 #   - frontend + database -> Prisma (Alchemy stack in web/alchemy.run.ts)
 #
 # Each new tag supersedes the previous one. Secrets/vars below must be set in

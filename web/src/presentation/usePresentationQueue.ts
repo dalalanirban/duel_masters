@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import type { GameState } from '../engine/types.ts';
+import type { GameState, PlayerId } from '../engine/types.ts';
 import type { PresentationBeat, VisualMode } from './types.ts';
 import { compilePresentationBeats } from './compilePresentationBeats.ts';
 
@@ -10,6 +10,7 @@ export interface PresentationQueueControls<TAction extends { type: string }> {
   activeBeat: PresentationBeat | null;
   isPresenting: boolean;
   dispatchWithPresentation: (action: TAction) => void;
+  applyExternalState: (nextState: GameState, lastAction?: TAction) => void;
   fastForward: () => void;
   flush: () => void;
 }
@@ -18,6 +19,7 @@ export interface UsePresentationQueueOptions<TAction extends { type: string }> {
   initialState: () => GameState;
   reducer: (state: GameState, action: TAction) => GameState;
   visualMode: VisualMode;
+  localSeat?: PlayerId;
   onBeatStart?: (beat: PresentationBeat) => void;
   onInstantUiTick?: (action: TAction, nextState: GameState) => void;
 }
@@ -30,6 +32,7 @@ export function usePresentationQueue<TAction extends { type: string }>({
   initialState,
   reducer,
   visualMode,
+  localSeat = 'player',
   onBeatStart,
   onInstantUiTick
 }: UsePresentationQueueOptions<TAction>): PresentationQueueControls<TAction> {
@@ -48,6 +51,8 @@ export function usePresentationQueue<TAction extends { type: string }>({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modeRef = useRef<VisualMode>(visualMode);
   modeRef.current = visualMode;
+  const localSeatRef = useRef<PlayerId>(localSeat);
+  localSeatRef.current = localSeat;
 
   const onBeatStartRef = useRef(onBeatStart);
   onBeatStartRef.current = onBeatStart;
@@ -98,13 +103,8 @@ export function usePresentationQueue<TAction extends { type: string }>({
     flush();
   }, [flush]);
 
-  const dispatchWithPresentation = useCallback(
-    (action: TAction) => {
-      const prev = canonicalStateRef.current;
-      const next = reducer(prev, action);
-      canonicalStateRef.current = next;
-      setCanonicalState(next);
-
+  const enqueueStateTransition = useCallback(
+    (prev: GameState, action: TAction | { type: string }, next: GameState) => {
       if (action.type === 'RESET_GAME') {
         clearTimer();
         queueRef.current = [];
@@ -116,14 +116,15 @@ export function usePresentationQueue<TAction extends { type: string }>({
 
       if (action.type === 'TOGGLE_MANA_TAP' || action.type === 'UNDO_CHARGE_MANA') {
         setViewState(next);
-        onInstantUiTickRef.current?.(action, next);
+        onInstantUiTickRef.current?.(action as TAction, next);
         return;
       }
 
       const beats = compilePresentationBeats(
         prev,
         action as Parameters<typeof compilePresentationBeats>[1],
-        next
+        next,
+        { localSeat: localSeatRef.current }
       );
 
       if (beats.length === 0) {
@@ -138,7 +139,29 @@ export function usePresentationQueue<TAction extends { type: string }>({
         stepQueue();
       }
     },
-    [reducer, clearTimer, stepQueue]
+    [clearTimer, stepQueue]
+  );
+
+  const dispatchWithPresentation = useCallback(
+    (action: TAction) => {
+      const prev = canonicalStateRef.current;
+      const next = reducer(prev, action);
+      canonicalStateRef.current = next;
+      setCanonicalState(next);
+      enqueueStateTransition(prev, action, next);
+    },
+    [reducer, enqueueStateTransition]
+  );
+
+  const applyExternalState = useCallback(
+    (next: GameState, lastAction?: TAction) => {
+      const prev = canonicalStateRef.current;
+      if (prev === next) return;
+      canonicalStateRef.current = next;
+      setCanonicalState(next);
+      enqueueStateTransition(prev, lastAction ?? { type: 'EXTERNAL_SYNC' }, next);
+    },
+    [enqueueStateTransition]
   );
 
   useEffect(() => {
@@ -154,6 +177,7 @@ export function usePresentationQueue<TAction extends { type: string }>({
     activeBeat,
     isPresenting: activeBeat !== null,
     dispatchWithPresentation,
+    applyExternalState,
     fastForward,
     flush
   };

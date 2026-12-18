@@ -1,6 +1,6 @@
 import type { GameState, PlayerId, SpellWatcherBuff } from './types.ts';
 import { getCardCapabilities, getOpponentId } from './cardUtils.ts';
-import { buildZoneOptions, enqueueInteraction } from './interactionHelpers.ts';
+import { buildZoneOptions, enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 
 let discardByIndicesHook:
   | ((state: GameState, player: PlayerId, indices: number[], reason: string) => GameState)
@@ -183,16 +183,16 @@ export function applySpellWatcherBuffs(
     const sourceId = iv.sourceCardId || iv.instanceId;
     const sourceName = iv.sourceCardName || 'Ice Vapor, Shadow of Anguish';
 
-    if (caster === 'player' && nextState.interactiveHuman) {
+    if (isSeatHuman(nextState, caster)) {
       if (casterState.hand.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: caster,
           sourceCardId: sourceId,
           sourceCardName: sourceName,
           actionKind: 'OPPONENT_DISCARD_HAND',
           prompt: `${sourceName}: Choose 1 card from your hand to discard.`,
-          options: buildZoneOptions(nextState, 'player', ['hand']),
+          options: buildZoneOptions(nextState, caster, ['hand']),
           minSelections: 1,
           maxSelections: 1
         });
@@ -200,12 +200,12 @@ export function applySpellWatcherBuffs(
       if (casterState.manaZone.length > 0) {
         nextState = enqueueInteraction(nextState, {
           type: 'ZONE_SELECTION',
-          player: 'player',
+          player: caster,
           sourceCardId: sourceId,
           sourceCardName: sourceName,
           actionKind: 'OPPONENT_MANA_TO_GY',
           prompt: `${sourceName}: Choose 1 card in your mana zone to put into your graveyard.`,
-          options: buildZoneOptions(nextState, 'player', ['manaZone']),
+          options: buildZoneOptions(nextState, caster, ['manaZone']),
           minSelections: 1,
           maxSelections: 1,
           contextData: { causedByPlayer: getOpponentId(caster) }

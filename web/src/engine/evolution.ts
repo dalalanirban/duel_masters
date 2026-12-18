@@ -13,7 +13,7 @@ import { shuffleCards } from './state.ts';
 import { isCreatureSummoningSick } from './continuous.ts';
 import { triggerCIP } from './triggers.ts';
 import { enforceZeroPowerDestruction, shuffleDeckForPlayer } from './zones.ts';
-import { enqueueInteraction } from './interactionHelpers.ts';
+import { enqueueInteraction, isSeatHuman } from './interactionHelpers.ts';
 
 import {
   matchesBaitRace,
@@ -342,10 +342,10 @@ export function summonCreature(
         break;
       }
 
-      if (player === 'player' && postCip.interactiveHuman) {
+      if (isSeatHuman(postCip, player)) {
         postCip = enqueueInteraction(postCip, {
           type: 'DECK_SEARCH',
-          player: 'player',
+          player,
           sourceCardName: 'Live and Breathe',
           filterDescription: handCard.card.name,
           validCardInstanceIds: matches.map((m) => m.instanceId),
