@@ -222,6 +222,15 @@ Start the server with `cd server && node dist/server.mjs` (after `npm --prefix s
 
 Finished duels are synced to the server profile history while signed in (fire-and-forget; the local match history stays the source of truth). Previously stored local match history is **not** migrated to the server — only new duels are synced; migrating local history is future work.
 
+## Gacha Mode & Card Catalogue Types
+
+The core domain types that power the gacha and tournament game modes live in `web/src/types/` and are mirrored as backend state models in `server/src/model/`:
+
+- **Mode & catalogue types** (`web/src/types/catalogue.ts`, `web/src/types/card.ts`) — `GameMode` (`GACHA` | `STANDARD`), the twelve physical set IDs `DM-01` through `DM-12`, rarity tiers, and the base `Card` contract (id, set id, rarity). These compile with zero runtime or business-logic dependencies so they are safe to import from both the web app and the Node backend. *(Issue #80 — implemented)*
+- **Player-mode / gacha backend models** (`server/src/model/gachaTypes.ts`) — `PlayerProfile` (active mode, one-time starter-bonus-claimed flag, and a 2-per-day free-pack counter), `GachaCollection` (owned card counts per card id), `PackResult` (a 10-card pack opening), and a discriminated `GachaDeck` vs `StandardDeck` union so the two deck kinds cannot be confused at the type level. *(Issue #81 — implemented)*
+
+Type-checks (`tsc --noEmit` on `web` and `server`) pass cleanly.
+
 ## Deployment (production hosting)
 
 Production hosting is split across two providers, matching the stack:
@@ -292,6 +301,8 @@ After these steps, the `Deploy` workflow can ship any tag with a single click.
 - [ ] Room persistence for decks and match history
 - [ ] Online matchmaking and real-time sync via Ktor WebSockets
 - [x] PostgreSQL-backed player accounts and rankings
+- [x] Mode & card catalogue types (GameMode, DM-01–DM-12 sets, rarity, Card) — Issues #80
+- [x] Player-mode / gacha backend models (PlayerProfile, GachaCollection, PackResult, Gacha/Standard decks) — Issue #81
 
 ## License
 
