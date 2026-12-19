@@ -5,6 +5,8 @@ export class ValidationError extends Error {
   }
 }
 
+import type { SetId } from '../../../web/src/types/catalogue.ts';
+
 export const AVATAR_IDS = new Set([
   'duelist',
   'fire',
@@ -123,5 +125,31 @@ export const Validation = {
       throw new ValidationError("Mode must be 'GACHA' or 'STANDARD'");
     }
     return raw;
+  },
+
+  setId(raw: unknown): SetId {
+    if (typeof raw !== 'string' || !/^DM-(0[1-9]|1[0-2])$/.test(raw)) {
+      throw new ValidationError('setId must be one of DM-01 through DM-12');
+    }
+    return raw as SetId;
+  },
+
+  starterChoice(raw: unknown): import('../model/gachaTypes.ts').StarterBonusChoice {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError('starter choice must be an object');
+    }
+    const kind = (raw as { kind?: unknown }).kind;
+    if (kind === 'PACKS') {
+      const setId = this.setId((raw as { setId?: unknown }).setId);
+      return { kind: 'PACKS', setId };
+    }
+    if (kind === 'DECK') {
+      const deckId = (raw as { deckId?: unknown }).deckId;
+      if (typeof deckId !== 'string' || deckId.trim().length === 0) {
+        throw new ValidationError('deckId must be a non-empty string');
+      }
+      return { kind: 'DECK', deckId: deckId.trim() };
+    }
+    throw new ValidationError("choice.kind must be 'PACKS' or 'DECK'");
   }
 };

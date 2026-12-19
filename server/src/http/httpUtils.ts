@@ -5,6 +5,7 @@ import type { EmailSender } from '../mail/emailSender.ts';
 import type { OtpStore } from '../security/otpStore.ts';
 import type { DuelResultStore, PlayerStore } from '../store/types.ts';
 import type { DeckStore } from '../store/deckStore.ts';
+import type { GachaStore } from '../store/gachaStore.ts';
 
 export class BadJsonError extends Error {
   constructor(message: string = 'malformed request body') {
@@ -20,6 +21,7 @@ export interface AppServices {
   jwt: JwtService;
   emailSender: EmailSender;
   otpStore: OtpStore;
+  gacha: GachaStore;
 }
 
 export function applyCorsHeaders(

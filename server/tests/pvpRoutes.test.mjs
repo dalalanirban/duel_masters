@@ -7,6 +7,7 @@ import { isNetworkMaskedCard } from '../../web/src/engine/networkMask.ts';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
 import { InMemoryDuelResultStore, InMemoryPlayerStore, InMemoryDeckStore } from '../src/store/memoryStore.ts';
+import { InMemoryGachaStore } from '../src/store/gachaStore.ts';
 import { OtpStore } from '../src/security/otpStore.ts';
 import { NoOpEmailSender } from '../src/mail/emailSender.ts';
 import { PvpRoomManager } from '../src/pvp/pvpManager.ts';
@@ -108,7 +109,7 @@ async function withPvpServer(fn) {
   const roomStore = new MemoryPvpRoomStore();
   const pvpManager = new PvpRoomManager(roomStore);
   const server = createAppServer({
-    services: { players, results, decks, jwt, emailSender, otpStore },
+    services: { players, results, decks, jwt, emailSender, otpStore, gacha: new InMemoryGachaStore() },
     pvpManager,
     corsAllowedOrigins: ['http://localhost:3000'],
     pbkdf2Iterations: 1000,

@@ -66,5 +66,15 @@ export async function ensureSchema(pool: Pool): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_pvp_rooms_updated_at
       ON pvp_rooms (updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS gacha (
+      player_id UUID PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+      active_mode VARCHAR(16) NOT NULL DEFAULT 'GACHA',
+      starter_bonus_claimed BOOLEAN NOT NULL DEFAULT false,
+      daily_packs_used INT NOT NULL DEFAULT 0,
+      last_pack_date VARCHAR(10) NOT NULL DEFAULT '',
+      owned_cards JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }

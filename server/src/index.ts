@@ -18,6 +18,11 @@ import {
   PgDeckStore,
   PgPlayerStore
 } from './store/pgStore.ts';
+import {
+  InMemoryGachaStore,
+  PgGachaStore,
+  type GachaStore
+} from './store/gachaStore.ts';
 import type { DuelResultStore, PlayerStore } from './store/types.ts';
 import type { DeckStore } from './store/deckStore.ts';
 
@@ -28,6 +33,7 @@ async function main(): Promise<void> {
   let players: PlayerStore;
   let results: DuelResultStore;
   let decks: DeckStore;
+  let gachaStore: GachaStore;
   let emailSender: EmailSender;
   let roomStore: PvpRoomStore;
 
@@ -39,6 +45,7 @@ async function main(): Promise<void> {
     results = memResults;
     emailSender = new NoOpEmailSender();
     roomStore = new MemoryPvpRoomStore();
+    gachaStore = new InMemoryGachaStore();
   } else {
     pool = createPgPool(config.database);
     await ensureSchema(pool);
@@ -47,6 +54,7 @@ async function main(): Promise<void> {
     results = new PgDuelResultStore(pool);
     emailSender = new SmtpEmailSender();
     roomStore = new PgPvpRoomStore(pool);
+    gachaStore = new PgGachaStore(pool);
   }
 
   const jwt = JwtService.fromEnv(config.jwtSecret);
@@ -54,7 +62,7 @@ async function main(): Promise<void> {
   const pvpManager = new PvpRoomManager(roomStore);
 
   const server = createAppServer({
-    services: { players, results, decks, jwt, emailSender, otpStore },
+    services: { players, results, decks, jwt, emailSender, otpStore, gacha: gachaStore },
     pvpManager,
     corsAllowedOrigins: config.corsAllowedOrigins,
     pbkdf2Iterations: config.pbkdf2Iterations,

@@ -155,3 +155,64 @@ export interface SaveDeckPayload {
   data: string;
   mode?: ActiveMode;
 }
+
+/** Canonical card id -> owned quantity. Absent keys mean 0 owned. */
+export interface GachaCollection {
+  playerId: string;
+  ownedCards: Record<string, number>;
+}
+
+/** Persisted gacha profile markers (active mode, starter-bonus flag, daily-pack window). */
+export interface GachaProfile {
+  activeMode: ActiveMode;
+  starterBonusClaimed: boolean;
+  dailyPacksUsed: number;
+  lastPackDate: string;
+}
+
+/** Pack line: card id, quantity landed, rarity. */
+export interface GachaPackCardDrop {
+  cardId: string;
+  quantity: number;
+  rarity: string;
+}
+
+/** A single 10-card pack-open output. */
+export interface GachaPackResult {
+  packId: string;
+  pulls: GachaPackCardDrop[];
+  totalCards: number;
+  openedAt: string;
+}
+
+/** Response from claiming the one-time starter bonus. */
+export interface StarterClaimResponse {
+  profile: GachaProfile;
+  collection: GachaCollection;
+  deck?: GachaDeckDto;
+  packResults?: GachaPackResult[];
+}
+
+/** A deck DTO returned from the starter `DECK` claim. */
+export interface GachaDeckDto {
+  kind: 'GACHA';
+  id: string;
+  name: string;
+  items: { cardId: string; count: number }[];
+  updatedAt: number;
+}
+
+/** Response from opening a daily pack. */
+export interface PackOpenResponse {
+  packId: string;
+  result: GachaPackResult;
+  gained: Record<string, number>;
+  dailyPacksUsed: number;
+  starterBonusClaimed: boolean;
+  collection: GachaCollection;
+}
+
+/** Payload for claiming the starter bonus (`PACKS` or `DECK`). */
+export type StarterClaimPayload =
+  | { kind: 'PACKS'; setId: string }
+  | { kind: 'DECK'; deckId: string };
