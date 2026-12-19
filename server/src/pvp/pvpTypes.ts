@@ -76,6 +76,7 @@ export interface DeckSubmissionInput {
   deckName?: unknown;
   cards?: unknown;
   items?: unknown;
+  mode?: unknown;
 }
 
 export interface PvpActionRequestBody {

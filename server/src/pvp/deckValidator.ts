@@ -51,6 +51,9 @@ export function validateAndHydratePvpDeck(raw: unknown): Deck {
     : 'Custom Deck';
   const deckName = rawName.trim().slice(0, 64) || 'Custom Deck';
 
+  const mode: 'GACHA' | 'STANDARD' =
+    input.mode === 'STANDARD' ? 'STANDARD' : 'GACHA';
+
   const rawEntries = Array.isArray(input.cards)
     ? input.cards
     : Array.isArray(input.items)
@@ -108,6 +111,7 @@ export function validateAndHydratePvpDeck(raw: unknown): Deck {
     id: 'pvp-submitted-deck',
     name: deckName,
     items,
+    mode,
     updatedAt: Date.now()
   };
 

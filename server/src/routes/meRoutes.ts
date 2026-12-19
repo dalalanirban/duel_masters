@@ -54,6 +54,7 @@ export async function handleMeRoutes(
     let email: string;
     let favoriteCivilization: string | null;
     let favoriteCard: string | null;
+    let activeMode: import('../model/gachaTypes.ts').ActiveMode;
     try {
       const trimmedDisplay = typeof body.displayName === 'string' ? body.displayName.trim() : '';
       if (body.displayName !== undefined && body.displayName !== null && typeof body.displayName !== 'string') {
@@ -79,6 +80,11 @@ export async function handleMeRoutes(
         body.favoriteCard === undefined || body.favoriteCard === null || body.favoriteCard === ''
           ? null
           : Validation.deckName(body.favoriteCard);
+
+      activeMode =
+        body.activeMode === undefined || body.activeMode === null
+          ? player.activeMode
+          : Validation.activeMode(body.activeMode);
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -93,7 +99,8 @@ export async function handleMeRoutes(
       avatarId,
       favoriteCivilization,
       favoriteCard,
-      email
+      email,
+      activeMode
     );
     if (!updated) {
       sendError(res, 404, 'not_found', 'player not found');
@@ -164,8 +171,9 @@ export async function handleMeRoutes(
   if (method === 'GET' && pathname === '/api/me/decks') {
     const player = await requireAuthenticatedPlayer(req, res, services);
     if (!player) return true;
-    const decks = await services.decks.list(player.id);
-    sendJson(res, 200, { decks: decks.map((d) => ({ id: d.id, name: d.name, data: d.data, updatedAt: d.updatedAt.toISOString() })) });
+    const mode = Validation.activeMode(searchParams.get('mode'));
+    const decks = await services.decks.list(player.id, mode);
+    sendJson(res, 200, { decks: decks.map((d) => ({ id: d.id, name: d.name, data: d.data, mode: d.mode, updatedAt: d.updatedAt.toISOString() })) });
     return true;
   }
 
@@ -191,9 +199,13 @@ export async function handleMeRoutes(
 
     let name: string;
     let data: unknown;
+    let mode: import('../model/gachaTypes.ts').ActiveMode;
     try {
       name = Validation.deckName(body.name);
       data = Validation.deckData(body.data);
+      mode = body.mode === undefined || body.mode === null
+        ? player.activeMode
+        : Validation.activeMode(body.mode);
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -202,8 +214,8 @@ export async function handleMeRoutes(
       throw err;
     }
 
-    const deck = await services.decks.save(player.id, name, data);
-    sendJson(res, 201, { id: deck.id, name: deck.name, data: deck.data, updatedAt: deck.updatedAt.toISOString() });
+    const deck = await services.decks.save(player.id, name, data, mode);
+    sendJson(res, 201, { id: deck.id, name: deck.name, data: deck.data, mode: deck.mode, updatedAt: deck.updatedAt.toISOString() });
     return true;
   }
 

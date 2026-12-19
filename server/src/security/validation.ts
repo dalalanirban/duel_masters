@@ -17,6 +17,8 @@ export const AVATAR_IDS = new Set([
 
 export const CIVILIZATIONS = new Set(['Light', 'Water', 'Darkness', 'Fire', 'Nature']);
 
+export const ACTIVE_MODES = new Set(['GACHA', 'STANDARD']);
+
 const USERNAME_REGEX = /^[A-Za-z0-9_]{3,32}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -112,6 +114,13 @@ export const Validation = {
   deckData(raw: unknown): unknown {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new ValidationError('Deck data must be an object');
+    }
+    return raw;
+  },
+
+  activeMode(raw: unknown): 'GACHA' | 'STANDARD' {
+    if (raw !== 'GACHA' && raw !== 'STANDARD') {
+      throw new ValidationError("Mode must be 'GACHA' or 'STANDARD'");
     }
     return raw;
   }

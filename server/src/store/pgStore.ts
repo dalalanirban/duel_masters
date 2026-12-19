@@ -2,12 +2,13 @@ import type { Pool } from 'pg';
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
 import { assertObjectData, type Deck, type DeckStore } from './deckStore.ts';
 import { DuplicateUsernameError, type DuelResultStore, type PlayerStore } from './types.ts';
+import type { ActiveMode } from '../model/gachaTypes.ts';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const PG_INVALID_TEXT_REPRESENTATION = '22P02';
 
 const PLAYER_COLUMNS =
-  'id, username, display_name, avatar_id, created_at, password_hash, favorite_civilization, favorite_card, email';
+  'id, username, display_name, avatar_id, created_at, password_hash, favorite_civilization, favorite_card, email, active_mode';
 const RESULT_COLUMNS =
   'id, player_id, result, player_deck_name, opponent_deck_name, primary_civilization, turns, player_shields_left, opponent_shields_left, created_at';
 
@@ -26,7 +27,8 @@ function mapPlayerRow(row: Record<string, unknown>): Player {
         ? String(row.favorite_civilization)
         : null,
     favoriteCard:
-      row.favorite_card !== null && row.favorite_card !== undefined ? String(row.favorite_card) : null
+      row.favorite_card !== null && row.favorite_card !== undefined ? String(row.favorite_card) : null,
+    activeMode: (row.active_mode ?? 'GACHA') as ActiveMode
   };
 }
 
@@ -66,15 +68,16 @@ export class PgPlayerStore implements PlayerStore {
     passwordHash: string,
     displayName: string,
     avatarId: string,
-    email = ''
+    email = '',
+    activeMode: ActiveMode = 'GACHA'
   ): Promise<Player> {
     const normalized = username.trim().toLowerCase();
     try {
       const res = await this.pool.query(
-        `INSERT INTO players (username, password_hash, display_name, avatar_id, email)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO players (username, password_hash, display_name, avatar_id, email, active_mode)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id, created_at`,
-        [normalized, passwordHash, displayName, avatarId, email.trim()]
+        [normalized, passwordHash, displayName, avatarId, email.trim(), activeMode]
       );
       if (res.rows.length === 0) {
         throw new Error('players INSERT ... RETURNING produced no row');
@@ -89,7 +92,8 @@ export class PgPlayerStore implements PlayerStore {
         passwordHash,
         email: email.trim(),
         favoriteCivilization: null,
-        favoriteCard: null
+        favoriteCard: null,
+        activeMode
       };
     } catch (err) {
       if (getPgCode(err) === PG_UNIQUE_VIOLATION) {
@@ -138,7 +142,8 @@ export class PgPlayerStore implements PlayerStore {
     avatarId: string,
     favoriteCivilization: string | null,
     favoriteCard: string | null,
-    email: string
+    email: string,
+    activeMode: ActiveMode
   ): Promise<Player | null> {
     try {
       const res = await this.pool.query(
@@ -148,10 +153,11 @@ export class PgPlayerStore implements PlayerStore {
             favorite_civilization = COALESCE(NULLIF(TRIM($3::text), ''), favorite_civilization),
             favorite_card = COALESCE(NULLIF(TRIM($4::text), ''), favorite_card),
             email = COALESCE(NULLIF(TRIM($5::text), ''), email),
-            updated_at = NOW()
-         WHERE id = $6::uuid
+            updated_at = NOW(),
+             active_mode = $6
+         WHERE id = $7::uuid
          RETURNING ${PLAYER_COLUMNS}`,
-        [displayName, avatarId, favoriteCivilization, favoriteCard, email.trim(), id]
+        [displayName, avatarId, favoriteCivilization, favoriteCard, email.trim(), activeMode, id]
       );
       return res.rows.length > 0 ? mapPlayerRow(res.rows[0]) : null;
     } catch (err) {
@@ -287,27 +293,27 @@ export class PgDeckStore implements DeckStore {
     this.pool = pool;
   }
 
-  async save(playerId: string, name: string, data: unknown): Promise<Deck> {
+  async save(playerId: string, name: string, data: unknown, mode: ActiveMode): Promise<Deck> {
     assertObjectData(data);
     const normalized = name.trim();
     const res = await this.pool.query(
-      `INSERT INTO decks (player_id, name, data)
-       VALUES ($1::uuid, $2, $3::jsonb)
-       ON CONFLICT (player_id, name) DO UPDATE
+      `INSERT INTO decks (player_id, name, data, mode)
+       VALUES ($1::uuid, $2, $3::jsonb, $4)
+       ON CONFLICT (player_id, name, mode) DO UPDATE
          SET data = EXCLUDED.data, updated_at = NOW()
-       RETURNING id, player_id, name, data, updated_at`,
-      [playerId, normalized, JSON.stringify(data)]
+       RETURNING id, player_id, name, data, mode, updated_at`,
+      [playerId, normalized, JSON.stringify(data), mode]
     );
     return mapDeckRow(res.rows[0]);
   }
 
-  async list(playerId: string): Promise<Deck[]> {
+  async list(playerId: string, mode: ActiveMode): Promise<Deck[]> {
     const res = await this.pool.query(
-      `SELECT id, player_id, name, data, updated_at
+      `SELECT id, player_id, name, data, mode, updated_at
        FROM decks
-       WHERE player_id = $1::uuid
+       WHERE player_id = $1::uuid AND mode = $2
        ORDER BY updated_at DESC`,
-      [playerId]
+      [playerId, mode]
     );
     return res.rows.map(mapDeckRow);
   }
@@ -327,6 +333,7 @@ function mapDeckRow(row: Record<string, unknown>): Deck {
     playerId: String(row.player_id),
     name: String(row.name),
     data: row.data ?? null,
+    mode: (row.mode ?? 'GACHA') as ActiveMode,
     updatedAt: row.updated_at instanceof Date ? row.updated_at : new Date(String(row.updated_at))
   };
 }

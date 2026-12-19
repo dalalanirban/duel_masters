@@ -1,19 +1,23 @@
 import type { Player } from '../model/types.ts';
+import type { ActiveMode } from '../model/gachaTypes.ts';
 
 /**
  * A persisted player deck. `data` is opaque JSON describing the deck contents.
+ * `mode` isolates Gacha vs Standard decks so toggling the active profile never
+ * mixes or overwrites data across modes.
  */
 export interface Deck {
   id: string;
   playerId: string;
   name: string;
   data: unknown;
+  mode: ActiveMode;
   updatedAt: Date;
 }
 
 export interface DeckStore {
-  save(playerId: string, name: string, data: unknown): Promise<Deck>;
-  list(playerId: string): Promise<Deck[]>;
+  save(playerId: string, name: string, data: unknown, mode: ActiveMode): Promise<Deck>;
+  list(playerId: string, mode: ActiveMode): Promise<Deck[]>;
   delete(playerId: string, id: string): Promise<boolean>;
 }
 

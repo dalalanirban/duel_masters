@@ -24,6 +24,7 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     ALTER TABLE players ADD COLUMN IF NOT EXISTS favorite_civilization VARCHAR(32);
     ALTER TABLE players ADD COLUMN IF NOT EXISTS favorite_card VARCHAR(64);
     ALTER TABLE players ADD COLUMN IF NOT EXISTS email VARCHAR(255) NOT NULL DEFAULT '';
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS active_mode VARCHAR(16) NOT NULL DEFAULT 'GACHA';
 
     CREATE TABLE IF NOT EXISTS duel_results (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -46,8 +47,9 @@ export async function ensureSchema(pool: Pool): Promise<void> {
       player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
       name VARCHAR(128) NOT NULL,
       data JSONB NOT NULL,
+      mode VARCHAR(16) NOT NULL DEFAULT 'GACHA',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (player_id, name)
+      UNIQUE (player_id, name, mode)
     );
 
     CREATE INDEX IF NOT EXISTS idx_decks_player_id

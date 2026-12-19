@@ -75,4 +75,6 @@ export interface Deck {
   name: string;
   items: DeckItem[];
   updatedAt: number;
+  /** Active deck mode: isolates Gacha vs Standard decks in storage and on the server. */
+  mode: 'GACHA' | 'STANDARD';
 }

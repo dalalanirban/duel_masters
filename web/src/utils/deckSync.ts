@@ -8,7 +8,7 @@ import type { Deck } from '../types/card.ts';
  */
 export function persistDeckToServer(deck: Deck): void {
   api
-    .saveDeck({ name: deck.name, data: JSON.stringify(deck) })
+    .saveDeck({ name: deck.name, data: JSON.stringify(deck), mode: deck.mode })
     .catch((err) => console.warn('[profiles] deck sync failed', err));
 }
 

@@ -70,6 +70,7 @@ export function buildPresetDecks(cardMap: Map<string, CardDefinition>): Deck[] {
       id: recipe.id,
       name: recipe.name,
       items,
+      mode: 'GACHA',
       updatedAt: now
     };
   });

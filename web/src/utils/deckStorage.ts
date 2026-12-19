@@ -1,9 +1,36 @@
 import type { Deck } from '../types/card';
+import type { ActiveMode } from '../types/profile';
 
 export const SAVED_DECKS_STORAGE_KEY = 'dm_saved_decks_v1';
 export const ACTIVE_DECK_STORAGE_KEY = 'dm_active_deck_v1';
+export const MODE_STORAGE_KEY = 'dm_active_mode_v1';
 export const LEGAL_DECK_SIZE = 40;
 export const MAX_COPIES_PER_CANONICAL_NAME = 4;
+
+/**
+ * Mode-scoped localStorage key for the active deck. GACHA reuses the legacy
+ * key name for backward compatibility; STANDARD gets a distinct key so the two
+ * modes never share or overwrite storage.
+ */
+export function getActiveDeckStorageKey(mode: ActiveMode): string {
+  return mode === 'STANDARD' ? 'dm_active_deck_standard_v1' : ACTIVE_DECK_STORAGE_KEY;
+}
+
+/**
+ * Mode-scoped localStorage key for saved decks. GACHA reuses the legacy key
+ * name for backward compatibility; STANDARD gets a distinct key.
+ */
+export function getSavedDecksStorageKey(mode: ActiveMode): string {
+  return mode === 'STANDARD' ? 'dm_saved_decks_standard_v1' : SAVED_DECKS_STORAGE_KEY;
+}
+
+/**
+ * Validates a mode string, falling back to GACHA for anything unexpected.
+ * Used to normalize legacy / partial payloads loaded from storage.
+ */
+export function normalizeMode(value: unknown): ActiveMode {
+  return value === 'STANDARD' ? 'STANDARD' : 'GACHA';
+}
 
 export interface DeckCopyViolation {
   name: string;
@@ -94,28 +121,29 @@ export function isDeckLegal(totalCards: number): boolean {
 }
 
 /**
- * Creates a new blank deck with 0 items, a unique ID, and current timestamp.
+ * Creates a new blank deck with 0 items, a unique ID, a mode, and current timestamp.
  */
-export function createEmptyDeck(name: string = 'Untitled Deck'): Deck {
+export function createEmptyDeck(name: string = 'Untitled Deck', mode: ActiveMode = 'GACHA'): Deck {
   const trimmedName = name.trim();
   return {
     id: generateDeckId(),
     name: trimmedName.length > 0 ? trimmedName : 'Untitled Deck',
     items: [],
+    mode,
     updatedAt: Date.now()
   };
 }
 
 /**
- * Safely loads user saved decks from localStorage.
+ * Safely loads user saved decks from localStorage for a specific mode.
  * Returns empty array if localStorage is unavailable or if stored data is corrupted.
  */
-export function loadSavedDecks(): Deck[] {
+export function loadSavedDecks(mode: ActiveMode = 'GACHA'): Deck[] {
   if (typeof localStorage === 'undefined') {
     return [];
   }
   try {
-    const raw = localStorage.getItem(SAVED_DECKS_STORAGE_KEY);
+    const raw = localStorage.getItem(getSavedDecksStorageKey(mode));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];

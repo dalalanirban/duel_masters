@@ -132,6 +132,9 @@ export const ProfilePage: React.FC<{
   const [editError, setEditError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Inline mode edit (GACHA <-> STANDARD).
+  const [editActiveMode, setActiveModeState] = useState<'GACHA' | 'STANDARD'>('GACHA');
+
   // Favourites card edit (free-text, no dropdown).
   const [favCard, setFavCard] = useState('');
   const [savingFavCard, setSavingFavCard] = useState(false);
@@ -191,6 +194,7 @@ export const ProfilePage: React.FC<{
     setEditName(user.displayName);
     setEditAvatar(user.avatarId);
     setEditEmail(user.email);
+    setActiveModeState(user.activeMode ?? 'GACHA');
     setEditError(null);
     setEditOldPassword('');
     setEditNewPassword('');
@@ -210,7 +214,7 @@ export const ProfilePage: React.FC<{
     setSavingProfile(true);
     setEditError(null);
     try {
-      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim());
+      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim(), editActiveMode);
       const newPassword = editNewPassword.trim();
       if (newPassword !== '') {
         const confirm = editConfirmPassword.trim();
@@ -484,6 +488,35 @@ export const ProfilePage: React.FC<{
                           }`}
                         >
                           <AvatarBadge avatarId={preset.id} size="sm" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className={LABEL_CLASS}>Deck Mode</p>
+                    <p className="text-xs text-slate-500 mb-2">
+                      Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {([
+                        { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
+                        { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
+                      ]).map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => setActiveModeState(option.id)}
+                          aria-pressed={editActiveMode === option.id}
+                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all ${
+                            editActiveMode === option.id
+                              ? 'border-amber-500/70 bg-amber-500/10'
+                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                          }`}
+                        >
+                          <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                            {option.label}
+                          </span>
+                          <span className="text-[10px] text-slate-400">{option.desc}</span>
                         </button>
                       ))}
                     </div>

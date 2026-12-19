@@ -30,6 +30,7 @@ export interface AuthContextValue {
     avatarId: string,
     favoriteCard?: string | null,
     email?: string,
+    activeMode?: 'GACHA' | 'STANDARD',
   ): Promise<void>;
   updatePassword(currentPassword: string, newPassword: string): Promise<void>;
   forgotPassword(email: string): Promise<void>;
@@ -131,12 +132,14 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       avatarId: string,
       favoriteCard?: string | null,
       email?: string,
+      activeMode?: 'GACHA' | 'STANDARD',
     ): Promise<void> => {
       const updated = await api.updateProfile({
         displayName,
         avatarId,
         favoriteCard,
         email,
+        ...(activeMode !== undefined ? { activeMode } : {}),
       });
       setUser(updated);
       await refresh();

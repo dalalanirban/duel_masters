@@ -5,6 +5,9 @@
 
 export type AvatarId = 'duelist' | 'fire' | 'water' | 'nature' | 'light' | 'darkness' | 'crown';
 
+/** Player's active deck mode: isolates Gacha vs Standard decks in storage and on the server. */
+export type ActiveMode = 'GACHA' | 'STANDARD';
+
 export interface Player {
   id: string;
   username: string;
@@ -16,6 +19,8 @@ export interface Player {
   favoriteCard: string | null;
   /** Player's email address. Empty string means "unset". */
   email: string;
+  /** Active deck mode persisting across sessions (defaults to GACHA). */
+  activeMode: ActiveMode;
 }
 
 export interface PlayerStats {
@@ -87,6 +92,7 @@ export interface UpdateProfilePayload {
   avatarId?: string;
   favoriteCard?: string | null;
   email?: string;
+  activeMode?: ActiveMode;
 }
 
 export interface AuthResponse {
@@ -134,6 +140,8 @@ export interface ServerDeck {
   name: string;
   /** JSON string of the deck payload, persisted as JSONB on the server. */
   data: string;
+  /** Active deck mode isolating Gacha vs Standard decks. */
+  mode: ActiveMode;
   /** ISO-8601 timestamp of the last update. */
   updatedAt: string;
 }
@@ -145,4 +153,5 @@ export interface ServerDeckListResponse {
 export interface SaveDeckPayload {
   name: string;
   data: string;
+  mode?: ActiveMode;
 }
