@@ -13,6 +13,7 @@ import {
   serializeDeckForPvp,
   StalePvpStateError
 } from './pvpClient.ts';
+import { createLobbyConfig } from '../types/lobby.ts';
 
 const CATALOG = buildCardCatalog(allCardsData, setsData);
 const SAMPLE_DECK = CATALOG.presetDecks[0];
@@ -260,5 +261,51 @@ describe('SseMatchTransport lifecycle', () => {
       assert.equal(transport.connectionStatus, 'disconnected');
       assert.equal(instances[0].closed, true);
     }
+  });
+});
+
+describe('pvpApi.createRoom lobbyConfig threading', () => {
+  async function captureCreateRoom(opts) {
+    const calls = [];
+    const mockFetch = async (url, init) => {
+      calls.push({ url, body: init?.body ? JSON.parse(init.body) : undefined });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          roomCode: 'AB12CD',
+          seat: 'player',
+          seatToken: 'tok',
+          seq: 1,
+          room: {
+            code: 'AB12CD',
+            status: 'WAITING',
+            seq: 1,
+            viewerSeat: 'player',
+            coinToss: null,
+            seats: {},
+            createdAt: '2026-12-14T00:00:00.000Z',
+            updatedAt: '2026-12-14T00:00:00.000Z'
+          }
+        })
+      };
+    };
+    await pvpApi.createRoom('X', { baseUrl: '/api', fetchImpl: mockFetch, ...opts });
+    return calls[0]?.body;
+  }
+
+  it('posts { displayName, lobbyConfig } when lobbyConfig is provided', async () => {
+    const body = await captureCreateRoom({
+      lobbyConfig: createLobbyConfig('STANDARD')
+    });
+    assert.deepEqual(body, {
+      displayName: 'X',
+      lobbyConfig: { lobbyMode: 'STANDARD', allowGachaDecksInStandard: false }
+    });
+  });
+
+  it('posts only { displayName } when lobbyConfig is absent', async () => {
+    const body = await captureCreateRoom({});
+    assert.deepEqual(body, { displayName: 'X' });
   });
 });

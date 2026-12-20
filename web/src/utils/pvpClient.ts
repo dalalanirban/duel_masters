@@ -1,4 +1,5 @@
 import type { Deck } from '../types/card.ts';
+import type { LobbyConfig } from '../types/lobby.ts';
 import type { GameAction, GameState, PlayerId } from '../engine/types.ts';
 import type { ConnectionStatus, MatchTransport } from '../engine/transport.ts';
 import { ApiError, getApiBaseUrl } from './apiClient.ts';
@@ -210,11 +211,16 @@ export async function pvpRequest<T>(path: string, options: PvpRequestOptions = {
 export const pvpApi = {
   createRoom(
     displayName?: string,
-    opts?: { baseUrl?: string; fetchImpl?: typeof fetch }
+    opts?: { baseUrl?: string; fetchImpl?: typeof fetch; lobbyConfig?: LobbyConfig }
   ): Promise<PvpCreateOrJoinResponse> {
+    const body = opts?.lobbyConfig
+      ? { displayName, lobbyConfig: opts.lobbyConfig }
+      : displayName
+        ? { displayName }
+        : {};
     return pvpRequest<PvpCreateOrJoinResponse>('/pvp/rooms', {
       method: 'POST',
-      body: displayName ? { displayName } : {},
+      body,
       baseUrl: opts?.baseUrl,
       fetchImpl: opts?.fetchImpl
     });
