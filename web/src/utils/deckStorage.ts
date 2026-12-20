@@ -32,6 +32,14 @@ export function normalizeMode(value: unknown): ActiveMode {
   return value === 'STANDARD' ? 'STANDARD' : 'GACHA';
 }
 
+/**
+ * Toggles an active mode between GACHA and STANDARD. Used by the Profile
+ * mode-switcher UI; the display flips to the new mode regardless of input.
+ */
+export function switchMode(current: ActiveMode): ActiveMode {
+  return current === 'STANDARD' ? 'GACHA' : 'STANDARD';
+}
+
 export interface DeckCopyViolation {
   name: string;
   canonicalName: string;
