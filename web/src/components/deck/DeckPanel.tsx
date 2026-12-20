@@ -28,6 +28,7 @@ interface Props {
   onRename: (name: string) => void;
   onInspect: (card: CardDefinition) => void;
   onExportText: () => void;
+  canAddCard?: (card: CardDefinition) => boolean;
 }
 
 export const DeckPanel: React.FC<Props> = ({
@@ -49,7 +50,8 @@ export const DeckPanel: React.FC<Props> = ({
   onSaveClick,
   onRename,
   onInspect,
-  onExportText
+  onExportText,
+  canAddCard
 }) => {
   const [isTestDrawOpen, setIsTestDrawOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'cards' | 'stats'>('cards');
@@ -275,6 +277,7 @@ export const DeckPanel: React.FC<Props> = ({
                 onDecrement={onDecrement}
                 onRemoveAll={onRemoveAll}
                 onInspect={onInspect}
+                canAddCard={canAddCard}
               />
             ))
           ) : (

@@ -11,6 +11,7 @@ interface Props {
   onDecrement: (card: CardDefinition) => void;
   onRemoveAll: (card: CardDefinition) => void;
   onInspect: (card: CardDefinition) => void;
+  canAddCard?: (card: CardDefinition) => boolean;
 }
 
 const CIV_BORDER: Record<string, string> = {
@@ -28,11 +29,13 @@ export const DeckCardItem: React.FC<Props> = ({
   onIncrement,
   onDecrement,
   onRemoveAll,
-  onInspect
+  onInspect,
+  canAddCard
 }) => {
   const effectiveCanonicalCount = canonicalCount ?? count;
   const hasMixedPrintings = effectiveCanonicalCount > count;
   const isOverLimit = effectiveCanonicalCount > 4;
+  const isAddDisabled = canAddCard ? !canAddCard(card) : false;
   const primaryCiv = card.civilizations[0] || 'Fire';
   const borderClass = CIV_BORDER[primaryCiv] || CIV_BORDER.Fire;
 
@@ -105,12 +108,14 @@ export const DeckCardItem: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onIncrement(card)}
-          disabled={effectiveCanonicalCount >= 4}
+          disabled={effectiveCanonicalCount >= 4 || isAddDisabled}
           className="p-1 rounded bg-slate-800/80 hover:bg-amber-500 hover:text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed text-slate-300 transition-colors cursor-pointer"
           title={
-            effectiveCanonicalCount >= 4
-              ? `Max 4 copies per card name allowed (${effectiveCanonicalCount}/4 across printings)`
-              : 'Add 1 copy'
+            isAddDisabled
+              ? 'Card not in your Gacha collection'
+              : effectiveCanonicalCount >= 4
+                ? `Max 4 copies per card name allowed (${effectiveCanonicalCount}/4 across printings)`
+                : 'Add 1 copy'
           }
         >
           <Plus className="w-3 h-3" />
