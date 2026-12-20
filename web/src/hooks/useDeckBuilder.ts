@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { CardDefinition, Deck, DeckItem } from '../types/card';
-import type { ActiveMode } from '../types/profile';
-import { getRegisteredCardCatalog, type CardCatalog } from '../data/cardCatalogCore';
+import type { CardDefinition, Deck, DeckItem } from '../types/card.ts';
+import type { ActiveMode } from '../types/profile.ts';
+import { getRegisteredCardCatalog, type CardCatalog } from '../data/cardCatalogCore.ts';
 import {
   loadSavedDecks,
   saveDeckToList,
@@ -17,8 +17,8 @@ import {
   getSavedDecksStorageKey,
   normalizeMode,
   type DeckLegalityResult
-} from '../utils/deckStorage';
-import { persistDeckToServer, deleteDeckFromServer } from '../utils/deckSync';
+} from '../utils/deckStorage.ts';
+import { persistDeckToServer, deleteDeckFromServer } from '../utils/deckSync.ts';
 
 /**
  * Rehydrates a deck object loaded from JSON / localStorage, ensuring that all

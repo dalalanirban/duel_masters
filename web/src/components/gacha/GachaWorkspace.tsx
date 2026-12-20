@@ -24,16 +24,6 @@ const LABEL_CLASS =
 const INPUT_CLASS =
   'w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60';
 
-// Preset deck ids offered as the `DECK` starter choice. Kept in one place so
-// the UI and the claim payload stay in sync.
-const STARTER_DECK_IDS = [
-  'preset-shobu-beatdown',
-  'preset-kokujo-control',
-  'preset-hakuoh-stall',
-  'preset-hydrooze-control',
-  'preset-soul-phoenix-ramp'
-];
-
 const SET_OPTIONS = (setsData as { id: string; fullName: string }[]).map((s) => ({
   id: s.id,
   name: s.fullName
