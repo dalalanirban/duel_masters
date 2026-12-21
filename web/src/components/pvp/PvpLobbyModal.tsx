@@ -14,12 +14,17 @@ import {
   X
 } from 'lucide-react';
 import type { Deck } from '../../types/card.ts';
+import type { ActiveMode } from '../../types/profile.ts';
+import type { LobbyConfig } from '../../types/lobby.ts';
 import type { ConnectionStatus } from '../../engine/transport.ts';
 import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../utils/deckStorage.ts';
 import type {
   PvpRoomViewPayload,
   StoredPvpSession
 } from '../../utils/pvpClient.ts';
+import { isStandardLobby } from '../../types/lobby';
+import { lobbyDeckEligibility } from '../../types/lobbyEligibility';
+import { createLobbyConfig } from '../../types/lobby';
 
 export interface PvpLobbyModalProps {
   isOpen: boolean;
@@ -34,6 +39,9 @@ export interface PvpLobbyModalProps {
   connectionStatus: ConnectionStatus;
   errorMessage: string | null;
   isBusy: boolean;
+  lobbyConfig?: LobbyConfig;
+  activeMode?: ActiveMode;
+  onToggleAllowGachaDecksInStandard?: (allowed: boolean) => void;
   onCreateRoom: (displayName: string) => Promise<void>;
   onJoinRoom: (roomCode: string, displayName: string) => Promise<void>;
   onReconnectStored: () => Promise<void>;
@@ -55,6 +63,9 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
   connectionStatus,
   errorMessage,
   isBusy,
+  lobbyConfig,
+  activeMode,
+  onToggleAllowGachaDecksInStandard,
   onCreateRoom,
   onJoinRoom,
   onReconnectStored,
@@ -110,6 +121,12 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
   if (!isOpen) return null;
 
   const selectedDeck = legalDecks.find((d) => d.id === selectedDeckId) ?? legalDecks[0] ?? null;
+
+  const effectiveLobbyConfig = lobbyConfig ?? createLobbyConfig(activeMode ?? activeDeck.mode);
+  const eligibility = lobbyDeckEligibility(effectiveLobbyConfig, selectedDeck);
+  const allowGachaDecks = isStandardLobby(effectiveLobbyConfig)
+    ? effectiveLobbyConfig.allowGachaDecksInStandard
+    : false;
 
   const handleCopy = (kind: 'code' | 'link', text: string) => {
     void navigator.clipboard?.writeText(text);
@@ -454,7 +471,36 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                     {deck.name} (40 cards)
                   </option>
                 ))}
-              </select>
+               </select>
+
+              {/* Standard-only toggle: permit Gacha decks in a Standard room */}
+              {isStandardLobby(effectiveLobbyConfig) && (
+                <label
+                  data-testid="pvp-allow-gacha-toggle"
+                  className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={allowGachaDecks}
+                    onChange={(e) =>
+                      onToggleAllowGachaDecksInStandard?.(e.target.checked)
+                    }
+                    className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40"
+                  />
+                  <span>Allow Gacha decks in this Standard room</span>
+                </label>
+              )}
+
+              {/* Eligibility gate: block Ready with a reason when the deck cannot play in this lobby */}
+              {!eligibility.eligible && (
+                <p
+                  role="alert"
+                  data-testid="pvp-eligibility-reason"
+                  className="text-[11px] text-rose-300/90 bg-rose-500/10 border border-rose-500/40 rounded-xl px-3 py-2"
+                >
+                  {eligibility.reason}
+                </p>
+              )}
             </div>
 
             {/* Footer Controls */}
@@ -483,7 +529,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 <button
                   type="button"
                   data-testid="pvp-ready-btn"
-                  disabled={isBusy || !selectedDeck}
+                  disabled={isBusy || !selectedDeck || !eligibility.eligible}
                   onClick={() => selectedDeck && void onSetReady(selectedDeck, true)}
                   className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-cinzel font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
                 >

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } fr
 import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History, Users, Flag } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
 import type { Deck, CardDefinition } from '../../types/card';
+import { createLobbyConfig } from '../../types/lobby';
 import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
 import { initializeGame } from '../../engine/state';
 import {
@@ -3011,7 +3012,9 @@ export const DuelArena: React.FC<DuelArenaProps> = (props) => {
       setPvpBusy(true);
       setPvpError(null);
       try {
-        const res = await pvpApi.createRoom(displayName);
+        const res = await pvpApi.createRoom(displayName, {
+          lobbyConfig: createLobbyConfig(props.activeDeck.mode)
+        });
         const session: StoredPvpSession = {
           roomCode: res.roomCode,
           seat: res.seat,
