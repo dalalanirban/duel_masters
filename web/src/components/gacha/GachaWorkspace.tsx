@@ -29,10 +29,13 @@ const SET_OPTIONS = (setsData as { id: string; fullName: string }[]).map((s) => 
   name: s.fullName
 }));
 
-export const GachaWorkspace: React.FC = () => {
-  const [profile, setProfile] = useState<GachaProfile | null>(null);
-  const [collection, setCollection] = useState<GachaCollection | null>(null);
-  const [loading, setLoading] = useState(true);
+export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collection?: GachaCollection | null }> = ({
+  profile: profileProp,
+  collection: collectionProp
+}) => {
+  const [profile, setProfile] = useState<GachaProfile | null>(profileProp ?? null);
+  const [collection, setCollection] = useState<GachaCollection | null>(collectionProp ?? null);
+  const [loading, setLoading] = useState(!(profileProp && collectionProp));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,6 +46,14 @@ export const GachaWorkspace: React.FC = () => {
   );
 
   const refresh = useCallback(async () => {
+    // If a parent supplied shared state, adopt it instead of double-fetching.
+    if (profileProp && collectionProp) {
+      setProfile(profileProp);
+      setCollection(collectionProp);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const state = await api.fetchGachaState();
       setProfile(state.profile);
@@ -53,7 +64,7 @@ export const GachaWorkspace: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [profileProp, collectionProp]);
 
   useEffect(() => {
     void refresh();
@@ -309,3 +320,5 @@ export const GachaWorkspace: React.FC = () => {
     </div>
   );
 };
+
+export default GachaWorkspace;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User } from 'lucide-react';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User, Sparkles } from 'lucide-react';
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
@@ -11,18 +11,21 @@ import { AuthGate } from './components/profile/AuthGate';
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
 const loadProfilePage = () => import('./components/profile/ProfilePage');
+const loadGachaTab = () => import('./components/gacha/GachaTab');
 
 const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
 const LazyProfilePage = React.lazy(loadProfilePage);
+const LazyGachaTab = React.lazy(loadGachaTab);
 
-type ActiveTab = 'explorer' | 'duel' | 'profile';
+type ActiveTab = 'explorer' | 'duel' | 'profile' | 'gacha';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
   if (tab === 'duel' || params.has('room')) return 'duel';
+  if (tab === 'gacha') return 'gacha';
   if (tab === 'matchHistory') return 'profile';
   if (tab === 'profile') return 'profile';
   return 'explorer';
@@ -46,6 +49,8 @@ function preloadTabChunk(tab: ActiveTab): void {
       ? loadDuelArena()
       : tab === 'profile'
         ? loadProfilePage()
+        : tab === 'gacha'
+          ? loadGachaTab()
           : loadExplorerWorkspace();
   void loader.catch(() => {});
 }
@@ -108,6 +113,19 @@ const ProfileLoadingSkeleton: React.FC = () => (
       ))}
     </div>
     <div className="h-32 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
+  </div>
+);
+
+const GachaLoadingSkeleton: React.FC = () => (
+  <div
+    data-testid="gacha-loading-skeleton"
+    className="flex flex-col gap-4 animate-pulse max-w-6xl mx-auto w-full"
+  >
+    <div className="h-32 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="h-80 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
+      <div className="h-80 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
+    </div>
   </div>
 );
 
@@ -273,6 +291,19 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
             </Suspense>
           </ChunkErrorBoundary>
         )}
+
+        {activeTab === 'gacha' && (
+          <ChunkErrorBoundary
+            key={`gacha-${tabRetryKey}`}
+            label="Gacha"
+            fullViewport={false}
+            onRetry={onRetryTab}
+          >
+            <Suspense fallback={<GachaLoadingSkeleton />}>
+              <LazyGachaTab />
+            </Suspense>
+          </ChunkErrorBoundary>
+        )}
       </main>
     </>
   );
@@ -392,6 +423,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <User className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden lg:inline">Player Profile</span>
           <span className="lg:hidden">Profile</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab('gacha')}
+          className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
+            activeTab === 'gacha'
+              ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden lg:inline">Gacha</span>
+          <span className="lg:hidden">Gacha</span>
         </button>
       </nav>
 

@@ -84,5 +84,6 @@ export const GachaDeckManager: React.FC<Props> = ({ collection }) => {
   );
 };
 
+export default GachaDeckManager;
 export { LABEL_CLASS };
 export type { CardDefinition };
