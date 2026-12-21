@@ -1,6 +1,6 @@
 import type { LobbyConfig } from './lobby.ts';
 import type { Deck } from './card.ts';
-import { isStandardLobby, isGachaLobby } from './lobby.ts';
+import { isGachaLobby } from './lobby.ts';
 
 /**
  * Client-side eligibility check for pairing a deck with a lobby.
