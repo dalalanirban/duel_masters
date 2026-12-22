@@ -101,16 +101,14 @@ export function useDeckBuilder(catalog: CardCatalog) {
           )
           .filter(Boolean) as Deck[];
 
-        // Merge server-loaded custom decks with locally available presets.
-        const merged = [
-          ...serverDecks,
-          ...presetDecks.filter((p) => !serverDecks.some((d) => d.id === p.id))
-        ];
-
-        setSavedDecks(merged);
+        // Server-saved decks are authoritative for "My Saved Decks". Presets are
+        // a separate local catalog and are NOT folded into savedDecks, so the
+        // same five starter decks are not shown in both the Saved Decks and
+        // Starter Presets sections.
+        setSavedDecks(serverDecks);
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(merged));
+            localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(serverDecks));
           }
         } catch (e) {
           console.error('Failed to persist loaded decks to localStorage', e);
