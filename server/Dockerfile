@@ -14,13 +14,13 @@ RUN cd server && npm install --no-audit --no-fund
 
 # Copy server source and shared pure-TS engine + card dataset
 COPY server/ ./server/
-COPY web/src/engine/ ./web/src/engine/
-COPY web/src/types/ ./web/src/types/
-COPY web/src/utils/deckStorage.ts ./web/src/utils/deckStorage.ts
-COPY web/src/data/cardCatalogCore.ts ./web/src/data/cardCatalogCore.ts
-COPY web/src/data/presetRecipes.ts ./web/src/data/presetRecipes.ts
-COPY web/src/data/all_cards.json ./web/src/data/all_cards.json
-COPY web/src/data/sets.json ./web/src/data/sets.json
+COPY packages/domain/engine/ ./packages/domain/engine/
+COPY packages/domain/types/ ./packages/domain/types/
+COPY packages/domain/deckStorage.ts ./packages/domain/deckStorage.ts
+COPY packages/domain/data/cardCatalogCore.ts ./packages/domain/data/cardCatalogCore.ts
+COPY packages/domain/data/presetRecipes.ts ./packages/domain/data/presetRecipes.ts
+COPY packages/domain/data/all_cards.json ./packages/domain/data/all_cards.json
+COPY packages/domain/data/sets.json ./packages/domain/data/sets.json
 
 RUN npm --prefix server run build
 

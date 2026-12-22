@@ -1,27 +1,27 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_LIST } from '../../data/cardLoader.ts';
-import { initializeGame, createCardInstance, createShieldInstance } from '../../engine/state.ts';
-import { step } from '../../engine/reducer.ts';
+import { CARD_LIST } from '../../../../packages/domain/data/cardLoader.ts';
+import { initializeGame, createCardInstance, createShieldInstance } from '../../../../packages/domain/engine/state.ts';
+import { step } from '../../../../packages/domain/engine/reducer.ts';
 import {
   canActivateTapAbility,
   getAvailableTapAbilities,
   getGrantedTapAbilities
-} from '../../engine/tapAbilities.ts';
+} from '../../../../packages/domain/engine/tapAbilities.ts';
 import {
   canOpponentTapCreature,
   getSpellTargetRequirement
-} from '../../engine/targeting.ts';
+} from '../../../../packages/domain/engine/targeting.ts';
 import {
   canBeBlockedBy,
   canCreatureAttack,
   hasCreatureBlocker,
   isCreatureUnblockable
-} from '../../engine/continuous.ts';
-import { isCreatureMandatoryAttacker } from '../../engine/cardUtils.ts';
-import { hasMandatoryAttackers } from '../../engine/combat.ts';
-import { castSpell } from '../../engine/spells.ts';
-import { destroyCreature } from '../../engine/boardRemoval.ts';
+} from '../../../../packages/domain/engine/continuous.ts';
+import { isCreatureMandatoryAttacker } from '../../../../packages/domain/engine/cardUtils.ts';
+import { hasMandatoryAttackers } from '../../../../packages/domain/engine/combat.ts';
+import { castSpell } from '../../../../packages/domain/engine/spells.ts';
+import { destroyCreature } from '../../../../packages/domain/engine/boardRemoval.ts';
 import {
   formatSyntheticOptionLabel,
   getOptionBadgeText,

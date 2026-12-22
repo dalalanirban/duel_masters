@@ -1,16 +1,16 @@
 import React from 'react';
-import type { CardDefinition, Civilization, Deck } from '../../types/card';
-import type { CreatureInstance, GameState, PlayerId } from '../../engine/types';
-import { isSurvivor, getSurvivorSharedAbilities } from '../../engine/effects';
+import type { CardDefinition, Civilization, Deck } from '@duel-masters/types/card';
+import type { CreatureInstance, GameState, PlayerId } from '@duel-masters/engine/types';
+import { isSurvivor, getSurvivorSharedAbilities } from '@duel-masters/engine/effects';
 import {
   getCreatureBreakerCount,
   hasCreatureBlocker,
   hasCreatureSlayer,
   hasCreatureSpeedAttacker,
   isCreatureUnblockable
-} from '../../engine/continuous';
-import { getAvailableTapAbilities } from '../../engine/tapAbilities';
-import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
+} from '@duel-masters/engine/continuous';
+import { getAvailableTapAbilities } from '@duel-masters/engine/tapAbilities';
+import { isCreatureMandatoryAttacker } from '@duel-masters/engine/cardUtils';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import {
   User,
@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { PlayerClockBadge } from './PlayerClockBadge.tsx';
 import { RANDOM_AI_DECK_OPTION_VALUE } from './interactionUiHelpers';
-import type { ConnectionStatus } from '../../engine/transport';
+import type { ConnectionStatus } from '@duel-masters/engine/transport';
 
 export interface CardInspectorPaneProps {
   inspectedCard: CardDefinition | null;

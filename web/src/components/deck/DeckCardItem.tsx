@@ -1,5 +1,5 @@
 import React from 'react';
-import { CardDefinition } from '../../types/card';
+import { CardDefinition } from '@duel-masters/types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import { Plus, Minus, Trash2 } from 'lucide-react';
 

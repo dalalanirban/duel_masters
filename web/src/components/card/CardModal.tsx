@@ -1,6 +1,6 @@
 import React from 'react';
-import type { CardDefinition, SetDefinition } from '../../types/card';
-import { getRegisteredCardCatalog } from '../../data/cardCatalogCore';
+import type { CardDefinition, SetDefinition } from '@duel-masters/types/card';
+import { getRegisteredCardCatalog } from '@duel-masters/data/cardCatalogCore';
 import { X, Plus, Minus, Info, Sparkles } from 'lucide-react';
 
 interface Props {

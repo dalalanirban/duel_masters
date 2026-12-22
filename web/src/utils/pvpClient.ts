@@ -1,6 +1,6 @@
-import type { Deck } from '../types/card.ts';
-import type { GameAction, GameState, PlayerId } from '../engine/types.ts';
-import type { ConnectionStatus, MatchTransport } from '../engine/transport.ts';
+import type { Deck } from '@duel-masters/types/card.ts';
+import type { GameAction, GameState, PlayerId } from '@duel-masters/engine/types.ts';
+import type { ConnectionStatus, MatchTransport } from '@duel-masters/engine/transport.ts';
 import { ApiError, getApiBaseUrl } from './apiClient.ts';
 
 export const PVP_SESSION_STORAGE_KEY = 'dm_pvp_session_v1';

@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import allCardsData from '../data/all_cards.json' with { type: 'json' };
-import setsData from '../data/sets.json' with { type: 'json' };
-import { buildCardCatalog } from '../data/cardCatalogCore.ts';
+import allCardsData from '../../../packages/domain/data/all_cards.json' with { type: 'json' };
+import setsData from '../../../packages/domain/data/sets.json' with { type: 'json' };
+import { buildCardCatalog } from '../../../packages/domain/data/cardCatalogCore.ts';
 import {
   clearStoredPvpSession,
   createSseMatchTransport,

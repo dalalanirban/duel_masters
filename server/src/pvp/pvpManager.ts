@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { initializeGame } from '../../../web/src/engine/state.ts';
-import { step } from '../../../web/src/engine/reducer.ts';
-import { canSeatDispatchAction } from '../../../web/src/engine/interactionHelpers.ts';
-import { maskStateForSeat } from '../../../web/src/engine/networkMask.ts';
-import type { GameAction, GameState, PlayerId } from '../../../web/src/engine/types.ts';
+import { initializeGame } from '@duel-masters/engine/state.ts';
+import { step } from '@duel-masters/engine/reducer.ts';
+import { canSeatDispatchAction } from '@duel-masters/engine/interactionHelpers.ts';
+import { maskStateForSeat } from '@duel-masters/engine/networkMask.ts';
+import type { GameAction, GameState, PlayerId } from '@duel-masters/engine/types.ts';
 import { ValidationError } from '../security/validation.ts';
 import { validateAndHydratePvpDeck } from './deckValidator.ts';
 import type {

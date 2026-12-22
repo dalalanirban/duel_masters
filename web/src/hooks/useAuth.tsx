@@ -8,7 +8,7 @@ import {
   type ReactNode
 } from 'react';
 import { ApiError, api, getAuthToken, setAuthToken } from '../utils/apiClient.ts';
-import type { Player, PlayerStats } from '../types/profile.ts';
+import type { AvatarId, Player, PlayerStats } from '../types/profile.ts';
 
 export type AuthStatus = 'loading' | 'authed' | 'guest';
 
@@ -21,13 +21,13 @@ export interface AuthContextValue {
     username: string,
     password: string,
     displayName?: string,
-    avatarId?: string,
+    avatarId?: AvatarId,
     email?: string
   ): Promise<void>;
   logout(): void;
   updateProfile(
     displayName: string,
-    avatarId: string,
+    avatarId: AvatarId,
     favoriteCard?: string | null,
     email?: string,
   ): Promise<void>;
@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       username: string,
       password: string,
       displayName?: string,
-      avatarId?: string,
+      avatarId?: AvatarId,
       email?: string
     ): Promise<void> => {
       const res = await api.register({ username, password, displayName, avatarId, email });
@@ -128,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
   const updateProfile = useCallback(
     async (
       displayName: string,
-      avatarId: string,
+      avatarId: AvatarId,
       favoriteCard?: string | null,
       email?: string,
     ): Promise<void> => {

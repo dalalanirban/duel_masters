@@ -10,8 +10,8 @@ import {
   Swords
 } from 'lucide-react';
 import { m } from 'motion/react';
-import type { CreatureInstance, GameState, PlayerId, Phase, PlayerState } from '../../engine/types';
-import type { CardDefinition } from '../../types/card';
+import type { CreatureInstance, GameState, PlayerId, Phase, PlayerState } from '@duel-masters/engine/types';
+import type { CardDefinition } from '@duel-masters/types/card';
 import type { PresentationEvent } from '../../presentation/types.ts';
 import {
   getCreatureEffectivePower,
@@ -23,9 +23,9 @@ import {
   canCreatureAttackUntapped,
   canCreatureBeAttackedBy,
   isCreatureSummoningSick
-} from '../../engine/combat';
-import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
-import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
+} from '@duel-masters/engine/combat';
+import { canActivateTapAbility, getAvailableTapAbilities } from '@duel-masters/engine/tapAbilities';
+import { isCreatureMandatoryAttacker } from '@duel-masters/engine/cardUtils';
 
 interface BattleZoneViewProps {
   battleZone: CreatureInstance[];

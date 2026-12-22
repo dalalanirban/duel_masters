@@ -13,9 +13,9 @@ import {
   WifiOff,
   X
 } from 'lucide-react';
-import type { Deck } from '../../types/card.ts';
-import type { ConnectionStatus } from '../../engine/transport.ts';
-import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../utils/deckStorage.ts';
+import type { Deck } from '@duel-masters/types/card.ts';
+import type { ConnectionStatus } from '@duel-masters/engine/transport.ts';
+import { LEGAL_DECK_SIZE, validateDeckLegality } from '@duel-masters/deckStorage.ts';
 import type {
   PvpRoomViewPayload,
   StoredPvpSession

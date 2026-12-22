@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { CardDefinition, Deck, DeckItem } from '../../types/card';
+import { CardDefinition, Deck, DeckItem } from '@duel-masters/types/card';
 import { DeckCardItem } from './DeckCardItem';
 import { ManaCurve } from './ManaCurve';
 import { CivBreakdown } from './CivBreakdown';
 import { TestDrawModal } from './TestDrawModal';
-import { getRegisteredCardCatalog } from '../../data/cardCatalogCore';
-import { getCanonicalCardName, type DeckCopyViolation } from '../../utils/deckStorage';
+import { getRegisteredCardCatalog } from '@duel-masters/data/cardCatalogCore';
+import { getCanonicalCardName, type DeckCopyViolation } from '@duel-masters/deckStorage';
 import { Play, RotateCcw, Download, Sparkles, CheckCircle2, AlertTriangle, Layers, Save, Trash2 } from 'lucide-react';
 
 interface Props {

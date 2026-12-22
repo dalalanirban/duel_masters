@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
 import { InMemoryDuelResultStore, InMemoryPlayerStore } from '../src/store/memoryStore.ts';
-import { InMemoryDeckStore } from '../src/store/memoryStore.ts';
+import { InMemoryDeckStore, InMemoryPresetDeckStore } from '../src/store/memoryStore.ts';
 import { OtpStore } from '../src/security/otpStore.ts';
 import { NoOpEmailSender } from '../src/mail/emailSender.ts';
 import { PvpRoomManager } from '../src/pvp/pvpManager.ts';
@@ -16,9 +16,10 @@ async function withTestApp(fn) {
   const otpStore = new OtpStore();
   const emailSender = new NoOpEmailSender();
   const decks = new InMemoryDeckStore();
+  const presets = new InMemoryPresetDeckStore();
   const pvpManager = new PvpRoomManager(new MemoryPvpRoomStore());
   const server = createAppServer({
-    services: { players, results, decks, jwt, emailSender, otpStore },
+    services: { players, results, decks, presets, jwt, emailSender, otpStore },
     pvpManager,
     corsAllowedOrigins: ['http://localhost:3000'],
     pbkdf2Iterations: 1000,
@@ -231,6 +232,66 @@ describe('REST endpoint parity with Kotlin backend (RoutesTest.kt)', () => {
       assert.equal(rJson.rankings.length, 2);
       assert.equal(rJson.rankings[0].username, 'alice');
       assert.equal(rJson.rankings[1].username, 'bob');
+    });
+  });
+
+  it('shared decks are global while custom decks stay profile-scoped', async () => {
+    await withTestApp(async ({ baseUrl, register }) => {
+      const aliceToken = await register('alice');
+      const bobToken = await register('bob');
+
+      // Alice saves a custom deck (profile-scoped).
+      await fetch(`${baseUrl}/api/me/decks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aliceToken}` },
+        body: JSON.stringify({ name: 'Alice Custom', data: JSON.stringify({ cards: ['a'] }) })
+      });
+
+      // Bob saves a different custom deck (profile-scoped).
+      await fetch(`${baseUrl}/api/me/decks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bobToken}` },
+        body: JSON.stringify({ name: 'Bob Custom', data: JSON.stringify({ cards: ['b'] }) })
+      });
+
+      // A shared deck is written via the shared catalog endpoint (no auth).
+      await fetch(`${baseUrl}/api/decks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Global Preset', data: JSON.stringify({ cards: ['shared'] }) })
+      });
+
+      // GET /api/decks returns shared decks to everyone.
+      const aliceShared = await fetch(`${baseUrl}/api/decks`, {
+        headers: { Authorization: `Bearer ${aliceToken}` }
+      });
+      const aliceSharedJson = await aliceShared.json();
+      assert.equal(aliceSharedJson.decks.length, 1);
+      assert.equal(aliceSharedJson.decks[0].name, 'Global Preset');
+
+      // Alice's list() only sees her own custom deck, not Bob's.
+      const aliceList = await fetch(`${baseUrl}/api/me/decks`, {
+        headers: { Authorization: `Bearer ${aliceToken}` }
+      });
+      const aliceListJson = await aliceList.json();
+      assert.equal(aliceListJson.decks.length, 1);
+      assert.equal(aliceListJson.decks[0].name, 'Alice Custom');
+
+      // Bob's list() only sees his own custom deck.
+      const bobList = await fetch(`${baseUrl}/api/me/decks`, {
+        headers: { Authorization: `Bearer ${bobToken}` }
+      });
+      const bobListJson = await bobList.json();
+      assert.equal(bobListJson.decks.length, 1);
+      assert.equal(bobListJson.decks[0].name, 'Bob Custom');
+
+      // Deleting Bob's custom deck by Alice returns 404 (not her deck).
+      const bobId = bobListJson.decks[0].id;
+      const aliceDelete = await fetch(`${baseUrl}/api/me/decks/${bobId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${aliceToken}` }
+      });
+      assert.equal(aliceDelete.status, 404);
     });
   });
 

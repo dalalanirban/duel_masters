@@ -1,5 +1,5 @@
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
-import type { Deck, DeckStore } from './deckStore.ts';
+import type { Deck, DeckStore, PresetDeckStore, SharedDeck } from './deckStore.ts';
 
 export class DuplicateUsernameError extends Error {
   constructor() {
@@ -39,4 +39,4 @@ export interface DuelResultStore {
   delete(id: string, playerId: string): Promise<boolean>;
 }
 
-export type { Deck, DeckStore };
+export type { Deck, DeckStore, PresetDeckStore, SharedDeck };

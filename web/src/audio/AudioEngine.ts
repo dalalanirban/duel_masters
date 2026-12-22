@@ -1,5 +1,5 @@
-import type { Civilization } from '../types/card.ts';
-import type { PlayerId } from '../engine/types.ts';
+import type { Civilization } from '@duel-masters/types/card.ts';
+import type { PlayerId } from '@duel-masters/engine/types.ts';
 import type { PresentationBeat } from '../presentation/types.ts';
 import type { UiTickKind } from './audioTypes.ts';
 import { CIVILIZATION_AUDIO_PATCHES } from './civilizationPatches.ts';

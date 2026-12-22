@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
 import { StatsCalculator } from '../stats/statsCalculator.ts';
-import { assertObjectData, type Deck, type DeckStore } from './deckStore.ts';
+import { assertObjectData, type Deck, type DeckStore, type PresetDeckStore, type SharedDeck } from './deckStore.ts';
 import { DuplicateUsernameError, type DuelResultStore, type PlayerStore } from './types.ts';
 
 export class InMemoryDuelResultStore implements DuelResultStore {
@@ -189,6 +189,52 @@ export class InMemoryDeckStore implements DeckStore {
     const idx = this.decks.findIndex((d) => d.id === id && d.playerId === playerId);
     if (idx < 0) return false;
     this.decks.splice(idx, 1);
+    return true;
+  }
+}
+
+export class InMemoryPresetDeckStore implements PresetDeckStore {
+  private readonly sharedDecks: SharedDeck[] = [];
+
+  async list(): Promise<SharedDeck[]> {
+    return this.sharedDecks
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  async save(name: string, data: unknown): Promise<SharedDeck> {
+    assertObjectData(data);
+    const normalized = name.trim();
+    const existingIdx = this.sharedDecks.findIndex(
+      (d) => d.playerId === null && d.name.toLowerCase() === normalized.toLowerCase()
+    );
+    const now = new Date();
+    if (existingIdx >= 0) {
+      const existing = this.sharedDecks[existingIdx];
+      const updated: SharedDeck = {
+        id: existing.id,
+        playerId: null,
+        name: existing.name,
+        data,
+        updatedAt: now
+      };
+      this.sharedDecks[existingIdx] = updated;
+      return updated;
+    }
+    const deck: SharedDeck = {
+      id: randomUUID(),
+      playerId: null,
+      name: normalized,
+      data,
+      updatedAt: now
+    };
+    this.sharedDecks.push(deck);
+    return deck;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const idx = this.sharedDecks.findIndex((d) => d.id === id);
+    if (idx < 0) return false;
+    this.sharedDecks.splice(idx, 1);
     return true;
   }
 }

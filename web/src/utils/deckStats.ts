@@ -1,4 +1,4 @@
-import type { CardDefinition, Civilization, Deck } from '../types/card';
+import type { CardDefinition, Civilization, Deck } from '@duel-masters/types/card';
 
 /** Canonical tie-break order: on equal counts the earlier civilization wins. */
 export const CIVILIZATION_ORDER = ['Light', 'Water', 'Darkness', 'Fire', 'Nature'] as const;

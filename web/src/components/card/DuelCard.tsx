@@ -1,5 +1,5 @@
 import React from 'react';
-import { CardDefinition } from '../../types/card';
+import { CardDefinition } from '@duel-masters/types/card';
 import { Plus, Minus } from 'lucide-react';
 
 interface Props {

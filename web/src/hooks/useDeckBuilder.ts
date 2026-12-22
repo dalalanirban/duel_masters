@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { CardDefinition, Deck, DeckItem } from '../types/card';
-import { getRegisteredCardCatalog, type CardCatalog } from '../data/cardCatalogCore';
+import type { CardDefinition, Deck, DeckItem } from '@duel-masters/types/card';
+import { getRegisteredCardCatalog, type CardCatalog } from '@duel-masters/data/cardCatalogCore';
 import {
   loadSavedDecks,
   saveDeckToList,
@@ -14,8 +14,9 @@ import {
   SAVED_DECKS_STORAGE_KEY,
   ACTIVE_DECK_STORAGE_KEY,
   type DeckLegalityResult
-} from '../utils/deckStorage';
-import { persistDeckToServer, deleteDeckFromServer } from '../utils/deckSync';
+} from '@duel-masters/deckStorage';
+import { saveDeckToServer, discardDeckFromServer } from '../utils/deckSync';
+import { api } from '../utils/apiClient';
 
 /**
  * Rehydrates a deck object loaded from JSON / localStorage, ensuring that all
@@ -83,6 +84,44 @@ export function useDeckBuilder(catalog: CardCatalog) {
   });
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+
+  // Seed saved decks from the server (authoritative) on first mount. Custom
+  // decks are profile-scoped on the backend, so this replaces the stale
+  // localStorage list with the profile's real deck set. Presets are merged in
+  // locally. Any server read failure falls back to the localStorage list.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const shared = await api.fetchSharedDecks();
+        if (cancelled) return;
+        const serverDecks = (shared.decks ?? [])
+          .map((d: { id: string; name: string; data: string }) =>
+            hydrateDeck(JSON.parse(d.data ?? '{}'), cardMap, d.id, d.name)
+          )
+          .filter(Boolean) as Deck[];
+
+        // Server-saved decks are authoritative for "My Saved Decks". Presets are
+        // a separate local catalog and are NOT folded into savedDecks, so the
+        // same five starter decks are not shown in both the Saved Decks and
+        // Starter Presets sections.
+        setSavedDecks(serverDecks);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(serverDecks));
+          }
+        } catch (e) {
+          console.error('Failed to persist loaded decks to localStorage', e);
+        }
+      } catch (e) {
+        console.error('Failed to load decks from server', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardMap, presetDecks]);
 
   // Sync activeDeck to localStorage on change
   useEffect(() => {
@@ -217,7 +256,9 @@ export function useDeckBuilder(catalog: CardCatalog) {
       } catch (e) {
         console.error('Failed to persist deck during saveDeck', e);
       }
-      persistDeckToServer(updatedDeck);
+      void saveDeckToServer(updatedDeck).catch((err) =>
+        console.warn('[profiles] deck persist failed', err)
+      );
       return true;
     },
     [activeDeck, savedDecks]
@@ -272,7 +313,9 @@ export function useDeckBuilder(catalog: CardCatalog) {
       } catch (e) {
         console.error('Failed to persist saved decks on deletion', e);
       }
-      deleteDeckFromServer(deckId);
+      void discardDeckFromServer(deckId).catch((err) =>
+        console.warn('[profiles] deck delete persist failed', err)
+      );
 
       if (activeDeck.id === deckId) {
         const fallbackDeck = presetDecks[0];

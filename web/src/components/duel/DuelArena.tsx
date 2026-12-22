@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History, Users, Flag } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
-import type { Deck, CardDefinition } from '../../types/card';
-import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
-import { initializeGame } from '../../engine/state';
+import type { Deck, CardDefinition } from '@duel-masters/types/card';
+import type { PlayerId, GameState, GameAction, CreatureInstance } from '@duel-masters/engine/types';
+import { initializeGame } from '@duel-masters/engine/state';
 import {
   flipStartingCoin,
   resolveStartingPlayerFromToss,
   type CoinTossOutcome
-} from '../../engine/coinToss';
-import { step } from '../../engine/reducer';
-import { isSeatHuman } from '../../engine/interactionHelpers';
-import type { ConnectionStatus, MatchTransport } from '../../engine/transport';
+} from '@duel-masters/engine/coinToss';
+import { step } from '@duel-masters/engine/reducer';
+import { isSeatHuman } from '@duel-masters/engine/interactionHelpers';
+import type { ConnectionStatus, MatchTransport } from '@duel-masters/engine/transport';
 import {
   clearStoredPvpSession,
   createSseMatchTransport,
@@ -24,29 +24,29 @@ import {
 } from '../../utils/pvpClient.ts';
 import { ApiError } from '../../utils/apiClient.ts';
 import { PvpLobbyModal } from '../pvp/PvpLobbyModal.tsx';
-import { getAiAction } from '../../engine/ai';
+import { getAiAction } from '@duel-masters/engine/ai';
 import {
   canPayManaCost,
   getEffectiveManaCost,
   validateManualManaSelection
-} from '../../engine/mana';
-import { getCardCivilizations, getOpponentId } from '../../engine/cardUtils';
+} from '@duel-masters/engine/mana';
+import { getCardCivilizations, getOpponentId } from '@duel-masters/engine/cardUtils';
 import {
   canSummonCreature,
   isValidEvolutionBait,
   isEvolutionCreature,
   isVortexEvolution,
   findAllValidVortexBaitPairs
-} from '../../engine/evolution';
+} from '@duel-masters/engine/evolution';
 import {
   getCreatureBreakerCount,
   canCreatureAttack,
   getCreatureEffectivePower,
   hasMandatoryAttackers
-} from '../../engine/combat';
-import { getSpellTargetRequirement } from '../../engine/targeting';
-import { canCastSpell } from '../../engine/spells';
-import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
+} from '@duel-masters/engine/combat';
+import { getSpellTargetRequirement } from '@duel-masters/engine/targeting';
+import { canCastSpell } from '@duel-masters/engine/spells';
+import { canActivateTapAbility, getAvailableTapAbilities } from '@duel-masters/engine/tapAbilities';
 import {
   pickRandomOpponentDeck,
   RANDOM_AI_DECK_OPTION_VALUE,
@@ -57,7 +57,7 @@ import {
   getRegisteredCardCatalog,
   getRegisteredCardById,
   validateDeckLegality
-} from '../../data/cardCatalogCore';
+} from '@duel-masters/data/cardCatalogCore';
 import { CardInspectorPane } from './CardInspectorPane';
 import { DuelLogPane } from './DuelLogPane';
 import { ShieldsRow } from './ShieldsRow';

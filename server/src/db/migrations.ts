@@ -53,6 +53,18 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_decks_player_id
       ON decks (player_id);
 
+    CREATE TABLE IF NOT EXISTS shared_decks (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      player_id UUID REFERENCES players(id) ON DELETE CASCADE,
+      name VARCHAR(128) NOT NULL,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (name)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_shared_decks_name
+      ON shared_decks (name);
+
     CREATE TABLE IF NOT EXISTS pvp_rooms (
       code VARCHAR(16) PRIMARY KEY,
       status VARCHAR(24) NOT NULL,

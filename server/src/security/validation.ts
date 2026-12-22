@@ -110,6 +110,22 @@ export const Validation = {
   },
 
   deckData(raw: unknown): unknown {
+    // The web client persists decks as JSON strings (localStorage round-trips,
+    // and the deck builder writes `JSON.stringify(deck)`). Parse a string into
+    // an object so the store's reconciliation and the shared catalog stay
+    // consistent; a bare object is accepted as-is. Reject anything that is not
+    // an object after reconciliation (array, null, or a non-JSON primitive).
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      } catch {
+        // fall through to the assertion below
+      }
+      throw new ValidationError('Deck data must be an object');
+    }
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new ValidationError('Deck data must be an object');
     }

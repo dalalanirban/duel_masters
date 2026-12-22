@@ -1,6 +1,6 @@
 import React from 'react';
-import type { Civilization, CardType, CardFilterOptions, SetDefinition } from '../../types/card';
-import { getRegisteredCardCatalog } from '../../data/cardCatalogCore';
+import type { Civilization, CardType, CardFilterOptions, SetDefinition } from '@duel-masters/types/card';
+import { getRegisteredCardCatalog } from '@duel-masters/data/cardCatalogCore';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import { RaceFilterSelect } from './RaceFilterSelect';
 import {

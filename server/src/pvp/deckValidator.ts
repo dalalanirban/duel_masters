@@ -1,8 +1,8 @@
-import allCardsData from '../../../web/src/data/all_cards.json' with { type: 'json' };
-import setsData from '../../../web/src/data/sets.json' with { type: 'json' };
-import { buildCardCatalog, registerCardCatalog } from '../../../web/src/data/cardCatalogCore.ts';
-import type { CardDefinition, Deck, DeckItem, SetDefinition } from '../../../web/src/types/card.ts';
-import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../../web/src/utils/deckStorage.ts';
+import allCardsData from '@duel-masters/data/all_cards.json' with { type: 'json' };
+import setsData from '@duel-masters/data/sets.json' with { type: 'json' };
+import { buildCardCatalog, registerCardCatalog } from '@duel-masters/data/cardCatalogCore.ts';
+import type { CardDefinition, Deck, DeckItem, SetDefinition } from '@duel-masters/types/card.ts';
+import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../../packages/domain/deckStorage.ts';
 import { ValidationError } from '../security/validation.ts';
 import type { DeckCardCountInput, DeckSubmissionInput } from './pvpTypes.ts';
 

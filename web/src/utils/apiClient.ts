@@ -222,6 +222,11 @@ export const api = {
     return apiRequest<void>(`/me/decks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
+  /** All shared (global) decks — visible to every profile. */
+  fetchSharedDecks(): Promise<ServerDeckListResponse> {
+    return apiRequest<ServerDeckListResponse>('/decks');
+  },
+
   fetchPublicProfile(username: string): Promise<PublicProfileResponse> {
     return apiRequest<PublicProfileResponse>(`/players/${encodeURIComponent(username)}`);
   },

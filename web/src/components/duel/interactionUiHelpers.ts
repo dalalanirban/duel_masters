@@ -4,9 +4,9 @@ import type {
   PlayerId,
   ZoneCardOption,
   ZoneSelectionInteraction
-} from '../../engine/types.ts';
-import type { CardDefinition } from '../../types/card.ts';
-import { isSeatHuman } from '../../engine/interactionHelpers.ts';
+} from '@duel-masters/engine/types.ts';
+import type { CardDefinition } from '@duel-masters/types/card.ts';
+import { isSeatHuman } from '@duel-masters/engine/interactionHelpers.ts';
 
 const RACE_PICKER_ACTION_KINDS = new Set([
   'TAP_CHOOSE_RACE',
