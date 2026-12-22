@@ -1,5 +1,5 @@
-import type { Deck } from '../../../web/src/types/card.ts';
-import type { GameAction, GameState, PlayerId } from '../../../web/src/engine/types.ts';
+import type { Deck } from '@duel-masters/types/card.ts';
+import type { GameAction, GameState, PlayerId } from '@duel-masters/engine/types.ts';
 
 export type RoomStatus = 'WAITING_FOR_PLAYER' | 'DECK_SELECT' | 'IN_PROGRESS' | 'FINISHED';
 

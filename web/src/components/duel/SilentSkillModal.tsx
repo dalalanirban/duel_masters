@@ -1,7 +1,7 @@
 import React from 'react';
 import { Eye, Moon, RefreshCw, Sparkles } from 'lucide-react';
-import type { CardDefinition } from '../../types/card';
-import type { SilentSkillChoiceInteraction } from '../../engine/types';
+import type { CardDefinition } from '@duel-masters/types/card';
+import type { SilentSkillChoiceInteraction } from '@duel-masters/engine/types';
 
 interface SilentSkillModalProps {
   isOpen: boolean;

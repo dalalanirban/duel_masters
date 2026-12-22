@@ -1,4 +1,4 @@
-import type { Deck } from '../types/card';
+import type { Deck } from './types/card';
 
 export const SAVED_DECKS_STORAGE_KEY = 'dm_saved_decks_v1';
 export const ACTIVE_DECK_STORAGE_KEY = 'dm_active_deck_v1';

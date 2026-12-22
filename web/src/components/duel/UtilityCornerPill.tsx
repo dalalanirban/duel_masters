@@ -13,7 +13,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import type { VisualMode } from '../../presentation/types.ts';
-import type { ConnectionStatus } from '../../engine/transport.ts';
+import type { ConnectionStatus } from '@duel-masters/engine/transport.ts';
 
 export interface UtilityCornerPillProps {
   visualMode: VisualMode;

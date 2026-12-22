@@ -1,8 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Sparkles, Undo2, ChevronDown, ChevronUp } from 'lucide-react';
 import { m } from 'motion/react';
-import type { ManaCardInstance, Phase, PlayerId } from '../../engine/types';
-import type { CardDefinition, Civilization } from '../../types/card';
+import type { ManaCardInstance, Phase, PlayerId } from '@duel-masters/engine/types';
+import type { CardDefinition, Civilization } from '@duel-masters/types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon.tsx';
 
 export interface ManaZoneViewProps {

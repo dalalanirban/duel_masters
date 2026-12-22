@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
-import { assertObjectData, type Deck, type DeckStore } from './deckStore.ts';
+import { assertObjectData, serializeDeckData, type Deck, type DeckStore, type PresetDeckStore, type SharedDeck } from './deckStore.ts';
 import { DuplicateUsernameError, type DuelResultStore, type PlayerStore } from './types.ts';
 
 const PG_UNIQUE_VIOLATION = '23505';
@@ -329,4 +329,53 @@ function mapDeckRow(row: Record<string, unknown>): Deck {
     data: row.data ?? null,
     updatedAt: row.updated_at instanceof Date ? row.updated_at : new Date(String(row.updated_at))
   };
+}
+
+function mapSharedDeckRow(row: Record<string, unknown>): SharedDeck {
+  return {
+    id: String(row.id),
+    playerId: null,
+    name: String(row.name),
+    data: row.data ?? null,
+    updatedAt: row.updated_at instanceof Date ? row.updated_at : new Date(String(row.updated_at))
+  };
+}
+
+export class PgPresetDeckStore implements PresetDeckStore {
+  private readonly pool: Pool;
+
+  constructor(pool: Pool) {
+    this.pool = pool;
+  }
+
+  async list(): Promise<SharedDeck[]> {
+    const res = await this.pool.query(
+      `SELECT id, player_id, name, data, updated_at
+        FROM shared_decks
+        ORDER BY updated_at DESC`,
+    );
+    return res.rows.map(mapSharedDeckRow);
+  }
+
+  async save(name: string, data: unknown): Promise<SharedDeck> {
+    assertObjectData(data);
+    const normalized = name.trim();
+    const res = await this.pool.query(
+      `INSERT INTO shared_decks (player_id, name, data)
+       VALUES (NULL, $1, $2::jsonb)
+       ON CONFLICT (name) DO UPDATE
+         SET data = EXCLUDED.data, updated_at = NOW()
+       RETURNING id, player_id, name, data, updated_at`,
+      [normalized, serializeDeckData(data)]
+    );
+    return mapSharedDeckRow(res.rows[0]);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'DELETE FROM shared_decks WHERE id = $1::uuid',
+      [id]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
 }

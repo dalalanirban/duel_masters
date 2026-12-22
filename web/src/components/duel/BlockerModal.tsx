@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Shield, Swords, ShieldCheck, X, Clock, Eye, Maximize2 } from 'lucide-react';
-import type { GameState, BlockerChoiceInteraction } from '../../engine/types';
-import { getCreatureEffectivePower } from '../../engine/combat';
+import type { GameState, BlockerChoiceInteraction } from '@duel-masters/engine/types';
+import { getCreatureEffectivePower } from '@duel-masters/engine/combat';
 
 interface BlockerModalProps {
   isOpen: boolean;

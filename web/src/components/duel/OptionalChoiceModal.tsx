@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, Check, X, HelpCircle, Eye, Maximize2 } from 'lucide-react';
-import type { CardDefinition } from '../../types/card';
+import type { CardDefinition } from '@duel-masters/types/card';
 
 interface OptionalChoiceModalProps {
   isOpen: boolean;

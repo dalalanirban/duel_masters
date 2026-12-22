@@ -15,7 +15,7 @@ export {
   MAX_COPIES_PER_CANONICAL_NAME,
   type DeckCopyViolation,
   type DeckLegalityResult
-} from '../utils/deckStorage.ts';
+} from '../deckStorage.ts';
 
 export type { CardDefinition, SetDefinition, CardFilterOptions, Deck };
 

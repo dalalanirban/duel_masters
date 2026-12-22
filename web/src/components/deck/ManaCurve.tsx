@@ -1,5 +1,5 @@
 import React from 'react';
-import { DeckItem } from '../../types/card';
+import { DeckItem } from '@duel-masters/types/card';
 
 interface Props {
   items: DeckItem[];

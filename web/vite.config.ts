@@ -1,8 +1,17 @@
 import { defineConfig } from 'vite';
+import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      // Vite does not read tsconfig `paths`, so mirror the `@duel-masters/*`
+      // alias here and point it at the shared domain package.
+      '@duel-masters': resolve(__dirname, '..', 'packages/domain'),
+      '@duel-masters/*': resolve(__dirname, '..', 'packages/domain/*')
+    }
+  },
   server: {
     port: 3000,
     open: false,

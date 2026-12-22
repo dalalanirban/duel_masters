@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import type { GameState, PlayerId } from '../engine/types.ts';
+import type { GameState, PlayerId } from '@duel-masters/engine/types.ts';
 import type { PresentationBeat, VisualMode } from './types.ts';
 import { compilePresentationBeats } from './compilePresentationBeats.ts';
 

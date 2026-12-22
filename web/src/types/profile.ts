@@ -1,148 +1,33 @@
 /**
  * Client-side mirror of the backend profile API contract.
  * Field names match the server DTOs exactly (camelCase on both sides).
+ *
+ * The canonical definitions live in the shared `@duel-masters/contracts` package
+ * (`packages/contracts/api.ts`); this module re-exports them so existing
+ * `../types/profile` import sites keep working without churn.
  */
 
-export type AvatarId = 'duelist' | 'fire' | 'water' | 'nature' | 'light' | 'darkness' | 'crown';
-
-export interface Player {
-  id: string;
-  username: string;
-  displayName: string;
-  avatarId: AvatarId;
-  /** ISO-8601 timestamp of account creation. */
-  createdAt: string;
-  /** Player's explicit, editable favorite card choice (free text, nullable). */
-  favoriteCard: string | null;
-  /** Player's email address. Empty string means "unset". */
-  email: string;
-}
-
-export interface PlayerStats {
-  games: number;
-  wins: number;
-  losses: number;
-  /** wins / games rounded to 3 decimals by the server. */
-  winRate: number;
-  favoriteCivilization: string | null;
-  currentStreak: number;
-  /** Favourite deck (most played), auto-calculated from match history. */
-  favoriteDeck: string | null;
-}
-
-export interface ServerMatch {
-  id: string;
-  result: 'win' | 'loss';
-  playerDeckName: string;
-  opponentDeckName: string;
-  primaryCivilization: string | null;
-  turns: number;
-  playerShieldsLeft: number;
-  opponentShieldsLeft: number;
-  /** ISO-8601 timestamp. */
-  createdAt: string;
-}
-
-export interface RankingEntry {
-  rank: number;
-  username: string;
-  displayName: string;
-  avatarId: AvatarId;
-  games: number;
-  wins: number;
-  losses: number;
-  winRate: number;
-}
-
-export interface MatchListResponse {
-  matches: ServerMatch[];
-  total: number;
-}
-
-export interface RecordMatchPayload {
-  result: 'win' | 'loss';
-  playerDeckName: string;
-  opponentDeckName: string;
-  turns: number;
-  playerShieldsLeft: number;
-  opponentShieldsLeft: number;
-  primaryCivilization: string | null;
-}
-
-export interface LoginPayload {
-  username: string;
-  password: string;
-}
-
-export interface RegisterPayload {
-  username: string;
-  password: string;
-  displayName?: string;
-  avatarId?: string;
-  email?: string;
-}
-
-export interface UpdateProfilePayload {
-  displayName?: string;
-  avatarId?: string;
-  favoriteCard?: string | null;
-  email?: string;
-}
-
-export interface AuthResponse {
-  token: string;
-  player: Player;
-}
-
-export interface ForgotPasswordPayload {
-  email: string;
-}
-
-export interface VerifyOtpPayload {
-  userId: string;
-  otp: string;
-}
-
-export interface ResetPasswordPayload {
-  newPassword: string;
-}
-
-export interface ForgotPasswordResponse {
-  sent: boolean;
-}
-
-export interface VerifyOtpResponse {
-  token: string;
-}
-
-export interface MeResponse {
-  player: Player;
-  stats: PlayerStats;
-}
-
-export interface PublicProfileResponse {
-  player: Player;
-  stats: PlayerStats;
-}
-
-export interface RankingsResponse {
-  rankings: RankingEntry[];
-}
-
-export interface ServerDeck {
-  id: string;
-  name: string;
-  /** JSON string of the deck payload, persisted as JSONB on the server. */
-  data: string;
-  /** ISO-8601 timestamp of the last update. */
-  updatedAt: string;
-}
-
-export interface ServerDeckListResponse {
-  decks: ServerDeck[];
-}
-
-export interface SaveDeckPayload {
-  name: string;
-  data: string;
-}
+export type {
+  AvatarId,
+  Player,
+  PlayerStats,
+  ServerMatch,
+  RankingEntry,
+  MatchListResponse,
+  RecordMatchPayload,
+  LoginPayload,
+  RegisterPayload,
+  UpdateProfilePayload,
+  AuthResponse,
+  ForgotPasswordPayload,
+  VerifyOtpPayload,
+  ResetPasswordPayload,
+  ForgotPasswordResponse,
+  VerifyOtpResponse,
+  MeResponse,
+  PublicProfileResponse,
+  RankingsResponse,
+  ServerDeck,
+  ServerDeckListResponse,
+  SaveDeckPayload,
+} from '@duel-masters/contracts/api';

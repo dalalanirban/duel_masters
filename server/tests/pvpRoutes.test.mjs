@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import allCardsData from '../../web/src/data/all_cards.json' with { type: 'json' };
-import { buildCardCatalog } from '../../web/src/data/cardCatalogCore.ts';
-import setsData from '../../web/src/data/sets.json' with { type: 'json' };
-import { isNetworkMaskedCard } from '../../web/src/engine/networkMask.ts';
+import allCardsData from '../../packages/domain/data/all_cards.json' with { type: 'json' };
+import { buildCardCatalog } from '../../packages/domain/data/cardCatalogCore.ts';
+import setsData from '../../packages/domain/data/sets.json' with { type: 'json' };
+import { isNetworkMaskedCard } from '../../packages/domain/engine/networkMask.ts';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
 import { InMemoryDuelResultStore, InMemoryPlayerStore, InMemoryDeckStore } from '../src/store/memoryStore.ts';

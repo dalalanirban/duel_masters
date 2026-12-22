@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { GameAction } from '../../../web/src/engine/types.ts';
+import type { GameAction } from '@duel-masters/engine/types.ts';
 import {
   BadJsonError,
   extractBearerToken,

@@ -1,4 +1,4 @@
-import type { PlayerId } from '../engine/types.ts';
+import type { PlayerId } from '@duel-masters/engine/types.ts';
 import type { PresentationAnchorRef } from '../presentation/types.ts';
 
 export interface MeasuredAnchorRect {

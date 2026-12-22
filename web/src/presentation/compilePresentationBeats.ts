@@ -1,4 +1,4 @@
-import type { CardDefinition } from '../types/card.ts';
+import type { CardDefinition } from '@duel-masters/types/card.ts';
 import type {
   CardInstance,
   CreatureInstance,
@@ -6,8 +6,8 @@ import type {
   GameState,
   PlayerId,
   ShieldInstance
-} from '../engine/types.ts';
-import { getCardCivilizations, getOpponentId } from '../engine/cardUtils.ts';
+} from '@duel-masters/engine/types.ts';
+import { getCardCivilizations, getOpponentId } from '@duel-masters/engine/cardUtils.ts';
 import {
   BEAT_TIMING_PRESETS,
   type CutInSpec,

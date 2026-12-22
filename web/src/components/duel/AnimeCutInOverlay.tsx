@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
-import type { PlayerId } from '../../engine/types.ts';
+import type { PlayerId } from '@duel-masters/engine/types.ts';
 import type { CutInSpec, VisualMode } from '../../presentation/types.ts';
 import { getCivPalette } from '../../vfx/civColors.ts';
 import { CivilizationIcon } from '../card/CivilizationIcon.tsx';

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User } from 'lucide-react';
-import type { CardCatalog } from './data/cardCatalogCore';
-import { loadCardCatalog } from './data/cardCatalogBrowser';
+import type { CardCatalog } from '@duel-masters/data/cardCatalogCore';
+import { loadCardCatalog } from '@duel-masters/data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';

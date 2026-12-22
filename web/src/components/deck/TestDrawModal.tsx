@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { CardDefinition, DeckItem } from '../../types/card';
+import { CardDefinition, DeckItem } from '@duel-masters/types/card';
 import { DuelCard } from '../card/DuelCard';
 import { X, RefreshCw, Plus, Shield, Eye } from 'lucide-react';
 

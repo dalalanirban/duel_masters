@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { step } from '../../engine/reducer.ts';
-import { initializeGame, createCardInstance } from '../../engine/state.ts';
-import { CARD_MAP } from '../../data/cardLoader.ts';
+import { step } from '../../../../packages/domain/engine/reducer.ts';
+import { initializeGame, createCardInstance } from '../../../../packages/domain/engine/state.ts';
+import { CARD_MAP } from '../../../../packages/domain/data/cardLoader.ts';
 import { compilePresentationBeats } from '../compilePresentationBeats.ts';
 
 function createDeckFromCard(cardId, count = 40) {

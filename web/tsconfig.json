@@ -10,6 +10,11 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "baseUrl": ".",
+    "paths": {
+      "@duel-masters/*": ["../packages/domain/*"],
+      "@duel-masters/contracts/*": ["../packages/contracts/*"]
+    },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,

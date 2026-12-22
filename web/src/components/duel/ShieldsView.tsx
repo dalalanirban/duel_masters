@@ -1,8 +1,8 @@
 import React from 'react';
 import { Crosshair, Eye, Skull } from 'lucide-react';
 import { m } from 'motion/react';
-import type { ShieldInstance, AttackTarget, PlayerId } from '../../engine/types';
-import type { CardDefinition } from '../../types/card';
+import type { ShieldInstance, AttackTarget, PlayerId } from '@duel-masters/engine/types';
+import type { CardDefinition } from '@duel-masters/types/card';
 
 export interface ShieldsViewProps {
   shields: ShieldInstance[];

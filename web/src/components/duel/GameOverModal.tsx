@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trophy, Skull, RotateCcw, Swords, Shield, Layers, Eye, History, LogOut } from 'lucide-react';
-import type { GameState, PlayerId } from '../../engine/types';
+import type { GameState, PlayerId } from '@duel-masters/engine/types';
 
 interface GameOverModalProps {
   isOpen: boolean;
