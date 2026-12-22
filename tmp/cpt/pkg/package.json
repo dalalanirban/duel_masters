@@ -1,6 +1,0 @@
-{
-  "name": "@x/pkg",
-  "exports": {
-    "./profile.js": "./profile.ts"
-  }
-}
