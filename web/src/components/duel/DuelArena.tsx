@@ -91,10 +91,7 @@ import {
 } from '../../audio/AudioEngine.ts';
 import { StageAnchorRegistry } from '../../vfx/anchorRegistry.ts';
 import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
-import { buildMatchRecord } from './matchRecordFactory.ts';
 import { useAuth } from '../../hooks/useAuth.tsx';
-import { syncMatchToServer } from '../../utils/matchSync.ts';
-import { getPrimaryCivilization } from '../../utils/deckStats.ts';
 
 const LazyThreeVfxStage = React.lazy(() => import('../../vfx/ThreeVfxStage.tsx'));
 
@@ -397,7 +394,6 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
-  const { status: authStatus } = useAuth();
   const recordedMatchRef = useRef<boolean>(false);
 
   // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
@@ -413,8 +409,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
   }, [state.winner]);
 
   // Record a match the moment a winner is decided (null -> value transition).
-  // When signed in, also fire-and-forget the result to the server profile
-  // history; sync failures never affect the local record.
+  // The hook writes to the server (authoritative) and updates the local cache.
   useEffect(() => {
     if (state.winner !== null && !recordedMatchRef.current) {
       recordedMatchRef.current = true;
@@ -428,24 +423,17 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         : localSeat === 'player'
         ? selectedOpponentDeck.name
         : selectedPlayerDeck.name;
-      const record = buildMatchRecord(
-        state,
-        localDeckName,
-        remoteDeckName,
-        state.actionLog,
-        localSeat
-      );
-      recordMatch(record);
-      if (authStatus === 'authed') {
-        const primaryCivDeck = pvpMeta?.localDeck
-          ? pvpMeta.localDeck
-          : localSeat === 'player'
-          ? selectedPlayerDeck
-          : selectedOpponentDeck;
-        syncMatchToServer(record, getPrimaryCivilization(primaryCivDeck, cardMap));
-      }
+      recordMatch({
+        result: state.winner === localSeat ? 'win' : 'loss',
+        playerDeckName: localDeckName,
+        opponentDeckName: remoteDeckName,
+        turns: state.turn,
+        playerShieldsLeft: 0,
+        opponentShieldsLeft: 0,
+        log: state.actionLog.length > 0 ? state.actionLog : undefined
+      });
     }
-  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, authStatus, cardMap, pvpMeta]);
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, pvpMeta]);
 
   // Resolve a pending rematch deck requested from the Match History tab.
   // Matches by name against available opponent decks; falls back to the first

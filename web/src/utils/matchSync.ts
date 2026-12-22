@@ -1,5 +1,5 @@
 import { api } from './apiClient.ts';
-import type { RecordMatchPayload } from '../types/profile.ts';
+import type { RecordMatchPayload, ServerMatch } from '../types/profile.ts';
 import type { MatchRecord } from '../types/match.ts';
 
 /**
@@ -27,12 +27,48 @@ export function buildRecordMatchPayload(
 }
 
 /**
- * Fire-and-forget upload of a finished match to the backend profile history.
- * NEVER throws and never blocks the caller: the local record stays the source of
- * truth, so sync failures are logged and ignored.
+ * Maps a server-returned match DTO to a local cache record. The server assigns
+ * its own `id` and `createdAt`; the local cache stores `timestamp` (epoch ms).
+ * The play-by-play `log` is a local-only convenience and is not persisted.
  */
-export function syncMatchToServer(record: SyncableMatchRecord, primaryCivilization: string | null): void {
-  api
-    .recordMatch(buildRecordMatchPayload(record, primaryCivilization))
-    .catch((err) => console.warn('[profiles] match sync failed', err));
+export function mapServerMatchToCache(match: ServerMatch): MatchRecord {
+  const timestamp = match.createdAt ? new Date(match.createdAt).getTime() : Date.now();
+  return {
+    id: match.id,
+    timestamp,
+    result: match.result,
+    playerDeckName: match.playerDeckName,
+    opponentDeckName: match.opponentDeckName,
+    turns: match.turns,
+    playerShieldsLeft: match.playerShieldsLeft,
+    opponentShieldsLeft: match.opponentShieldsLeft
+  };
+}
+
+/**
+ * Fetches the server's match history and maps it to local cache records.
+ * `limit` defaults to the server's page size; fetch enough to cover the cache
+ * cap (MAX_MATCH_RECORDS).
+ */
+export async function fetchServerMatches(limit = 100): Promise<MatchRecord[]> {
+  const response = await api.fetchMatches(limit);
+  return response.matches.map(mapServerMatchToCache);
+}
+
+/**
+ * Records a finished match to the server. Resolves with the server-assigned
+ * cache record (authoritative `id` + `createdAt`); rejects on network/HTTP
+ * failure so the caller can fall back to an optimistic local record.
+ */
+export async function recordMatchToServer(
+  record: SyncableMatchRecord,
+  primaryCivilization: string | null
+): Promise<MatchRecord> {
+  const serverMatch = await api.recordMatch(buildRecordMatchPayload(record, primaryCivilization));
+  return mapServerMatchToCache(serverMatch);
+}
+
+/** Deletes a match from the server by its server-assigned id. */
+export async function deleteMatchFromServer(id: string): Promise<void> {
+  await api.deleteMatch(id);
 }
