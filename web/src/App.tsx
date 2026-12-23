@@ -222,6 +222,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           onSelectTab={onSelectTab}
           deckName={activeDeck.name}
           totalCards={totalCards}
+          isStandard={isStandard}
         />
       )}
 
@@ -311,7 +312,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           </ChunkErrorBoundary>
         )}
 
-        {activeTab === 'store' && (
+        {activeTab === 'store' && !isStandard && (
           <ChunkErrorBoundary
             key={`store-${tabRetryKey}`}
             label="Store"
@@ -374,13 +375,15 @@ interface AppHeaderProps {
   onSelectTab: (tab: ActiveTab) => void;
   deckName?: string;
   totalCards?: number;
+  isStandard?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
   activeTab,
   onSelectTab,
   deckName,
-  totalCards
+  totalCards,
+  isStandard = false
 }) => (
   <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-3 md:px-8 py-2.5">
     <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2 h-full min-w-0">
@@ -444,19 +447,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <span className="lg:hidden">Profile</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => onSelectTab('store')}
-          className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
-            activeTab === 'store'
-              ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Store</span>
-          <span className="lg:hidden">Store</span>
-        </button>
+        {isStandard ? null : (
+          <button
+            type="button"
+            onClick={() => onSelectTab('store')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
+              activeTab === 'store'
+                ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Store</span>
+            <span className="lg:hidden">Store</span>
+          </button>
+        )}
       </nav>
 
       {/* Quick Stats Pill */}
