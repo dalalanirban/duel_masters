@@ -1,8 +1,8 @@
-import allCardsData from '@duel-masters/data/all_cards.json' with { type: 'json' };
-import setsData from '@duel-masters/data/sets.json' with { type: 'json' };
-import { buildCardCatalog, registerCardCatalog } from '@duel-masters/data/cardCatalogCore.ts';
-import type { CardDefinition, Deck, DeckItem, SetDefinition } from '@duel-masters/types/card.ts';
-import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../../packages/domain/deckStorage.ts';
+import allCardsData from '../../../web/src/data/all_cards.json' with { type: 'json' };
+import setsData from '../../../web/src/data/sets.json' with { type: 'json' };
+import { buildCardCatalog, registerCardCatalog } from '../../../web/src/data/cardCatalogCore.ts';
+import type { CardDefinition, Deck, DeckItem, SetDefinition } from '../../../web/src/types/card.ts';
+import { LEGAL_DECK_SIZE, validateDeckLegality } from '../../../web/src/utils/deckStorage.ts';
 import { ValidationError } from '../security/validation.ts';
 import type { DeckCardCountInput, DeckSubmissionInput } from './pvpTypes.ts';
 
@@ -50,6 +50,9 @@ export function validateAndHydratePvpDeck(raw: unknown): Deck {
     ? input.name
     : 'Custom Deck';
   const deckName = rawName.trim().slice(0, 64) || 'Custom Deck';
+
+  const mode: 'GACHA' | 'STANDARD' =
+    input.mode === 'STANDARD' ? 'STANDARD' : 'GACHA';
 
   const rawEntries = Array.isArray(input.cards)
     ? input.cards
@@ -108,6 +111,7 @@ export function validateAndHydratePvpDeck(raw: unknown): Deck {
     id: 'pvp-submitted-deck',
     name: deckName,
     items,
+    mode,
     updatedAt: Date.now()
   };
 

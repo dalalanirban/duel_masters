@@ -1,6 +1,6 @@
 import React from 'react';
 import { Layers } from 'lucide-react';
-import type { CardInstance, PlayerId } from '@duel-masters/engine/types';
+import type { CardInstance, PlayerId } from '../../engine/types';
 import { CardBack } from './CardBack.tsx';
 
 export interface DeckPileProps {

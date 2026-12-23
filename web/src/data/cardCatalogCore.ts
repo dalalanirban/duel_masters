@@ -15,7 +15,7 @@ export {
   MAX_COPIES_PER_CANONICAL_NAME,
   type DeckCopyViolation,
   type DeckLegalityResult
-} from '../deckStorage.ts';
+} from '../utils/deckStorage.ts';
 
 export type { CardDefinition, SetDefinition, CardFilterOptions, Deck };
 
@@ -70,6 +70,7 @@ export function buildPresetDecks(cardMap: Map<string, CardDefinition>): Deck[] {
       id: recipe.id,
       name: recipe.name,
       items,
+      mode: 'GACHA',
       updatedAt: now
     };
   });

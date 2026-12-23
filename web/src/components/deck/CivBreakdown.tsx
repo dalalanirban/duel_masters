@@ -1,5 +1,5 @@
 import React from 'react';
-import { DeckItem, Civilization } from '@duel-masters/types/card';
+import { DeckItem, Civilization } from '../../types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import { AlertCircle, Zap } from 'lucide-react';
 

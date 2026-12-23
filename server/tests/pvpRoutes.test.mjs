@@ -1,12 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import allCardsData from '../../packages/domain/data/all_cards.json' with { type: 'json' };
-import { buildCardCatalog } from '../../packages/domain/data/cardCatalogCore.ts';
-import setsData from '../../packages/domain/data/sets.json' with { type: 'json' };
-import { isNetworkMaskedCard } from '../../packages/domain/engine/networkMask.ts';
+import allCardsData from '../../web/src/data/all_cards.json' with { type: 'json' };
+import { buildCardCatalog } from '../../web/src/data/cardCatalogCore.ts';
+import setsData from '../../web/src/data/sets.json' with { type: 'json' };
+import { isNetworkMaskedCard } from '../../web/src/engine/networkMask.ts';
 import { createAppServer } from '../src/app.ts';
 import { JwtService } from '../src/security/jwt.ts';
 import { InMemoryDuelResultStore, InMemoryPlayerStore, InMemoryDeckStore } from '../src/store/memoryStore.ts';
+import { InMemoryGachaStore } from '../src/store/gachaStore.ts';
 import { OtpStore } from '../src/security/otpStore.ts';
 import { NoOpEmailSender } from '../src/mail/emailSender.ts';
 import { PvpRoomManager } from '../src/pvp/pvpManager.ts';
@@ -108,7 +109,7 @@ async function withPvpServer(fn) {
   const roomStore = new MemoryPvpRoomStore();
   const pvpManager = new PvpRoomManager(roomStore);
   const server = createAppServer({
-    services: { players, results, decks, jwt, emailSender, otpStore },
+    services: { players, results, decks, jwt, emailSender, otpStore, gacha: new InMemoryGachaStore() },
     pvpManager,
     corsAllowedOrigins: ['http://localhost:3000'],
     pbkdf2Iterations: 1000,

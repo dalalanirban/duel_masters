@@ -1,12 +1,12 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import allCardsData from '../../../../packages/domain/data/all_cards.json' with { type: 'json' };
-import setsData from '../../../../packages/domain/data/sets.json' with { type: 'json' };
+import allCardsData from '../../data/all_cards.json' with { type: 'json' };
+import setsData from '../../data/sets.json' with { type: 'json' };
 import {
   buildCardCatalog,
   registerCardCatalog,
   clearRegisteredCardCatalogForTest
-} from '../../../../packages/domain/data/cardCatalogCore.ts';
+} from '../../data/cardCatalogCore.ts';
 import {
   classifyLogSeverity,
   parseLogTextWithCards

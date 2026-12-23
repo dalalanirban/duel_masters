@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User } from 'lucide-react';
-import type { CardCatalog } from '@duel-masters/data/cardCatalogCore';
-import { loadCardCatalog } from '@duel-masters/data/cardCatalogBrowser';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User, Sparkles } from 'lucide-react';
+import type { CardCatalog } from './data/cardCatalogCore';
+import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
+import { useGachaState, useGachaCardGate } from './hooks/useGachaCollection';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { AvatarBadge } from './components/profile/AvatarBadge';
@@ -11,18 +12,23 @@ import { AuthGate } from './components/profile/AuthGate';
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
 const loadProfilePage = () => import('./components/profile/ProfilePage');
+const loadStoreTab = () => import('./components/gacha/StoreTab');
+const loadGachaDeckExplorer = () => import('./components/explorer/GachaDeckExplorer');
 
-const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
 const LazyProfilePage = React.lazy(loadProfilePage);
+const LazyStoreTab = React.lazy(loadStoreTab);
+const LazyGachaDeckExplorer = React.lazy(loadGachaDeckExplorer);
 
-type ActiveTab = 'explorer' | 'duel' | 'profile';
+type ActiveTab = 'explorer' | 'duel' | 'profile' | 'store';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
   if (tab === 'duel' || params.has('room')) return 'duel';
+  if (tab === 'store') return 'store';
+  if (tab === 'gacha') return 'store';
   if (tab === 'matchHistory') return 'profile';
   if (tab === 'profile') return 'profile';
   return 'explorer';
@@ -46,7 +52,11 @@ function preloadTabChunk(tab: ActiveTab): void {
       ? loadDuelArena()
       : tab === 'profile'
         ? loadProfilePage()
-          : loadExplorerWorkspace();
+        : tab === 'store'
+          ? loadStoreTab()
+          : tab === 'explorer'
+            ? loadGachaDeckExplorer()
+            : loadExplorerWorkspace();
   void loader.catch(() => {});
 }
 
@@ -111,6 +121,19 @@ const ProfileLoadingSkeleton: React.FC = () => (
   </div>
 );
 
+const StoreLoadingSkeleton: React.FC = () => (
+  <div
+    data-testid="store-loading-skeleton"
+    className="flex flex-col gap-4 animate-pulse max-w-6xl mx-auto w-full"
+  >
+    <div className="h-32 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="h-80 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
+      <div className="h-80 rounded-2xl bg-slate-900/70 border border-slate-800/70" />
+    </div>
+  </div>
+);
+
 interface AppWorkspaceProps {
   catalog: CardCatalog;
   activeTab: ActiveTab;
@@ -147,8 +170,34 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
     setDeckName,
     getCardCountInDeck,
     getCanonicalCardCountInDeck,
+    presetDecks: presetDecksBuilder,
     exportAsText
   } = useDeckBuilder(catalog);
+
+  const { activeMode, collection } = useGachaState();
+
+  // Owned-copy gate for the card grid + card modal. In STANDARD mode the caller
+  // passes `Number.MAX_SAFE_INTEGER` (unlimited), so `canAdd` reduces to the
+  // original 4-copy canonical check and no "owned" badge renders — the deck
+  // builder behaves byte-for-byte as before. In GACHA mode it reads the
+  // player's collection, surfacing each card's owned count and blocking adds
+  // beyond what the player owns.
+  const getOwnedCount = useCallback(
+    (cardId: string): number => {
+      if (activeMode === 'STANDARD') return Number.MAX_SAFE_INTEGER;
+      return collection ? (collection.ownedCards[cardId] || 0) : 0;
+    },
+    [activeMode, collection]
+  );
+
+  // Gacha-mode card-add gating: in GACHA mode restrict adds to cards the
+  // player owns; in STANDARD mode the full catalogue is available.
+  const canAddCard = useGachaCardGate(activeMode, collection);
+
+  // Presets surface only in STANDARD mode (R5): GACHA mode shows only owned
+  // cards + saved decks, never preset decks.
+  const isStandard = activeMode === 'STANDARD';
+  const presetDecks = isStandard ? presetDecksBuilder : [];
 
   const handleExportText = () => {
     const text = exportAsText();
@@ -187,6 +236,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           onSelectTab={onSelectTab}
           deckName={activeDeck.name}
           totalCards={totalCards}
+          isStandard={isStandard}
         />
       )}
 
@@ -223,7 +273,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           </div>
         )}
 
-        {activeTab !== 'duel' && (
+        {activeTab !== 'duel' && activeTab !== 'store' && (
           <ChunkErrorBoundary
             key={`${activeTab}-${tabRetryKey}`}
             label={
@@ -244,7 +294,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
               }
             >
               {activeTab === 'explorer' ? (
-                <LazyExplorerWorkspace
+                <LazyGachaDeckExplorer
                   catalog={catalog}
                   activeDeck={activeDeck}
                   savedDecks={savedDecks}
@@ -264,12 +314,28 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   setDeckName={setDeckName}
                   getCardCountInDeck={getCardCountInDeck}
                   getCanonicalCardCountInDeck={getCanonicalCardCountInDeck}
+                  getOwnedCount={getOwnedCount}
                   onExportText={handleExportText}
                   onNotify={onNotify}
+                  canAddCard={canAddCard}
+                  presetDecks={presetDecks}
                 />
               ) : (
                 <LazyProfilePage onRematch={handleRematch} />
               )}
+            </Suspense>
+          </ChunkErrorBoundary>
+        )}
+
+        {activeTab === 'store' && !isStandard && (
+          <ChunkErrorBoundary
+            key={`store-${tabRetryKey}`}
+            label="Store"
+            fullViewport={false}
+            onRetry={onRetryTab}
+          >
+            <Suspense fallback={<StoreLoadingSkeleton />}>
+              <LazyStoreTab />
             </Suspense>
           </ChunkErrorBoundary>
         )}
@@ -324,13 +390,15 @@ interface AppHeaderProps {
   onSelectTab: (tab: ActiveTab) => void;
   deckName?: string;
   totalCards?: number;
+  isStandard?: boolean;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
   activeTab,
   onSelectTab,
   deckName,
-  totalCards
+  totalCards,
+  isStandard = false
 }) => (
   <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-3 md:px-8 py-2.5">
     <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2 h-full min-w-0">
@@ -393,6 +461,22 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <span className="hidden lg:inline">Player Profile</span>
           <span className="lg:hidden">Profile</span>
         </button>
+
+        {isStandard ? null : (
+          <button
+            type="button"
+            onClick={() => onSelectTab('store')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
+              activeTab === 'store'
+                ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Store</span>
+            <span className="lg:hidden">Store</span>
+          </button>
+        )}
       </nav>
 
       {/* Quick Stats Pill */}

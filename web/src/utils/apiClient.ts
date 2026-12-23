@@ -15,7 +15,13 @@ import type {
   ServerMatch,
   SaveDeckPayload,
   UpdateProfilePayload,
-  VerifyOtpResponse
+  VerifyOtpResponse,
+  StarterClaimPayload,
+  StarterClaimResponse,
+  PackOpenResponse,
+  GachaCollection,
+  GachaProfile,
+  MultiSetPackSelection
 } from '../types/profile';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'dm_auth_token_v1';
@@ -222,11 +228,6 @@ export const api = {
     return apiRequest<void>(`/me/decks/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
-  /** All shared (global) decks — visible to every profile. */
-  fetchSharedDecks(): Promise<ServerDeckListResponse> {
-    return apiRequest<ServerDeckListResponse>('/decks');
-  },
-
   fetchPublicProfile(username: string): Promise<PublicProfileResponse> {
     return apiRequest<PublicProfileResponse>(`/players/${encodeURIComponent(username)}`);
   },
@@ -234,5 +235,21 @@ export const api = {
   fetchRankings(limit?: number): Promise<RankingsResponse> {
     const query = typeof limit === 'number' ? `?limit=${limit}` : '';
     return apiRequest<RankingsResponse>(`/rankings${query}`);
+  },
+
+  claimStarterBonus(payload: StarterClaimPayload): Promise<StarterClaimResponse> {
+    return apiRequest<StarterClaimResponse>('/me/gacha/starter', { method: 'POST', body: payload });
+  },
+
+  claimStarterMultiSetPacks(selection: MultiSetPackSelection): Promise<StarterClaimResponse> {
+    return apiRequest<StarterClaimResponse>('/me/gacha/starter/multi', { method: 'POST', body: selection });
+  },
+
+  openDailyPack(setId: string): Promise<PackOpenResponse> {
+    return apiRequest<PackOpenResponse>('/me/gacha/packs', { method: 'POST', body: { setId } });
+  },
+
+  fetchGachaState(): Promise<{ profile: GachaProfile; collection: GachaCollection }> {
+    return apiRequest<{ profile: GachaProfile; collection: GachaCollection }>('/me/gacha/state');
   }
 };

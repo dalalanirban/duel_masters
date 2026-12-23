@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, Bot, Swords, Zap } from 'lucide-react';
-import type { Phase } from '@duel-masters/engine/types.ts';
+import type { Phase } from '../../engine/types.ts';
 
 export interface MidlineControlAnchorProps {
   phase: Phase;

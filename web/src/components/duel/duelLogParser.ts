@@ -1,5 +1,5 @@
-import type { CardDefinition } from '@duel-masters/types/card.ts';
-import { CARD_LIST } from '@duel-masters/data/cardLoader.ts';
+import type { CardDefinition } from '../../types/card.ts';
+import { CARD_LIST } from '../../data/cardLoader.ts';
 import {
   classifyLogSeverity,
   escapeRegExp,

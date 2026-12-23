@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History, Users, Flag } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
-import type { Deck, CardDefinition } from '@duel-masters/types/card';
-import type { PlayerId, GameState, GameAction, CreatureInstance } from '@duel-masters/engine/types';
-import { initializeGame } from '@duel-masters/engine/state';
+import type { Deck, CardDefinition } from '../../types/card';
+import { createLobbyConfig } from '../../types/lobby';
+import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
+import { initializeGame } from '../../engine/state';
 import {
   flipStartingCoin,
   resolveStartingPlayerFromToss,
   type CoinTossOutcome
-} from '@duel-masters/engine/coinToss';
-import { step } from '@duel-masters/engine/reducer';
-import { isSeatHuman } from '@duel-masters/engine/interactionHelpers';
-import type { ConnectionStatus, MatchTransport } from '@duel-masters/engine/transport';
+} from '../../engine/coinToss';
+import { step } from '../../engine/reducer';
+import { isSeatHuman } from '../../engine/interactionHelpers';
+import type { ConnectionStatus, MatchTransport } from '../../engine/transport';
 import {
   clearStoredPvpSession,
   createSseMatchTransport,
@@ -24,29 +25,29 @@ import {
 } from '../../utils/pvpClient.ts';
 import { ApiError } from '../../utils/apiClient.ts';
 import { PvpLobbyModal } from '../pvp/PvpLobbyModal.tsx';
-import { getAiAction } from '@duel-masters/engine/ai';
+import { getAiAction } from '../../engine/ai';
 import {
   canPayManaCost,
   getEffectiveManaCost,
   validateManualManaSelection
-} from '@duel-masters/engine/mana';
-import { getCardCivilizations, getOpponentId } from '@duel-masters/engine/cardUtils';
+} from '../../engine/mana';
+import { getCardCivilizations, getOpponentId } from '../../engine/cardUtils';
 import {
   canSummonCreature,
   isValidEvolutionBait,
   isEvolutionCreature,
   isVortexEvolution,
   findAllValidVortexBaitPairs
-} from '@duel-masters/engine/evolution';
+} from '../../engine/evolution';
 import {
   getCreatureBreakerCount,
   canCreatureAttack,
   getCreatureEffectivePower,
   hasMandatoryAttackers
-} from '@duel-masters/engine/combat';
-import { getSpellTargetRequirement } from '@duel-masters/engine/targeting';
-import { canCastSpell } from '@duel-masters/engine/spells';
-import { canActivateTapAbility, getAvailableTapAbilities } from '@duel-masters/engine/tapAbilities';
+} from '../../engine/combat';
+import { getSpellTargetRequirement } from '../../engine/targeting';
+import { canCastSpell } from '../../engine/spells';
+import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
 import {
   pickRandomOpponentDeck,
   RANDOM_AI_DECK_OPTION_VALUE,
@@ -57,7 +58,7 @@ import {
   getRegisteredCardCatalog,
   getRegisteredCardById,
   validateDeckLegality
-} from '@duel-masters/data/cardCatalogCore';
+} from '../../data/cardCatalogCore';
 import { CardInspectorPane } from './CardInspectorPane';
 import { DuelLogPane } from './DuelLogPane';
 import { ShieldsRow } from './ShieldsRow';
@@ -91,7 +92,10 @@ import {
 } from '../../audio/AudioEngine.ts';
 import { StageAnchorRegistry } from '../../vfx/anchorRegistry.ts';
 import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
+import { buildMatchRecord } from './matchRecordFactory.ts';
 import { useAuth } from '../../hooks/useAuth.tsx';
+import { syncMatchToServer } from '../../utils/matchSync.ts';
+import { getPrimaryCivilization } from '../../utils/deckStats.ts';
 
 const LazyThreeVfxStage = React.lazy(() => import('../../vfx/ThreeVfxStage.tsx'));
 
@@ -394,6 +398,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
+  const { status: authStatus } = useAuth();
   const recordedMatchRef = useRef<boolean>(false);
 
   // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
@@ -409,7 +414,8 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
   }, [state.winner]);
 
   // Record a match the moment a winner is decided (null -> value transition).
-  // The hook writes to the server (authoritative) and updates the local cache.
+  // When signed in, also fire-and-forget the result to the server profile
+  // history; sync failures never affect the local record.
   useEffect(() => {
     if (state.winner !== null && !recordedMatchRef.current) {
       recordedMatchRef.current = true;
@@ -423,17 +429,24 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         : localSeat === 'player'
         ? selectedOpponentDeck.name
         : selectedPlayerDeck.name;
-      recordMatch({
-        result: state.winner === localSeat ? 'win' : 'loss',
-        playerDeckName: localDeckName,
-        opponentDeckName: remoteDeckName,
-        turns: state.turn,
-        playerShieldsLeft: 0,
-        opponentShieldsLeft: 0,
-        log: state.actionLog.length > 0 ? state.actionLog : undefined
-      });
+      const record = buildMatchRecord(
+        state,
+        localDeckName,
+        remoteDeckName,
+        state.actionLog,
+        localSeat
+      );
+      recordMatch(record);
+      if (authStatus === 'authed') {
+        const primaryCivDeck = pvpMeta?.localDeck
+          ? pvpMeta.localDeck
+          : localSeat === 'player'
+          ? selectedPlayerDeck
+          : selectedOpponentDeck;
+        syncMatchToServer(record, getPrimaryCivilization(primaryCivDeck, cardMap));
+      }
     }
-  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, pvpMeta]);
+  }, [state.winner, recordMatch, selectedPlayerDeck, selectedOpponentDeck, localSeat, authStatus, cardMap, pvpMeta]);
 
   // Resolve a pending rematch deck requested from the Match History tab.
   // Matches by name against available opponent decks; falls back to the first
@@ -2999,7 +3012,9 @@ export const DuelArena: React.FC<DuelArenaProps> = (props) => {
       setPvpBusy(true);
       setPvpError(null);
       try {
-        const res = await pvpApi.createRoom(displayName);
+        const res = await pvpApi.createRoom(displayName, {
+          lobbyConfig: createLobbyConfig(props.activeDeck.mode)
+        });
         const session: StoredPvpSession = {
           roomCode: res.roomCode,
           seat: res.seat,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Civilization } from '@duel-masters/types/card';
+import { Civilization } from '../../types/card';
 
 interface Props {
   civilization: Civilization;

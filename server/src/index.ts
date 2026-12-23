@@ -11,16 +11,19 @@ import { NoOpEmailSender, SmtpEmailSender, type EmailSender } from './mail/email
 import {
   InMemoryDuelResultStore,
   InMemoryDeckStore,
-  InMemoryPresetDeckStore,
   InMemoryPlayerStore
 } from './store/memoryStore.ts';
 import {
   PgDuelResultStore,
   PgDeckStore,
-  PgPresetDeckStore,
   PgPlayerStore
 } from './store/pgStore.ts';
-import type { DuelResultStore, PlayerStore, PresetDeckStore } from './store/types.ts';
+import {
+  InMemoryGachaStore,
+  PgGachaStore,
+  type GachaStore
+} from './store/gachaStore.ts';
+import type { DuelResultStore, PlayerStore } from './store/types.ts';
 import type { DeckStore } from './store/deckStore.ts';
 
 async function main(): Promise<void> {
@@ -30,7 +33,7 @@ async function main(): Promise<void> {
   let players: PlayerStore;
   let results: DuelResultStore;
   let decks: DeckStore;
-  let presets: PresetDeckStore;
+  let gachaStore: GachaStore;
   let emailSender: EmailSender;
   let roomStore: PvpRoomStore;
 
@@ -39,19 +42,19 @@ async function main(): Promise<void> {
     const memResults = new InMemoryDuelResultStore();
     players = new InMemoryPlayerStore(memResults);
     decks = new InMemoryDeckStore();
-    presets = new InMemoryPresetDeckStore();
     results = memResults;
     emailSender = new NoOpEmailSender();
     roomStore = new MemoryPvpRoomStore();
+    gachaStore = new InMemoryGachaStore();
   } else {
     pool = createPgPool(config.database);
     await ensureSchema(pool);
     players = new PgPlayerStore(pool);
     decks = new PgDeckStore(pool);
-    presets = new PgPresetDeckStore(pool);
     results = new PgDuelResultStore(pool);
     emailSender = new SmtpEmailSender();
     roomStore = new PgPvpRoomStore(pool);
+    gachaStore = new PgGachaStore(pool);
   }
 
   const jwt = JwtService.fromEnv(config.jwtSecret);
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
   const pvpManager = new PvpRoomManager(roomStore);
 
   const server = createAppServer({
-    services: { players, results, decks, presets, jwt, emailSender, otpStore },
+    services: { players, results, decks, jwt, emailSender, otpStore, gacha: gachaStore },
     pvpManager,
     corsAllowedOrigins: config.corsAllowedOrigins,
     pbkdf2Iterations: config.pbkdf2Iterations,

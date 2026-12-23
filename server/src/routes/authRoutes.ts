@@ -49,12 +49,16 @@ export async function handleAuthRoutes(
     let displayName: string;
     let avatarId: string;
     let email: string;
+    let activeMode: import('../model/gachaTypes.ts').ActiveMode = 'GACHA';
     try {
       username = Validation.username(body.username);
       password = Validation.password(body.password);
       displayName = Validation.displayName(body.displayName, username);
       avatarId = Validation.avatarId(body.avatarId);
       email = Validation.email(body.email);
+      if (body.activeMode !== undefined && body.activeMode !== null) {
+        activeMode = Validation.activeMode(body.activeMode);
+      }
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -66,7 +70,7 @@ export async function handleAuthRoutes(
     const passwordHash = await hashPassword(password, options.pbkdf2Iterations);
     let player;
     try {
-      player = await services.players.create(username, passwordHash, displayName, avatarId, email);
+      player = await services.players.create(username, passwordHash, displayName, avatarId, email, activeMode);
     } catch (err) {
       if (err instanceof DuplicateUsernameError) {
         sendError(res, 409, 'username_taken', 'that username is already taken');

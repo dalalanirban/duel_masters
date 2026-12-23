@@ -5,6 +5,8 @@ export class ValidationError extends Error {
   }
 }
 
+import type { SetId } from '../../../web/src/types/catalogue.ts';
+
 export const AVATAR_IDS = new Set([
   'duelist',
   'fire',
@@ -16,6 +18,8 @@ export const AVATAR_IDS = new Set([
 ]);
 
 export const CIVILIZATIONS = new Set(['Light', 'Water', 'Darkness', 'Fire', 'Nature']);
+
+export const ACTIVE_MODES = new Set(['GACHA', 'STANDARD']);
 
 const USERNAME_REGEX = /^[A-Za-z0-9_]{3,32}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -110,25 +114,62 @@ export const Validation = {
   },
 
   deckData(raw: unknown): unknown {
-    // The web client persists decks as JSON strings (localStorage round-trips,
-    // and the deck builder writes `JSON.stringify(deck)`). Parse a string into
-    // an object so the store's reconciliation and the shared catalog stay
-    // consistent; a bare object is accepted as-is. Reject anything that is not
-    // an object after reconciliation (array, null, or a non-JSON primitive).
-    if (typeof raw === 'string') {
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          return parsed;
-        }
-      } catch {
-        // fall through to the assertion below
-      }
-      throw new ValidationError('Deck data must be an object');
-    }
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new ValidationError('Deck data must be an object');
     }
     return raw;
+  },
+
+  activeMode(raw: unknown): 'GACHA' | 'STANDARD' {
+    if (raw !== 'GACHA' && raw !== 'STANDARD') {
+      throw new ValidationError("Mode must be 'GACHA' or 'STANDARD'");
+    }
+    return raw;
+  },
+
+  setId(raw: unknown): SetId {
+    if (typeof raw !== 'string' || !/^DM-(0[1-9]|1[0-2])$/.test(raw)) {
+      throw new ValidationError('setId must be one of DM-01 through DM-12');
+    }
+    return raw as SetId;
+  },
+
+  starterChoice(raw: unknown): import('../model/gachaTypes.ts').StarterBonusChoice {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError('starter choice must be an object');
+    }
+    const kind = (raw as { kind?: unknown }).kind;
+    if (kind === 'PACKS') {
+      const setId = this.setId((raw as { setId?: unknown }).setId);
+      return { kind: 'PACKS', setId };
+    }
+    if (kind === 'DECK') {
+      const deckId = (raw as { deckId?: unknown }).deckId;
+      if (typeof deckId !== 'string' || deckId.trim().length === 0) {
+        throw new ValidationError('deckId must be a non-empty string');
+      }
+      return { kind: 'DECK', deckId: deckId.trim() };
+    }
+    throw new ValidationError("choice.kind must be 'PACKS' or 'DECK'");
+  },
+
+  /**
+   * Validates a multi-set starter-pack selection: each key is a valid set id
+   * (`DM-01`–`DM-12`) with a positive integer count. Mirrors the client's
+   * "pick sets totaling 10" constraint; the total is enforced in the model.
+   */
+  multiSetPackSelection(raw: unknown): import('../model/gachaTypes.ts').MultiSetPackSelection {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError('pack selection must be an object of setId -> count');
+    }
+    const selection: Record<string, number> = {};
+    for (const [setId, count] of Object.entries(raw as Record<string, unknown>)) {
+      const validatedSetId = this.setId(setId);
+      if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
+        throw new ValidationError(`Count for ${validatedSetId} must be a positive integer`);
+      }
+      selection[validatedSetId] = count;
+    }
+    return selection;
   }
 };

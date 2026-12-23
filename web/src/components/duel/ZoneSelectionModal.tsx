@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Layers, Sparkles, Check, X, Maximize2, Search } from 'lucide-react';
-import type { CardDefinition, Civilization } from '@duel-masters/types/card';
-import type { PlayerId, ZoneKind, ZoneSelectionInteraction } from '@duel-masters/engine/types';
+import type { CardDefinition, Civilization } from '../../types/card';
+import type { PlayerId, ZoneKind, ZoneSelectionInteraction } from '../../engine/types';
 import { CardBack } from './CardBack.tsx';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 import {

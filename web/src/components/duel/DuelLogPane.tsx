@@ -10,7 +10,7 @@ import {
   PanelRightClose,
   PanelRightOpen
 } from 'lucide-react';
-import type { CardDefinition } from '@duel-masters/types/card';
+import type { CardDefinition } from '../../types/card';
 import {
   parseLogTextWithCards,
   classifyLogSeverity,

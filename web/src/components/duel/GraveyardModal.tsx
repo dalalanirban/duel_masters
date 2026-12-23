@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Skull, X, Sparkles, Zap, Shield, Check } from 'lucide-react';
-import type { CardInstance, PlayerId } from '@duel-masters/engine/types';
-import type { CardDefinition, Civilization } from '@duel-masters/types/card';
+import type { CardInstance, PlayerId } from '../../engine/types';
+import type { CardDefinition, Civilization } from '../../types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 
 export interface GraveyardModalProps {

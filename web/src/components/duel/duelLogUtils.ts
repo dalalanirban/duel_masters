@@ -1,5 +1,5 @@
-import type { CardDefinition } from '@duel-masters/types/card.ts';
-import { getRegisteredCardCatalog } from '@duel-masters/data/cardCatalogCore.ts';
+import type { CardDefinition } from '../../types/card.ts';
+import { getRegisteredCardCatalog } from '../../data/cardCatalogCore.ts';
 
 export type LogSeverity =
   | 'muted'

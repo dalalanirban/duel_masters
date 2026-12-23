@@ -1,5 +1,5 @@
 import React from 'react';
-import { CardDefinition } from '@duel-masters/types/card';
+import { CardDefinition } from '../../types/card';
 import { DuelCard } from '../card/DuelCard';
 import { SearchX } from 'lucide-react';
 
@@ -7,6 +7,13 @@ interface Props {
   cards: CardDefinition[];
   getDeckCount: (cardId: string) => number;
   getCanonicalDeckCount?: (cardName: string) => number;
+  /**
+   * Returns the player's owned copy quantity for a card id. In STANDARD mode
+   * the caller passes a function returning `Number.MAX_SAFE_INTEGER` so the
+   * grid renders and behaves byte-for-byte as before; in GACHA mode it returns
+   * the owned quantity, which gates how many copies may be added.
+   */
+  getOwnedCount?: (cardId: string) => number;
   onAdd: (card: CardDefinition) => void;
   onRemove: (card: CardDefinition) => void;
   onInspect: (card: CardDefinition) => void;
@@ -17,6 +24,7 @@ export const CardGrid: React.FC<Props> = ({
   cards,
   getDeckCount,
   getCanonicalDeckCount,
+  getOwnedCount,
   onAdd,
   onRemove,
   onInspect,
@@ -48,6 +56,7 @@ export const CardGrid: React.FC<Props> = ({
           card={card}
           deckCount={getDeckCount(card.id)}
           canonicalCount={getCanonicalDeckCount?.(card.name)}
+          getOwnedCount={getOwnedCount}
           onAdd={onAdd}
           onRemove={onRemove}
           onClick={onInspect}

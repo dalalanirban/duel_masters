@@ -14,10 +14,6 @@ await esbuild.build({
   entryPoints: [resolve(serverRoot, 'src/index.ts')],
   outfile,
   bundle: true,
-  alias: {
-    '@duel-masters/contracts': resolve(serverRoot, '..', 'packages/contracts'),
-    '@duel-masters': resolve(serverRoot, '..', 'packages/domain')
-  },
   platform: 'node',
   target: 'node22',
   format: 'esm',

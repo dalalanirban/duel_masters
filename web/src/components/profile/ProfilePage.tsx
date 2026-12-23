@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Cpu,
   Heart,
   History,
   Loader2,
@@ -132,6 +133,9 @@ export const ProfilePage: React.FC<{
   const [editError, setEditError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Inline mode edit (GACHA <-> STANDARD).
+  const [editActiveMode, setActiveModeState] = useState<'GACHA' | 'STANDARD'>('GACHA');
+
   // Favourites card edit (free-text, no dropdown).
   const [favCard, setFavCard] = useState('');
   const [savingFavCard, setSavingFavCard] = useState(false);
@@ -144,6 +148,10 @@ export const ProfilePage: React.FC<{
 
   // Server-duel history collapse state.
   const [historyCollapsed, setHistoryCollapsed] = useState(false);
+
+  // Standalone Deck Mode switcher state (issue #89).
+  const [switchingMode, setSwitchingMode] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
 
   // Load server duels whenever the session is authed (and after mutations).
   useEffect(() => {
@@ -191,6 +199,7 @@ export const ProfilePage: React.FC<{
     setEditName(user.displayName);
     setEditAvatar(user.avatarId);
     setEditEmail(user.email);
+    setActiveModeState(user.activeMode ?? 'GACHA');
     setEditError(null);
     setEditOldPassword('');
     setEditNewPassword('');
@@ -210,7 +219,7 @@ export const ProfilePage: React.FC<{
     setSavingProfile(true);
     setEditError(null);
     try {
-      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim());
+      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim(), editActiveMode);
       const newPassword = editNewPassword.trim();
       if (newPassword !== '') {
         const confirm = editConfirmPassword.trim();
@@ -254,6 +263,25 @@ export const ProfilePage: React.FC<{
     setFavCard(user?.favoriteCard ?? '');
     setFavCardError(null);
   }, [user]);
+
+  // Standalone Deck Mode switcher (issue #89): toggles GACHA <-> STANDARD,
+  // persists to the server via updateProfile(), and refreshes so the display
+  // updates in place.
+  const handleSwitchMode = useCallback(
+    async (nextMode: 'GACHA' | 'STANDARD'): Promise<void> => {
+      if (!user) return;
+      setSwitchingMode(true);
+      setModeError(null);
+      try {
+        await updateProfile(user.displayName, user.avatarId, user.favoriteCard, user.email, nextMode);
+      } catch (err) {
+        setModeError(err instanceof Error ? err.message : 'Failed to switch your deck mode.');
+      } finally {
+        setSwitchingMode(false);
+      }
+    },
+    [updateProfile, user]
+  );
 
   const localStats = useMemo(() => {
     const games = localMatches.length;
@@ -488,6 +516,35 @@ export const ProfilePage: React.FC<{
                       ))}
                     </div>
                   </div>
+                  <div>
+                    <p className={LABEL_CLASS}>Deck Mode</p>
+                    <p className="text-xs text-slate-500 mb-2">
+                      Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {([
+                        { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
+                        { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
+                      ]).map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => setActiveModeState(option.id)}
+                          aria-pressed={editActiveMode === option.id}
+                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all ${
+                            editActiveMode === option.id
+                              ? 'border-amber-500/70 bg-amber-500/10'
+                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                          }`}
+                        >
+                          <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                            {option.label}
+                          </span>
+                          <span className="text-[10px] text-slate-400">{option.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="border-t border-slate-800 pt-4 space-y-3">
                     <p className="text-[10px] font-cinzel tracking-wider text-slate-400 uppercase">
                       Change password
@@ -563,6 +620,59 @@ export const ProfilePage: React.FC<{
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Standalone Deck Mode switcher (issue #89): visible after login,
+              shows the active mode and toggles GACHA <-> STANDARD, persisting
+              to the server and updating the display in place. */}
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                  <Cpu className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                    Deck Mode
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Active mode: <span className="font-cinzel font-bold text-amber-300">{user.activeMode}</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 -mt-3 mb-4 px-1">
+              Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
+                { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
+              ]).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={user.activeMode === option.id}
+                  onClick={() => void handleSwitchMode(option.id)}
+                  disabled={switchingMode}
+                  className={`flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left transition-all ${
+                    user.activeMode === option.id
+                      ? 'border-amber-500/70 bg-amber-500/10'
+                      : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                  } disabled:opacity-60 disabled:cursor-not-allowed`}
+                >
+                  <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                    {option.label}
+                  </span>
+                  <span className="text-[10px] text-slate-400">{option.desc}</span>
+                </button>
+              ))}
+            </div>
+            {modeError && (
+              <p className="mt-3 text-xs text-rose-400" role="alert">
+                {modeError}
+              </p>
+            )}
           </div>
 
           {/* Favourites */}

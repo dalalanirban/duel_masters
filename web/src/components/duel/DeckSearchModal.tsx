@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, X, ChevronRight, Eye } from 'lucide-react';
-import type { CardDefinition } from '@duel-masters/types/card';
-import type { DeckSearchInteraction, CardInstance } from '@duel-masters/engine/types';
+import type { CardDefinition } from '../../types/card';
+import type { DeckSearchInteraction, CardInstance } from '../../engine/types';
 import { CivilizationIcon } from '../card/CivilizationIcon';
 
 export interface DeckSearchModalProps {

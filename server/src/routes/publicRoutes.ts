@@ -1,16 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { playerToDto, profileStatsToDto, type RankingEntryDto } from '../model/types.ts';
 import { StatsCalculator } from '../stats/statsCalculator.ts';
-import { Validation, ValidationError } from '../security/validation.ts';
-import {
-  BadJsonError,
-  parseStrictInt,
-  readJsonBody,
-  sendError,
-  sendJson,
-  type AppServices
-} from '../http/httpUtils.ts';
-import { serializeDeckData } from '../store/deckStore.ts';
+import { parseStrictInt, sendError, sendJson, type AppServices } from '../http/httpUtils.ts';
 
 export async function handlePublicRoutes(
   req: IncomingMessage,
@@ -60,59 +51,6 @@ export async function handlePublicRoutes(
       winRate: StatsCalculator.roundRate(candidate.wins, candidate.games)
     }));
     sendJson(res, 200, { rankings });
-    return true;
-  }
-
-  if (method === 'GET' && pathname === '/api/decks') {
-    const shared = await services.presets.list();
-    sendJson(res, 200, {
-      decks: shared.map((d) => ({
-        id: d.id,
-        name: d.name,
-        data: serializeDeckData(d.data),
-        updatedAt: d.updatedAt.toISOString()
-      }))
-    });
-    return true;
-  }
-
-  if (method === 'POST' && pathname === '/api/decks') {
-    let body: Record<string, unknown>;
-    try {
-      body = await readJsonBody(req, { allowEmpty: true });
-    } catch (err) {
-      if (err instanceof BadJsonError) {
-        sendError(res, 400, 'validation_error', err.message);
-        return true;
-      }
-      throw err;
-    }
-
-    if (body.name === undefined || body.data === undefined) {
-      sendError(res, 400, 'validation_error', 'malformed request body');
-      return true;
-    }
-
-    let name: string;
-    let data: unknown;
-    try {
-      name = Validation.deckName(body.name);
-      data = Validation.deckData(body.data);
-    } catch (err) {
-      if (err instanceof ValidationError) {
-        sendError(res, 400, 'validation_error', err.message);
-        return true;
-      }
-      throw err;
-    }
-
-    const deck = await services.presets.save(name, data);
-    sendJson(res, 201, {
-      id: deck.id,
-      name: deck.name,
-      data: serializeDeckData(deck.data),
-      updatedAt: deck.updatedAt.toISOString()
-    });
     return true;
   }
 

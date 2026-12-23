@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Skull, Crosshair } from 'lucide-react';
-import type { ShieldInstance, CardInstance, ManaCardInstance, AttackTarget, PlayerId, Phase } from '@duel-masters/engine/types';
-import type { CardDefinition } from '@duel-masters/types/card';
+import type { ShieldInstance, CardInstance, ManaCardInstance, AttackTarget, PlayerId, Phase } from '../../engine/types';
+import type { CardDefinition } from '../../types/card';
 import { ShieldsView } from './ShieldsView.tsx';
 import { ManaZoneView } from './ManaZoneView.tsx';
 import { GraveyardModal } from './GraveyardModal.tsx';
