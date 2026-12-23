@@ -212,4 +212,10 @@ export class InMemoryDeckStore implements DeckStore {
     this.decks.splice(idx, 1);
     return true;
   }
+
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    const before = this.decks.length;
+    this.decks = this.decks.filter((d) => d.playerId !== playerId);
+    return this.decks.length !== before;
+  }
 }

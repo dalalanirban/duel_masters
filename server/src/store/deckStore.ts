@@ -19,6 +19,7 @@ export interface DeckStore {
   save(playerId: string, name: string, data: unknown, mode: ActiveMode): Promise<Deck>;
   list(playerId: string, mode: ActiveMode): Promise<Deck[]>;
   delete(playerId: string, id: string): Promise<boolean>;
+  deleteAllForPlayer(playerId: string): Promise<boolean>;
 }
 
 /**
