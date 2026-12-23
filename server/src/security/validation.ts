@@ -151,5 +151,25 @@ export const Validation = {
       return { kind: 'DECK', deckId: deckId.trim() };
     }
     throw new ValidationError("choice.kind must be 'PACKS' or 'DECK'");
+  },
+
+  /**
+   * Validates a multi-set starter-pack selection: each key is a valid set id
+   * (`DM-01`–`DM-12`) with a positive integer count. Mirrors the client's
+   * "pick sets totaling 10" constraint; the total is enforced in the model.
+   */
+  multiSetPackSelection(raw: unknown): import('../model/gachaTypes.ts').MultiSetPackSelection {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ValidationError('pack selection must be an object of setId -> count');
+    }
+    const selection: Record<string, number> = {};
+    for (const [setId, count] of Object.entries(raw as Record<string, unknown>)) {
+      const validatedSetId = this.setId(setId);
+      if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
+        throw new ValidationError(`Count for ${validatedSetId} must be a positive integer`);
+      }
+      selection[validatedSetId] = count;
+    }
+    return selection;
   }
 };

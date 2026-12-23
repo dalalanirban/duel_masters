@@ -3,6 +3,7 @@ import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User, Sp
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
+import { useGachaState, useGachaCardGate } from './hooks/useGachaCollection';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary';
 import { AvatarBadge } from './components/profile/AvatarBadge';
@@ -11,21 +12,23 @@ import { AuthGate } from './components/profile/AuthGate';
 const loadExplorerWorkspace = () => import('./components/explorer/ExplorerWorkspace');
 const loadDuelArena = () => import('./components/duel/DuelArena');
 const loadProfilePage = () => import('./components/profile/ProfilePage');
-const loadGachaTab = () => import('./components/gacha/GachaTab');
+const loadStoreTab = () => import('./components/gacha/StoreTab');
+const loadGachaDeckExplorer = () => import('./components/explorer/GachaDeckExplorer');
 
-const LazyExplorerWorkspace = React.lazy(loadExplorerWorkspace);
 const LazyDuelArena = React.lazy(loadDuelArena);
 const LazyProfilePage = React.lazy(loadProfilePage);
-const LazyGachaTab = React.lazy(loadGachaTab);
+const LazyStoreTab = React.lazy(loadStoreTab);
+const LazyGachaDeckExplorer = React.lazy(loadGachaDeckExplorer);
 
-type ActiveTab = 'explorer' | 'duel' | 'profile' | 'gacha';
+type ActiveTab = 'explorer' | 'duel' | 'profile' | 'store';
 
 function resolveInitialTab(): ActiveTab {
   if (typeof window === 'undefined') return 'explorer';
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
   if (tab === 'duel' || params.has('room')) return 'duel';
-  if (tab === 'gacha') return 'gacha';
+  if (tab === 'store') return 'store';
+  if (tab === 'gacha') return 'store';
   if (tab === 'matchHistory') return 'profile';
   if (tab === 'profile') return 'profile';
   return 'explorer';
@@ -49,9 +52,11 @@ function preloadTabChunk(tab: ActiveTab): void {
       ? loadDuelArena()
       : tab === 'profile'
         ? loadProfilePage()
-        : tab === 'gacha'
-          ? loadGachaTab()
-          : loadExplorerWorkspace();
+        : tab === 'store'
+          ? loadStoreTab()
+          : tab === 'explorer'
+            ? loadGachaDeckExplorer()
+            : loadExplorerWorkspace();
   void loader.catch(() => {});
 }
 
@@ -116,9 +121,9 @@ const ProfileLoadingSkeleton: React.FC = () => (
   </div>
 );
 
-const GachaLoadingSkeleton: React.FC = () => (
+const StoreLoadingSkeleton: React.FC = () => (
   <div
-    data-testid="gacha-loading-skeleton"
+    data-testid="store-loading-skeleton"
     className="flex flex-col gap-4 animate-pulse max-w-6xl mx-auto w-full"
   >
     <div className="h-32 rounded-2xl bg-slate-900/75 border border-slate-800/80" />
@@ -165,8 +170,20 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
     setDeckName,
     getCardCountInDeck,
     getCanonicalCardCountInDeck,
+    presetDecks: presetDecksBuilder,
     exportAsText
   } = useDeckBuilder(catalog);
+
+  const { activeMode, collection } = useGachaState();
+
+  // Gacha-mode card-add gating: in GACHA mode restrict adds to cards the
+  // player owns; in STANDARD mode the full catalogue is available.
+  const canAddCard = useGachaCardGate(activeMode, collection);
+
+  // Presets surface only in STANDARD mode (R5): GACHA mode shows only owned
+  // cards + saved decks, never preset decks.
+  const isStandard = activeMode === 'STANDARD';
+  const presetDecks = isStandard ? presetDecksBuilder : [];
 
   const handleExportText = () => {
     const text = exportAsText();
@@ -241,7 +258,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           </div>
         )}
 
-        {activeTab !== 'duel' && (
+        {activeTab !== 'duel' && activeTab !== 'store' && (
           <ChunkErrorBoundary
             key={`${activeTab}-${tabRetryKey}`}
             label={
@@ -262,7 +279,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
               }
             >
               {activeTab === 'explorer' ? (
-                <LazyExplorerWorkspace
+                <LazyGachaDeckExplorer
                   catalog={catalog}
                   activeDeck={activeDeck}
                   savedDecks={savedDecks}
@@ -284,6 +301,8 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   getCanonicalCardCountInDeck={getCanonicalCardCountInDeck}
                   onExportText={handleExportText}
                   onNotify={onNotify}
+                  canAddCard={canAddCard}
+                  presetDecks={presetDecks}
                 />
               ) : (
                 <LazyProfilePage onRematch={handleRematch} />
@@ -292,15 +311,15 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           </ChunkErrorBoundary>
         )}
 
-        {activeTab === 'gacha' && (
+        {activeTab === 'store' && (
           <ChunkErrorBoundary
-            key={`gacha-${tabRetryKey}`}
-            label="Gacha"
+            key={`store-${tabRetryKey}`}
+            label="Store"
             fullViewport={false}
             onRetry={onRetryTab}
           >
-            <Suspense fallback={<GachaLoadingSkeleton />}>
-              <LazyGachaTab />
+            <Suspense fallback={<StoreLoadingSkeleton />}>
+              <LazyStoreTab />
             </Suspense>
           </ChunkErrorBoundary>
         )}
@@ -427,16 +446,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
         <button
           type="button"
-          onClick={() => onSelectTab('gacha')}
+          onClick={() => onSelectTab('store')}
           className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl font-cinzel font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${
-            activeTab === 'gacha'
+            activeTab === 'store'
               ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md shadow-amber-500/20'
               : 'text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Gacha</span>
-          <span className="lg:hidden">Gacha</span>
+          <span className="hidden lg:inline">Store</span>
+          <span className="lg:hidden">Store</span>
         </button>
       </nav>
 

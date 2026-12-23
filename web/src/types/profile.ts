@@ -216,3 +216,13 @@ export interface PackOpenResponse {
 export type StarterClaimPayload =
   | { kind: 'PACKS'; setId: string }
   | { kind: 'DECK'; deckId: string };
+
+/**
+ * A multi-set starter-pack selection: which sets to draw starter packs from
+ * and how many of each. The client lets a player split the 10 starter packs
+ * across any combination of sets. Kept as a plain `setId -> count` map so the
+ * server can validate the total (must equal 10).
+ */
+export interface MultiSetPackSelection {
+  [setId: string]: number;
+}

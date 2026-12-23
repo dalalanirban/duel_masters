@@ -10,12 +10,14 @@ import {
 import { Validation, ValidationError } from '../security/validation.ts';
 import {
   claimStarterBonus,
+  claimStarterMultiSetPacks,
   openDailyPack,
   type PlayerProfile,
   type GachaCollection,
   type StarterBonusChoice,
   type StarterBonusOutcome,
-  type PackOpenOutcome
+  type PackOpenOutcome,
+  type MultiSetPackSelection
 } from '../model/gachaTypes.ts';
 import { generatePack } from '../model/packGenerator.ts';
 import type { GachaProfile, GachaCollection as GachaCollectionRow, GachaStore } from '../store/gachaStore.ts';
@@ -124,14 +126,71 @@ export async function handleGachaRoutes(
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/me/gacha/starter/multi') {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      if (err instanceof BadJsonError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    let selection: MultiSetPackSelection;
+    try {
+      selection = Validation.multiSetPackSelection(body);
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    const profile = profileFromRow(player.id, await services.gacha.loadProfile(player.id));
+    const collection = collectionFromRow(player.id, await services.gacha.loadCollection(player.id));
+
+    let outcome: StarterBonusOutcome;
+    try {
+      outcome = claimStarterMultiSetPacks(profile, collection, selection, generatePack);
+    } catch (err) {
+      sendError(res, 400, 'starter_error', (err as Error).message);
+      return true;
+    }
+
+    await services.gacha.saveProfile(outcome.profile);
+    await services.gacha.saveCollection(outcome.collection);
+
+    sendJson(res, 200, {
+      profile: {
+        activeMode: outcome.profile.activeMode,
+        starterBonusClaimed: outcome.profile.starterBonusClaimed,
+        dailyPacksUsed: outcome.profile.dailyPacksUsed,
+        lastPackDate: outcome.profile.lastPackDate
+      },
+      collection: { playerId: outcome.collection.playerId, ownedCards: outcome.collection.ownedCards },
+      ...(outcome.deck ? { deck: deckToDto(outcome.deck) } : {}),
+      ...(outcome.packResults ? { packResults: outcome.packResults } : {})
+    });
+    return true;
+  }
+
   if (method === 'GET' && pathname === '/api/me/gacha/state') {
     const player = await requireAuthenticatedPlayer(req, res, services);
     if (!player) return true;
     const profile = profileFromRow(player.id, await services.gacha.loadProfile(player.id));
     const collection = collectionFromRow(player.id, await services.gacha.loadCollection(player.id));
+    // Use the authoritative player.activeMode (updated by updateProfile) so the
+    // mode gate in the client reflects the profile switch immediately, rather
+    // than the gacha profile store's potentially stale activeMode.
     sendJson(res, 200, {
       profile: {
-        activeMode: profile.activeMode,
+        activeMode: player.activeMode,
         starterBonusClaimed: profile.starterBonusClaimed,
         dailyPacksUsed: profile.dailyPacksUsed,
         lastPackDate: profile.lastPackDate

@@ -4,6 +4,7 @@ import type { ActiveMode } from '../types/profile';
 export const SAVED_DECKS_STORAGE_KEY = 'dm_saved_decks_v1';
 export const ACTIVE_DECK_STORAGE_KEY = 'dm_active_deck_v1';
 export const MODE_STORAGE_KEY = 'dm_active_mode_v1';
+export const CLAIMED_STARTER_DECK_STORAGE_KEY = 'dm_claimed_starter_deck_v1';
 export const LEGAL_DECK_SIZE = 40;
 export const MAX_COPIES_PER_CANONICAL_NAME = 4;
 
@@ -209,4 +210,35 @@ export function saveDeckToList(
  */
 export function deleteDeckFromList(deckId: string, existingDecks: Deck[]): Deck[] {
   return existingDecks.filter(deck => deck.id !== deckId);
+}
+
+/**
+ * Persists a claimed one-time starter deck so the Gacha deck explorer can
+ * surface it in a separate "Claimed Starter Deck" section. Mode-scoped to the
+ * GACHA key so it never mixes with saved decks or STANDARD state.
+ */
+export function persistClaimedStarterDeck(deck: Deck): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(CLAIMED_STARTER_DECK_STORAGE_KEY, JSON.stringify(deck));
+  } catch (err) {
+    console.error('Failed to persist claimed starter deck', err);
+  }
+}
+
+/**
+ * Loads the claimed one-time starter deck, or `null` when none was claimed.
+ */
+export function loadClaimedStarterDeck(): Deck | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(CLAIMED_STARTER_DECK_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Deck;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) return null;
+    return parsed;
+  } catch (err) {
+    console.error('Failed to load claimed starter deck', err);
+    return null;
+  }
 }

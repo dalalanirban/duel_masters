@@ -328,6 +328,10 @@ export function useDeckBuilder(catalog: CardCatalog) {
     setActiveDeck(prev => ({ ...prev, name, updatedAt: Date.now() }));
   }, []);
 
+  const setActiveDeckHook = useCallback((deck: Deck): void => {
+    setActiveDeck(deck);
+  }, []);
+
   const canonicalNameCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of activeDeck.items) {
@@ -398,8 +402,10 @@ export function useDeckBuilder(catalog: CardCatalog) {
     saveDeck,
     deleteDeck,
     setDeckName,
+    setActiveDeck: setActiveDeckHook,
     getCardCountInDeck,
     getCanonicalCardCountInDeck,
+    presetDecks,
     exportAsJson,
     exportAsText
   };

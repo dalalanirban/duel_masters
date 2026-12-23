@@ -20,7 +20,8 @@ import type {
   StarterClaimResponse,
   PackOpenResponse,
   GachaCollection,
-  GachaProfile
+  GachaProfile,
+  MultiSetPackSelection
 } from '../types/profile';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'dm_auth_token_v1';
@@ -238,6 +239,10 @@ export const api = {
 
   claimStarterBonus(payload: StarterClaimPayload): Promise<StarterClaimResponse> {
     return apiRequest<StarterClaimResponse>('/me/gacha/starter', { method: 'POST', body: payload });
+  },
+
+  claimStarterMultiSetPacks(selection: MultiSetPackSelection): Promise<StarterClaimResponse> {
+    return apiRequest<StarterClaimResponse>('/me/gacha/starter/multi', { method: 'POST', body: selection });
   },
 
   openDailyPack(setId: string): Promise<PackOpenResponse> {

@@ -77,6 +77,15 @@ export interface StarterBonusOutcome {
 }
 
 /**
+ * A player's multi-set starter-pack selection: which sets to draw starter
+ * packs from and how many of each. Kept as a plain `setId -> count` map so the
+ * client can let a player split the 10 starter packs across sets.
+ */
+export interface MultiSetPackSelection {
+  [setId: string]: number;
+}
+
+/**
  * A player's profile in the mode/gacha subsystem: which game mode is active,
  * whether the one-time starter bonus has already been claimed, and how many
  * free packs have been used today (capped at `MAX_DAILY_PACKS`).
@@ -356,6 +365,63 @@ export function claimStarterBonus(
     profile: { ...profile, starterBonusClaimed: true },
     collection: addGainedCards(collection, granted),
     deck
+  };
+}
+
+/**
+ * Claims the one-time Gacha starter bonus as **multi-set** starter packs,
+ * letting a player split the `STARTER_PACK_COUNT` (10) packs across any
+ * combination of sets (`setId -> count`).
+ *
+ * The function is pure and unit-testable: it delegates pack generation to an
+ * injected `PackGenerator` (issue #84's concrete generator lives behind this
+ * seam), mirroring `claimStarterBonus`.
+ *
+ * Acceptance criteria:
+ * - The sum of all per-set counts must equal `STARTER_PACK_COUNT` (10); a
+ *   mismatch throws so the client cannot grant an arbitrary number of packs.
+ * - Claiming marks `starterBonusClaimed` `true` and blocks subsequent starter
+ *   claims (a caller must reject a second claim when the flag is already set).
+ * - The granted cards are added to the player's `GachaCollection`.
+ * - Neither choice alters or consumes the player's 2-packs-per-day allowance:
+ *   `dailyPacksUsed` and `lastPackDate` are left untouched.
+ *
+ * @param profile the player's profile (must have `starterBonusClaimed === false`)
+ * @param collection the player's collection (starts at 0 for a new Gacha player)
+ * @param selection the multi-set selection: `setId -> count` (sums to 10)
+ * @param packGenerator injects pack generation; required for the `PACKS` branch
+ * @throws if the starter bonus was already claimed or counts do not sum to 10
+ */
+export function claimStarterMultiSetPacks(
+  profile: PlayerProfile,
+  collection: GachaCollection,
+  selection: MultiSetPackSelection,
+  packGenerator: PackGenerator
+): StarterBonusOutcome {
+  if (profile.starterBonusClaimed) {
+    throw new Error('Starter bonus has already been claimed.');
+  }
+
+  const total = Object.values(selection).reduce((sum, count) => sum + (Number.isInteger(count) ? count : 0), 0);
+  if (total !== STARTER_PACK_COUNT) {
+    throw new Error(`Multi-set starter packs must total ${STARTER_PACK_COUNT}; received ${total}.`);
+  }
+
+  const granted: Record<string, number> = {};
+  const packResults: PackResult[] = [];
+  for (const [setId, count] of Object.entries(selection)) {
+    for (let i = 0; i < count; i += 1) {
+      const result = packGenerator(setId as SetId);
+      packResults.push(result);
+      for (const drop of result.pulls) {
+        granted[drop.cardId] = (granted[drop.cardId] ?? 0) + drop.quantity;
+      }
+    }
+  }
+  return {
+    profile: { ...profile, starterBonusClaimed: true },
+    collection: addGainedCards(collection, granted),
+    packResults
   };
 }
 
