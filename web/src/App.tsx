@@ -176,6 +176,20 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
 
   const { activeMode, collection } = useGachaState();
 
+  // Owned-copy gate for the card grid + card modal. In STANDARD mode the caller
+  // passes `Number.MAX_SAFE_INTEGER` (unlimited), so `canAdd` reduces to the
+  // original 4-copy canonical check and no "owned" badge renders — the deck
+  // builder behaves byte-for-byte as before. In GACHA mode it reads the
+  // player's collection, surfacing each card's owned count and blocking adds
+  // beyond what the player owns.
+  const getOwnedCount = useCallback(
+    (cardId: string): number => {
+      if (activeMode === 'STANDARD') return Number.MAX_SAFE_INTEGER;
+      return collection ? (collection.ownedCards[cardId] || 0) : 0;
+    },
+    [activeMode, collection]
+  );
+
   // Gacha-mode card-add gating: in GACHA mode restrict adds to cards the
   // player owns; in STANDARD mode the full catalogue is available.
   const canAddCard = useGachaCardGate(activeMode, collection);
@@ -300,6 +314,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   setDeckName={setDeckName}
                   getCardCountInDeck={getCardCountInDeck}
                   getCanonicalCardCountInDeck={getCanonicalCardCountInDeck}
+                  getOwnedCount={getOwnedCount}
                   onExportText={handleExportText}
                   onNotify={onNotify}
                   canAddCard={canAddCard}

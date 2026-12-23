@@ -28,6 +28,7 @@ export interface GachaDeckExplorerProps {
   setDeckName: (name: string) => void;
   getCardCountInDeck: (cardId: string) => number;
   getCanonicalCardCountInDeck?: (cardName: string) => number;
+  getOwnedCount?: (cardId: string) => number;
   onExportText: () => void;
   onNotify: (message: string) => void;
   canAddCard?: (card: CardDefinition) => boolean;
@@ -54,6 +55,7 @@ export const GachaDeckExplorer: React.FC<GachaDeckExplorerProps> = ({
   setDeckName,
   getCardCountInDeck,
   getCanonicalCardCountInDeck,
+  getOwnedCount,
   onExportText,
   onNotify,
   canAddCard,
@@ -97,6 +99,7 @@ export const GachaDeckExplorer: React.FC<GachaDeckExplorerProps> = ({
             cards={displayedCards}
             getDeckCount={getCardCountInDeck}
             getCanonicalDeckCount={getCanonicalCardCountInDeck}
+            getOwnedCount={getOwnedCount}
             onAdd={addCard}
             onRemove={removeCard}
             onInspect={setInspectedCard}
@@ -137,6 +140,7 @@ export const GachaDeckExplorer: React.FC<GachaDeckExplorerProps> = ({
         sets={catalog.sets}
         deckCount={inspectedCard ? getCardCountInDeck(inspectedCard.id) : 0}
         canonicalCount={inspectedCard ? getCanonicalCardCountInDeck?.(inspectedCard.name) : 0}
+        getOwnedCount={getOwnedCount}
         onClose={() => setInspectedCard(null)}
         onAdd={addCard}
         onRemove={removeCard}
