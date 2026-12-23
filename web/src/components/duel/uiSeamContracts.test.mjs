@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CARD_LIST } from '../../../../packages/domain/data/cardLoader.ts';
 import { initializeGame, createCardInstance, createShieldInstance } from '../../../../packages/domain/engine/state.ts';
 import { step } from '../../../../packages/domain/engine/reducer.ts';
@@ -23,7 +26,10 @@ import { hasMandatoryAttackers } from '../../../../packages/domain/engine/combat
 import { castSpell } from '../../../../packages/domain/engine/spells.ts';
 import { destroyCreature } from '../../../../packages/domain/engine/boardRemoval.ts';
 import {
+  DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS,
+  DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS,
   formatSyntheticOptionLabel,
+  getInspectorClearOverlayPositionClass,
   getOptionBadgeText,
   hasCommonRace,
   isCivilizationOption,
@@ -575,6 +581,52 @@ describe('UI Interactive Seam Contracts', () => {
         pickRandomOpponentDeck(decks, { excludeDeckId: 'preset-kokujo', rng: () => 0.75 })?.id,
         'preset-hakuoh'
       );
+    });
+  });
+
+  describe('6. Retrieval Modal Inspector Clearance Contracts (#63)', () => {
+    const duelDir = dirname(fileURLToPath(import.meta.url));
+    const readDuelFile = (name) => readFileSync(join(duelDir, name), 'utf8');
+
+    it('computes desktop overlay offsets matching expanded (w-72) and collapsed (w-10) inspector rails', () => {
+      assert.equal(DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS, 'left-0 lg:left-72');
+      assert.equal(DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS, 'left-0 lg:left-10');
+      assert.equal(getInspectorClearOverlayPositionClass(false), 'fixed inset-y-0 right-0 left-0 lg:left-72');
+      assert.equal(getInspectorClearOverlayPositionClass(true), 'fixed inset-y-0 right-0 left-0 lg:left-10');
+    });
+
+    it('keeps retrieval modals clear of the desktop CardInspectorPane without the brittle 290px mask', () => {
+      for (const file of [
+        'DeckSearchModal.tsx',
+        'ZoneSelectionModal.tsx',
+        'GraveyardModal.tsx',
+        'SilentSkillModal.tsx'
+      ]) {
+        const src = readDuelFile(file);
+        assert.ok(
+          src.includes('getInspectorClearOverlayPositionClass(isInspectorCollapsed)'),
+          `${file} must offset overlay using getInspectorClearOverlayPositionClass(isInspectorCollapsed)`
+        );
+        assert.ok(
+          !src.includes('fixed inset-0 z-50'),
+          `${file} must not obscure the desktop CardInspectorPane with fixed inset-0 z-50`
+        );
+        assert.ok(
+          !src.includes('transparent_290px'),
+          `${file} must not rely on the hardcoded 290px CSS mask`
+        );
+      }
+    });
+
+    it('wires hidden-safe hover preview in ZoneSelectionModal and layers mobile inspector above modals', () => {
+      const zoneSrc = readDuelFile('ZoneSelectionModal.tsx');
+      assert.ok(zoneSrc.includes('if (!opt.isHidden) onHoverCard?.(opt.card)'));
+      assert.ok(zoneSrc.includes('if (!opt.isHidden) onHoverCard?.(null)'));
+
+      const arenaSrc = readDuelFile('DuelArena.tsx');
+      assert.ok(arenaSrc.includes("activeDrawer === 'inspector' ? 'z-[60]' : 'z-50'"));
+      assert.ok(arenaSrc.includes('onInspectGraveyardCard={handleModalInspectCard}'));
+      assert.ok(arenaSrc.includes('onHoverCard={handleHoverCard}\n        onInspectCard={handleModalInspectCard}'));
     });
   });
 });

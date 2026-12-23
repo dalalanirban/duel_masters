@@ -3,11 +3,13 @@ import { Search, X, ChevronRight, Eye } from 'lucide-react';
 import type { CardDefinition } from '@duel-masters/types/card';
 import type { DeckSearchInteraction, CardInstance } from '@duel-masters/engine/types';
 import { CivilizationIcon } from '../card/CivilizationIcon';
+import { getInspectorClearOverlayPositionClass } from './interactionUiHelpers';
 
 export interface DeckSearchModalProps {
   isOpen: boolean;
   interaction: DeckSearchInteraction | null;
   deck: CardInstance[];
+  isInspectorCollapsed?: boolean;
   onSelectCard: (cardInstanceId: string) => void;
   onSkip: () => void;
   onInspectCard?: (card: CardDefinition) => void;
@@ -18,6 +20,7 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
   isOpen,
   interaction,
   deck,
+  isInspectorCollapsed = false,
   onSelectCard,
   onSkip,
   onInspectCard,
@@ -27,7 +30,13 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
 
   useEffect(() => {
     setSearchFilter('');
-  }, [isOpen, interaction]);
+    if (!isOpen) {
+      onHoverCard?.(null);
+    }
+    return () => {
+      onHoverCard?.(null);
+    };
+  }, [isOpen, interaction, onHoverCard]);
 
   if (!isOpen || !interaction) return null;
 
@@ -54,12 +63,22 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
       ? 'battle zone'
       : 'hand';
 
+  const handleSelect = (cardInstanceId: string) => {
+    onHoverCard?.(null);
+    onSelectCard(cardInstanceId);
+  };
+
+  const handleSkip = () => {
+    onHoverCard?.(null);
+    onSkip();
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="deck-search-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm animate-fade-in select-none"
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm animate-fade-in select-none`}
     >
       <div className="relative w-full max-w-2xl max-h-[85vh] flex flex-col bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
@@ -85,7 +104,7 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
 
           <button
             type="button"
-            onClick={onSkip}
+            onClick={handleSkip}
             title="Skip without taking a card"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
           >
@@ -135,7 +154,7 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
                     key={instance.instanceId}
                     onMouseEnter={() => onHoverCard?.(card)}
                     onMouseLeave={() => onHoverCard?.(null)}
-                    onClick={() => onSelectCard(instance.instanceId)}
+                    onClick={() => handleSelect(instance.instanceId)}
                     className="group relative flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-amber-500/60 hover:bg-slate-800/60 transition-all cursor-pointer shadow-sm hover:shadow-md"
                   >
                     {/* Card Thumbnail */}
@@ -204,7 +223,7 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onSelectCard(instance.instanceId);
+                          handleSelect(instance.instanceId);
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 group-hover:bg-amber-500 text-amber-300 group-hover:text-slate-950 font-cinzel font-bold text-[10px] tracking-wider transition-colors flex items-center gap-1 cursor-pointer"
                       >
@@ -226,7 +245,7 @@ export const DeckSearchModal: React.FC<DeckSearchModalProps> = ({
           </span>
           <button
             type="button"
-            onClick={onSkip}
+            onClick={handleSkip}
             className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-cinzel font-semibold text-xs tracking-wider transition-colors cursor-pointer border border-slate-700"
           >
             Skip (Take Nothing)

@@ -689,6 +689,18 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     });
   }, []);
 
+  const handleModalInspectCard = useCallback((card: CardDefinition) => {
+    // Modal inspect controls always display the card (never toggle it off) and
+    // reveal the inspector rail on desktop or slide-over drawer on mobile.
+    setInspectedCard(card);
+    setInspectedCreature(null);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setActiveDrawer('inspector');
+    } else if (isDesktopInspectorCollapsed) {
+      setIsDesktopInspectorCollapsed(false);
+    }
+  }, [isDesktopInspectorCollapsed]);
+
   const activeInspectedCreature = useMemo(() => {
     const activeInstance = hoveredCard
       ? hoveredCreature
@@ -732,6 +744,12 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape' && activeDrawer === 'inspector') {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveDrawer('none');
+        return;
+      }
       const hasDialogOrPeek = Boolean(
         document.querySelector('[role="dialog"], [data-testid="peek-restore-pill"]')
       );
@@ -1986,6 +2004,8 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             onSelectShield={handleSelectShieldTarget}
             onHoverCard={handleHoverCard}
             onInspectCard={handleInspectCard}
+            onInspectGraveyardCard={handleModalInspectCard}
+            isInspectorCollapsed={isDesktopInspectorCollapsed}
           />
         </div>
 
@@ -2301,6 +2321,8 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             }}
             onHoverCard={handleHoverCard}
             onInspectCard={handleInspectCard}
+            onInspectGraveyardCard={handleModalInspectCard}
+            isInspectorCollapsed={isDesktopInspectorCollapsed}
           />
 
           {/* Player Hand Tray */}
@@ -2381,7 +2403,10 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
       {/* Slide-over Drawers for Narrow Viewports (< 1024px) */}
       {activeDrawer !== 'none' && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex bg-slate-950/75 backdrop-blur-xs"
+          data-drawer={activeDrawer}
+          className={`lg:hidden fixed inset-0 flex bg-slate-950/75 backdrop-blur-xs ${
+            activeDrawer === 'inspector' ? 'z-[60]' : 'z-50'
+          }`}
           onClick={() => setActiveDrawer('none')}
         >
           {activeDrawer === 'inspector' && (
@@ -2728,16 +2753,18 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         isOpen={state.pendingInteraction?.type === 'DECK_SEARCH' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'DECK_SEARCH' ? state.pendingInteraction : null}
         deck={state.players[localSeat].deck}
+        isInspectorCollapsed={isDesktopInspectorCollapsed}
         onSelectCard={(id) => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: localSeat, selectedCardInstanceId: id })}
         onSkip={() => dispatch({ type: 'RESOLVE_DECK_SEARCH', player: localSeat, selectedCardInstanceId: null })}
         onHoverCard={handleHoverCard}
-        onInspectCard={handleInspectCard}
+        onInspectCard={handleModalInspectCard}
       />
 
       <ZoneSelectionModal
         isOpen={state.pendingInteraction?.type === 'ZONE_SELECTION' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'ZONE_SELECTION' ? state.pendingInteraction : null}
         localSeat={localSeat}
+        isInspectorCollapsed={isDesktopInspectorCollapsed}
         onConfirm={(selectedIds, selectedRace) =>
           dispatch({
             type: 'RESOLVE_ZONE_SELECTION',
@@ -2746,12 +2773,14 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             selectedRace
           })
         }
-        onInspectCard={handleInspectCard}
+        onHoverCard={handleHoverCard}
+        onInspectCard={handleModalInspectCard}
       />
 
       <SilentSkillModal
         isOpen={state.pendingInteraction?.type === 'SILENT_SKILL_CHOICE' && state.pendingInteraction.player === localSeat}
         interaction={state.pendingInteraction?.type === 'SILENT_SKILL_CHOICE' ? state.pendingInteraction : null}
+        isInspectorCollapsed={isDesktopInspectorCollapsed}
         onResolve={(activate) =>
           dispatch({
             type: 'RESOLVE_SILENT_SKILL_CHOICE',
@@ -2759,7 +2788,8 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             activate
           })
         }
-        onInspectCard={handleInspectCard}
+        onHoverCard={handleHoverCard}
+        onInspectCard={handleModalInspectCard}
       />
 
       {state.pendingInteraction?.type === 'TARGET_SELECTION' &&
