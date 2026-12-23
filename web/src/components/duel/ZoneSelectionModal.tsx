@@ -7,6 +7,7 @@ import { CivilizationIcon } from '../card/CivilizationIcon';
 import {
   extractOptionRaces,
   formatSyntheticOptionLabel,
+  getInspectorClearOverlayPositionClass,
   getOptionBadgeText,
   isCivilizationOption,
   isRacePickerActionKind,
@@ -17,8 +18,10 @@ interface ZoneSelectionModalProps {
   isOpen: boolean;
   interaction: ZoneSelectionInteraction | null;
   localSeat?: PlayerId;
+  isInspectorCollapsed?: boolean;
   onConfirm: (selectedIds: string[], selectedRace?: string) => void;
   onInspectCard?: (card: CardDefinition) => void;
+  onHoverCard?: (card: CardDefinition | null) => void;
 }
 
 const ZONE_LABELS: Record<ZoneKind, { label: string; badgeClass: string }> = {
@@ -34,8 +37,10 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
   isOpen,
   interaction,
   localSeat = 'player',
+  isInspectorCollapsed = false,
   onConfirm,
-  onInspectCard
+  onInspectCard,
+  onHoverCard
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedRace, setSelectedRace] = useState<string>('');
@@ -49,7 +54,19 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
     setRaceSearch('');
     setRaceFilter(null);
     setIsPeeking(false);
-  }, [isOpen, interaction]);
+    if (!isOpen) {
+      onHoverCard?.(null);
+    }
+    return () => {
+      onHoverCard?.(null);
+    };
+  }, [isOpen, interaction, onHoverCard]);
+
+  useEffect(() => {
+    if (isPeeking) {
+      onHoverCard?.(null);
+    }
+  }, [isPeeking, onHoverCard]);
 
   useEffect(() => {
     if (!isOpen || !interaction) return;
@@ -119,11 +136,16 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
     });
   };
 
+  const handleConfirmSelection = (ids: string[], race?: string) => {
+    onHoverCard?.(null);
+    onConfirm(ids, race);
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3"
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3`}
       onClick={(e) => e.stopPropagation()}
     >
       <div
@@ -297,6 +319,12 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                 return (
                   <div
                     key={opt.instanceId}
+                    onMouseEnter={() => {
+                      if (!opt.isHidden) onHoverCard?.(opt.card);
+                    }}
+                    onMouseLeave={() => {
+                      if (!opt.isHidden) onHoverCard?.(null);
+                    }}
                     onClick={() => toggleOption(opt.instanceId)}
                     className={`relative rounded-xl border p-2 cursor-pointer transition-all select-none flex flex-col gap-1.5 ${
                       isSelected
@@ -351,7 +379,8 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                               onInspectCard(opt.card);
                             }}
                             title="Inspect card"
-                            className="absolute bottom-1 right-1 p-1 rounded bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-slate-200"
+                            aria-label={`Inspect ${opt.card.name}`}
+                            className="absolute bottom-1 right-1 p-1 rounded bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer"
                           >
                             <Eye className="w-3 h-3" />
                           </button>
@@ -400,7 +429,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
           {!isRaceMode && interaction.minSelections === 0 && (
             <button
               type="button"
-              onClick={() => onConfirm([], undefined)}
+              onClick={() => handleConfirmSelection([], undefined)}
               className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5"
             >
               <X className="w-3.5 h-3.5" />
@@ -411,7 +440,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
           <button
             type="button"
             disabled={!canConfirm}
-            onClick={() => onConfirm(selectedIds, isRaceMode ? selectedRace : undefined)}
+            onClick={() => handleConfirmSelection(selectedIds, isRaceMode ? selectedRace : undefined)}
             className="px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:pointer-events-none text-slate-950 flex items-center gap-1.5 shadow-lg shadow-amber-500/20"
           >
             <Sparkles className="w-3.5 h-3.5" />

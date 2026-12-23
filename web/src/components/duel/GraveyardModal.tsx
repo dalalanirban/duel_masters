@@ -3,6 +3,7 @@ import { Skull, X, Sparkles, Zap, Shield, Check } from 'lucide-react';
 import type { CardInstance, PlayerId } from '@duel-masters/engine/types';
 import type { CardDefinition, Civilization } from '@duel-masters/types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon';
+import { getInspectorClearOverlayPositionClass } from './interactionUiHelpers';
 
 export interface GraveyardModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ export interface GraveyardModalProps {
   owner: PlayerId;
   localSeat?: PlayerId;
   title?: string;
+  isInspectorCollapsed?: boolean;
   onHoverCard?: (card: CardDefinition | null) => void;
   onInspectCard?: (card: CardDefinition) => void;
   onSelectCard?: (card: CardInstance) => void;
@@ -44,6 +46,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
   owner,
   localSeat = 'player',
   title,
+  isInspectorCollapsed = false,
   onHoverCard,
   onInspectCard,
   onSelectCard,
@@ -64,6 +67,15 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      onHoverCard?.(null);
+    }
+    return () => {
+      onHoverCard?.(null);
+    };
+  }, [isOpen, onHoverCard]);
+
   if (!isOpen) return null;
 
   const isOpponent = owner !== localSeat;
@@ -76,7 +88,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
   return (
     <div
       data-modal="graveyard"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in [mask:linear-gradient(to_right,transparent_0px,transparent_290px,#000_290px,#000_100%)] [-webkit-mask:linear-gradient(to_right,transparent_0px,transparent_290px,#000_290px,#000_100%)]"
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"

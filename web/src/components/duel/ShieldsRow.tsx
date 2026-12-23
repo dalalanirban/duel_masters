@@ -33,7 +33,9 @@ export interface ShieldsRowProps {
   onSelectShield?: (index: number) => void;
   onHoverCard?: (card: CardDefinition | null) => void;
   onInspectCard?: (card: CardDefinition) => void;
+  onInspectGraveyardCard?: (card: CardDefinition) => void;
   onSelectGraveyardCard?: (card: CardInstance) => void;
+  isInspectorCollapsed?: boolean;
   className?: string;
 }
 
@@ -63,7 +65,9 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
   onSelectShield,
   onHoverCard,
   onInspectCard,
+  onInspectGraveyardCard,
   onSelectGraveyardCard,
+  isInspectorCollapsed = false,
   className = ''
 }) => {
   const [isGraveyardOpen, setIsGraveyardOpen] = useState(false);
@@ -223,8 +227,9 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
         cards={graveyard}
         owner={owner}
         localSeat={localSeat}
+        isInspectorCollapsed={isInspectorCollapsed}
         onHoverCard={onHoverCard}
-        onInspectCard={onInspectCard}
+        onInspectCard={onInspectGraveyardCard ?? onInspectCard}
         onSelectCard={onSelectGraveyardCard}
       />
     </div>
