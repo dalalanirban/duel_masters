@@ -38,6 +38,12 @@ export class InMemoryDuelResultStore implements DuelResultStore {
     this.results.splice(idx, 1);
     return true;
   }
+
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    const before = this.results.length;
+    this.results = this.results.filter((r) => r.playerId !== playerId);
+    return this.results.length !== before;
+  }
 }
 
 export class InMemoryPlayerStore implements PlayerStore {
@@ -121,6 +127,14 @@ export class InMemoryPlayerStore implements PlayerStore {
     const updated: Player = { ...this.players[idx], passwordHash };
     this.players[idx] = updated;
     return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const idx = this.players.findIndex((p) => p.id === id);
+    if (idx < 0) return false;
+    this.players.splice(idx, 1);
+    await this.duelResults.deleteAllForPlayer(id);
+    return true;
   }
 
   async rankingCandidates(limit: number): Promise<RankingCandidate[]> {
