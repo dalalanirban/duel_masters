@@ -156,11 +156,7 @@ export const DuelCard: React.FC<Props> = ({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  {hasMixedPrintings
-                    ? `Add (${effectiveCanonicalCount}/4)`
-                    : showsOwnedCount
-                      ? `Add to Deck (${ownedCount} owned)`
-                      : 'Add to Deck'}
+                  {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
                 </button>
               </div>
             ) : (
@@ -229,6 +225,15 @@ export const DuelCard: React.FC<Props> = ({
               >
                 {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount} in deck`}
               </span>
+
+              {showsOwnedCount && (
+                <span
+                  className="text-[11px] font-mono font-bold text-slate-400 bg-slate-900/60 border border-slate-700/60 px-1.5 py-0.5 rounded shrink-0"
+                  title={`You own ${ownedCount} copies of ${card.name}`}
+                >
+                  {ownedCount} owned
+                </span>
+              )}
 
               <button
                 type="button"
