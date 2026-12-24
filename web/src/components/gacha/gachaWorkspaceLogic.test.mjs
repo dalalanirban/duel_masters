@@ -28,16 +28,25 @@ describe('gachaWorkspaceLogic', () => {
   });
 
   it('computes remaining daily packs, clamped at 0', () => {
-    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 0 }), 2);
-    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 1 }), 1);
-    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 2 }), 0);
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 0 }, baseProfile.lastPackDate), 2);
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 1 }, baseProfile.lastPackDate), 1);
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 2 }, baseProfile.lastPackDate), 0);
     // Server rejects >2/day; guard against a stale profile reporting over-use.
-    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 5 }), 0);
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 5 }, baseProfile.lastPackDate), 0);
+  });
+
+  it('resets the daily window when lastPackDate is a previous day', () => {
+    // A persisted `dailyPacksUsed` from a prior day must not carry over.
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 2 }, '2026-12-22'), 2);
+    assert.equal(computeRemainingDailyPacks({ ...baseProfile, dailyPacksUsed: 0 }, ''), 2);
+    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 2 }, '2026-12-22'), false);
+    // Same day, cap exhausted → still disabled.
+    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 2 }, baseProfile.lastPackDate), true);
   });
 
   it('disables the pack opener when no packs remain', () => {
-    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 0 }), false);
-    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 2 }), true);
+    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 0 }, baseProfile.lastPackDate), false);
+    assert.equal(isPackOpenDisabled({ ...baseProfile, dailyPacksUsed: 2 }, baseProfile.lastPackDate), true);
   });
 
   it('maps a pack result to pull counts, preserving order', () => {

@@ -34,18 +34,36 @@ export function isStarterPromptVisible(profile: GachaProfile): boolean {
 }
 
 /**
- * Packs remaining today: `MAX_DAILY_PACKS - profile.dailyPacksUsed`.
- * Negative values are clamped to 0 (server rejects >2/day).
+ * Packs remaining today: `MAX_DAILY_PACKS - usedToday`.
+ *
+ * `usedToday` is scoped to the `lastPackDate` window: when the persisted date
+ * is empty (never opened) or stale (a previous day), the counter is treated as
+ * a fresh `0`, so the daily window resets on a new calendar day. Negative
+ * values are clamped to 0 (server rejects >2/day).
+ *
+ * @param profile the player's profile (carries `dailyPacksUsed` + `lastPackDate`)
+ * @param today the ISO `YYYY-MM-DD` calendar day the cap is scoped to (defaults to the real today)
  */
-export function computeRemainingDailyPacks(profile: GachaProfile): number {
-  return Math.max(0, MAX_DAILY_PACKS - profile.dailyPacksUsed);
+export function computeRemainingDailyPacks(
+  profile: GachaProfile,
+  today: string = ''
+): number {
+  const usedToday =
+    profile.lastPackDate && profile.lastPackDate === today ? profile.dailyPacksUsed : 0;
+  return Math.max(0, MAX_DAILY_PACKS - usedToday);
 }
 
 /**
  * True when the daily pack opener must be disabled: no packs left today.
+ *
+ * Mirrors the same day-rollover reset as `computeRemainingDailyPacks`, so the
+ * opener re-enables automatically once `lastPackDate` is a previous day.
+ *
+ * @param profile the player's profile (carries `dailyPacksUsed` + `lastPackDate`)
+ * @param today the ISO `YYYY-MM-DD` calendar day the cap is scoped to (defaults to the real today)
  */
-export function isPackOpenDisabled(profile: GachaProfile): boolean {
-  return computeRemainingDailyPacks(profile) <= 0;
+export function isPackOpenDisabled(profile: GachaProfile, today: string = ''): boolean {
+  return computeRemainingDailyPacks(profile, today) <= 0;
 }
 
 /**
