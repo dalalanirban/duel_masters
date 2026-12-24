@@ -31,6 +31,7 @@ export interface PlayerStore {
   ): Promise<Player | null>;
   updatePassword(id: string, passwordHash: string): Promise<Player | null>;
   rankingCandidates(limit: number): Promise<RankingCandidate[]>;
+  delete(id: string): Promise<boolean>;
 }
 
 export interface DuelResultStore {
@@ -39,6 +40,7 @@ export interface DuelResultStore {
   listForPlayer(playerId: string, limit: number, offset: number): Promise<DuelResultRecord[]>;
   countForPlayer(playerId: string): Promise<number>;
   delete(id: string, playerId: string): Promise<boolean>;
+  deleteAllForPlayer(playerId: string): Promise<boolean>;
 }
 
 export type { Deck, DeckStore };

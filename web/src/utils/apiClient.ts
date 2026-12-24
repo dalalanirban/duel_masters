@@ -237,6 +237,10 @@ export const api = {
     return apiRequest<RankingsResponse>(`/rankings${query}`);
   },
 
+  deleteAccount(password: string): Promise<void> {
+    return apiRequest<void>('/me', { method: 'DELETE', body: { password } });
+  },
+
   claimStarterBonus(payload: StarterClaimPayload): Promise<StarterClaimResponse> {
     return apiRequest<StarterClaimResponse>('/me/gacha/starter', { method: 'POST', body: payload });
   },
