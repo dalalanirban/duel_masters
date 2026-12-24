@@ -212,6 +212,16 @@ export class PgPlayerStore implements PlayerStore {
       };
     });
   }
+
+  async delete(id: string): Promise<boolean> {
+    try {
+      const res = await this.pool.query('DELETE FROM players WHERE id = $1::uuid', [id]);
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      if (getPgCode(err) === PG_INVALID_TEXT_REPRESENTATION) return false;
+      throw err;
+    }
+  }
 }
 
 export class PgDuelResultStore implements DuelResultStore {
@@ -278,6 +288,16 @@ export class PgDuelResultStore implements DuelResultStore {
         'DELETE FROM duel_results WHERE id = $1::uuid AND player_id = $2::uuid',
         [id, playerId]
       );
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      if (getPgCode(err) === PG_INVALID_TEXT_REPRESENTATION) return false;
+      throw err;
+    }
+  }
+
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    try {
+      const res = await this.pool.query('DELETE FROM duel_results WHERE player_id = $1::uuid', [playerId]);
       return (res.rowCount ?? 0) > 0;
     } catch (err) {
       if (getPgCode(err) === PG_INVALID_TEXT_REPRESENTATION) return false;
