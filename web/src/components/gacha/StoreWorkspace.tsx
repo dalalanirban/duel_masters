@@ -15,6 +15,7 @@ import setsData from '../../data/sets.json';
 import { DuelCard } from '../card/DuelCard.tsx';
 import {
   computePullCounts,
+  computeRemainingDailyPacks,
   isPackOpenDisabled,
   isStarterPromptVisible,
   MAX_DAILY_PACKS,
@@ -57,6 +58,8 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
   const [lastResult, setLastResult] = useState<StarterClaimResponse | PackOpenResponse | null>(
     null
   );
+
+  const [today] = useState<string>(() => new Date().toISOString().slice(0, 10));
 
   const refresh = useCallback(async () => {
     // If a parent supplied shared state, adopt it instead of double-fetching.
@@ -338,13 +341,13 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
             <div className="flex items-center justify-between sm:justify-end gap-3">
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700/60 text-xs font-cinzel font-bold text-amber-300">
                 <span>
-                  {Math.max(0, MAX_DAILY_PACKS - profile.dailyPacksUsed)} of{' '}
+                  {computeRemainingDailyPacks(profile, today)} of{' '}
                   {MAX_DAILY_PACKS} today
                 </span>
               </div>
               <button
                 type="button"
-                disabled={busy || isPackOpenDisabled(profile)}
+                disabled={busy || isPackOpenDisabled(profile, today)}
                 onClick={openPack}
                 className="flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-cinzel font-bold text-sm bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 hover:shadow-lg hover:shadow-amber-500/20 transition-all disabled:opacity-60"
               >

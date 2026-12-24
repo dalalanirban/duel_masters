@@ -154,9 +154,11 @@ export const Validation = {
   },
 
   /**
-   * Validates a multi-set starter-pack selection: each key is a valid set id
-   * (`DM-01`–`DM-12`) with a positive integer count. Mirrors the client's
-   * "pick sets totaling 10" constraint; the total is enforced in the model.
+   * Validates a multi-set starter-pack selection: each selected set is a valid
+   * set id (`DM-01`–`DM-12`) with a positive integer count. Mirrors the
+   * client's "pick sets totaling 10" constraint; the total is enforced in the
+   * model. Entries set to `0` (the client's unselected default) are skipped so
+   * a full 12-set selection map is accepted.
    */
   multiSetPackSelection(raw: unknown): import('../model/gachaTypes.ts').MultiSetPackSelection {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -165,8 +167,13 @@ export const Validation = {
     const selection: Record<string, number> = {};
     for (const [setId, count] of Object.entries(raw as Record<string, unknown>)) {
       const validatedSetId = this.setId(setId);
+      // Unselected sets default to 0 on the client; skip them so only
+      // explicitly chosen (positive) sets are validated and transmitted.
       if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
-        throw new ValidationError(`Count for ${validatedSetId} must be a positive integer`);
+        if (count !== 0) {
+          throw new ValidationError(`Count for ${validatedSetId} must be a positive integer`);
+        }
+        continue;
       }
       selection[validatedSetId] = count;
     }
