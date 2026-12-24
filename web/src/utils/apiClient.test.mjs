@@ -284,4 +284,35 @@ describe('API client — typed api methods', () => {
       assert.deepEqual(JSON.parse(captured[0].init.body), { newPassword: 'brandnewpass123' });
     });
   });
+
+  it('api.deleteAccount issues DELETE /me with { password } and attaches the bearer token', async () => {
+    await withMockStorage(() => {
+      setAuthToken('delete.jwt');
+      return withMockFetch(
+        async () => jsonResponse(204, undefined),
+        () => api.deleteAccount('password123')
+      );
+    }).then(({ result, captured }) => {
+      assert.equal(result, undefined);
+      assert.equal(captured[0].url, '/api/me');
+      assert.equal(captured[0].init.method, 'DELETE');
+      assert.equal(captured[0].init.headers.Authorization, 'Bearer delete.jwt');
+      assert.deepEqual(JSON.parse(captured[0].init.body), { password: 'password123' });
+    });
+  });
+
+  it('api.deleteAccount surfaces a 401 invalid_password as an ApiError with that code', async () => {
+    await assert.rejects(
+      withMockFetch(
+        async () => jsonResponse(401, { error: { code: 'invalid_password', message: 'the password does not match' } }),
+        () => api.deleteAccount('wrong')
+      ).then(({ result }) => result),
+      (err) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 401);
+        assert.equal(err.code, 'invalid_password');
+        return true;
+      }
+    );
+  });
 });

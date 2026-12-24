@@ -34,6 +34,8 @@ export interface GachaStore {
   loadCollection(playerId: string): Promise<GachaCollection | null>;
   /** Persist the player's gacha collection. */
   saveCollection(collection: GachaCollection): Promise<void>;
+  /** Delete the player's gacha row (full wipe). */
+  deletePlayer(playerId: string): Promise<boolean>;
 }
 
 /**
@@ -59,6 +61,12 @@ export class InMemoryGachaStore implements GachaStore {
 
   async saveCollection(collection: GachaCollection): Promise<void> {
     this.collections.set(collection.playerId, collection);
+  }
+
+  async deletePlayer(playerId: string): Promise<boolean> {
+    const profileGone = this.profiles.delete(playerId);
+    this.collections.delete(playerId);
+    return profileGone;
   }
 }
 
@@ -122,6 +130,11 @@ export class PgGachaStore implements GachaStore {
              updated_at = NOW()`,
       [collection.playerId, JSON.stringify(collection.ownedCards)]
     );
+  }
+
+  async deletePlayer(playerId: string): Promise<boolean> {
+    const res = await this.pool.query('DELETE FROM gacha WHERE player_id = $1::uuid', [playerId]);
+    return (res.rowCount ?? 0) > 0;
   }
 }
 

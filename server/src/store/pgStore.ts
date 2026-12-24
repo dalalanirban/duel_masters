@@ -325,6 +325,14 @@ export class PgDeckStore implements DeckStore {
     );
     return (res.rowCount ?? 0) > 0;
   }
+
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'DELETE FROM decks WHERE player_id = $1::uuid',
+      [playerId]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
 }
 
 function mapDeckRow(row: Record<string, unknown>): Deck {
