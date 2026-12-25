@@ -41,7 +41,7 @@ export class InMemoryDuelResultStore implements DuelResultStore {
 
   async deleteAllForPlayer(playerId: string): Promise<boolean> {
     const before = this.results.length;
-    this.results = this.results.filter((r) => r.playerId !== playerId);
+    this.results.splice(0, this.results.length, ...this.results.filter((r) => r.playerId !== playerId));
     return this.results.length !== before;
   }
 }
@@ -215,7 +215,7 @@ export class InMemoryDeckStore implements DeckStore {
 
   async deleteAllForPlayer(playerId: string): Promise<boolean> {
     const before = this.decks.length;
-    this.decks = this.decks.filter((d) => d.playerId !== playerId);
+    this.decks.splice(0, this.decks.length, ...this.decks.filter((d) => d.playerId !== playerId));
     return this.decks.length !== before;
   }
 }

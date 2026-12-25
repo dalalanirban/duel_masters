@@ -54,7 +54,7 @@ export async function handleMeRoutes(
       return true;
     }
 
-    const validPassword = await verifyPassword(body.password, player.passwordHash);
+    const validPassword = await verifyPassword(body.password, player.passwordHash ?? '');
     if (!validPassword) {
       sendError(res, 401, 'invalid_password', 'the password does not match');
       return true;
