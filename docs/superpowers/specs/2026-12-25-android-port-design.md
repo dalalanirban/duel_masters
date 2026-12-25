@@ -63,19 +63,34 @@ Three considered; the hybrid/shared-engine path was chosen:
 rules engine and domain models. The web keeps running on TypeScript but is verified against
 the KMP engine via a **cross-language golden test suite** (same game sequences → assert equal
 state in both). This avoids a risky full web→Kotlin/JS migration while still giving Android
-the real shared logic. (If you actually want Kotlin to be the web source of truth too — run
-web on Kotlin/JS — that's a larger, higher-risk change; say so and I'll re-plan.)
+the real shared logic.
+
+**Determinism contract (decided):** the engine keeps its existing injectable RNG seam
+(`initializeGame({rng})`, `shuffleCards(cards, rng)`), but the shared AI is made
+**seed-deterministic** — a seed fully reproduces a game, so `aiPlanner`/`aiCombat` swap
+wall-clock budgets (`Date.now()`/`deadlineMs`) for seed-driven logic. Golden tests assert
+identical state; volatile instance IDs (from `Date.now()`/`Math.random` in
+`createCardInstance`/`createShieldInstance`) are normalized in comparison.
 
 ## The Parts of the How (as decided)
 
 **Milestone 1 (in scope): offline AI duel + deck builder**
 - KMP `:common` module: port the pure rules engine (state machine, combat, shield triggers,
-  AI decision) + domain models (Card schema, deck validation, gacha/standard types) from
-  `web/src/engine/` and `web/src/types/`.
-- Native Compose UI: launcher/deep-link, Auth/Profile, Deck Builder/Explorer, full-screen
+  seed-deterministic AI) + domain models (Card schema, deck validation, gacha/standard types)
+  from `web/src/engine/` and `web/src/types/`.
+- **Transport/masking seam:** `transport.ts` (`createLocalAiTransport`,
+  `createLocalHotseatTransport`) and `networkMask.ts` (`maskStateForSeat`) move into `:common`
+  now so online multiplayer (M2+) wraps the shared transport without a networking rewrite.
+- **Profile/Auth:** server-integrated — Ktor + JWT auth + profile/rankings calls wired into M1,
+  so signed-in profile syncs to the Node backend from day one.
+- **Deck builder:** owned-card / gacha gating — validates against a local `GachaCollection`
+  model (unowned/over-owned rejection), persisted in Room.
+- **Card catalogue:** bundle the existing `data/cards/*.json` (900 cards, DM-01…DM-12) as
+  Android assets; no schema change.
+- **UI:** native Compose — launcher/deep-link, Auth/Profile, Deck Builder/Explorer, full-screen
   Duel Arena (100vh-locked, Lite/Anime modes, inspector + duel-log), GameOver, offline AI.
-- Room persistence for decks + cached data (offline-first).
-- Reuse `server/` only when online is added (future milestone); Milestone 1 needs no backend.
+- **Room persistence** for decks, local `GachaCollection`, and cached match history.
+- **Deep links** via `<intent-filter>` + `intent-urls` so `?tab=duel&room=ABC` opens a live room.
 
 **Screen flow & navigation (decided):** Compose `NavHost` stack — Auth/Profile (root) →
 Builder/Explorer → full-screen Duel Arena (Win/Lose, Shield/Blocker modals, Match History →
