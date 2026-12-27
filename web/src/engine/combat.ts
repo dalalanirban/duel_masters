@@ -6,7 +6,8 @@ import type {
   CombatState,
   BlockerChoiceInteraction,
   ShieldTriggerChoiceInteraction,
-  PlayerState
+  PlayerState,
+  OpponentShieldTriggerWatcher
 } from './types.ts';
 import {
   getActiveForcedLureTargets,
@@ -963,160 +964,240 @@ export function resolveCombat(state: GameState): GameState {
   return { ...state, combatState: null };
 }
 
-function applyOpponentShieldTriggerWatchers(
+/**
+ * Snapshots opponent "whenever your opponent uses the shield trigger ability" watchers
+ * before the Shield Trigger card resolves, so creatures like Glena Vuele, Emperor Quazla,
+ * or Turtle Horn still fire even if the Shield Trigger destroys or moves them.
+ */
+function collectOpponentShieldTriggerWatchers(
   state: GameState,
   triggerUser: PlayerId,
   brokenByInstanceId?: string
-): GameState {
-  if (Boolean(state.winner)) return state;
+): OpponentShieldTriggerWatcher[] {
+  if (Boolean(state.winner)) return [];
   const watcherOwner = getOpponentId(triggerUser);
   const bz = state.players[watcherOwner].battleZone;
+  const watchers: OpponentShieldTriggerWatcher[] = [];
 
-  const glenas = bz.filter((c) => {
+  for (const c of bz) {
     const caps = getCardCapabilities(c.card);
-    return (
-      caps.nameLower.includes('glena vuele') ||
-      /whenever your opponent uses the "?shield trigger"? ability.*add the top card of your deck to your shields/i.test(
-        c.card.rulesText || ''
-      )
-    );
-  });
-  const pokoluls = bz.filter((c) => {
-    const caps = getCardCapabilities(c.card);
-    return (
+    if (
       Boolean(brokenByInstanceId) &&
       c.instanceId === brokenByInstanceId &&
       (caps.nameLower.includes('pokolul') ||
         /whenever your opponent uses the "?shield trigger"? ability of a shield broken by this creature/i.test(
           c.card.rulesText || ''
         ))
-    );
-  });
-  const quazlas = bz.filter((c) => {
+    ) {
+      watchers.push({
+        kind: 'POKOLUL',
+        watcherOwner,
+        instanceId: c.instanceId,
+        sourceCardId: c.card.id,
+        sourceCardName: c.card.name
+      });
+    }
+  }
+
+  for (const c of bz) {
     const caps = getCardCapabilities(c.card);
-    return (
+    if (
       caps.nameLower.includes('emperor quazla') ||
       /whenever your opponent uses the "?shield trigger"? ability of one of his shields,\s*draw up to 2 cards/i.test(
         c.card.rulesText || ''
       )
-    );
-  });
-  const turtleHorns = bz.filter((c) => {
+    ) {
+      watchers.push({
+        kind: 'EMPEROR_QUAZLA',
+        watcherOwner,
+        instanceId: c.instanceId,
+        sourceCardId: c.card.id,
+        sourceCardName: c.card.name
+      });
+    }
+  }
+
+  for (const c of bz) {
     const caps = getCardCapabilities(c.card);
-    return (
+    if (
       caps.nameLower.includes('turtle horn') ||
       /whenever your opponent uses the "?shield trigger"? ability of one of his shields,\s*search your deck/i.test(
         c.card.rulesText || ''
       )
-    );
-  });
-
-  if (
-    glenas.length === 0 &&
-    pokoluls.length === 0 &&
-    quazlas.length === 0 &&
-    turtleHorns.length === 0
-  ) {
-    return state;
+    ) {
+      watchers.push({
+        kind: 'TURTLE_HORN',
+        watcherOwner,
+        instanceId: c.instanceId,
+        sourceCardId: c.card.id,
+        sourceCardName: c.card.name
+      });
+    }
   }
 
-  let nextState = state;
+  for (const c of bz) {
+    const caps = getCardCapabilities(c.card);
+    if (
+      caps.nameLower.includes('glena vuele') ||
+      /whenever your opponent uses the "?shield trigger"? ability.*add the top card of your deck to your shields/i.test(
+        c.card.rulesText || ''
+      )
+    ) {
+      watchers.push({
+        kind: 'GLENA_VUELE',
+        watcherOwner,
+        instanceId: c.instanceId,
+        sourceCardId: c.card.id,
+        sourceCardName: c.card.name
+      });
+    }
+  }
 
-  // 1. Pokolul: "you may untap this creature" when ST shield was broken by Pokolul itself
-  for (const p of pokoluls) {
-    if (isSeatHuman(nextState, watcherOwner)) {
-      if (p.isTapped) {
+  return watchers;
+}
+
+/**
+ * Resolves snapshotted opponent Shield Trigger watchers after the triggering spell/creature finishes resolving.
+ * Official DM ruling: the watcher triggers when the Shield Trigger is used (before its effect runs) and resolves after.
+ */
+export function applyOpponentShieldTriggerWatchers(
+  state: GameState,
+  watchers?: OpponentShieldTriggerWatcher[]
+): GameState {
+  if (!watchers || watchers.length === 0 || Boolean(state.winner)) {
+    return state.pendingShieldTriggerWatchers
+      ? { ...state, pendingShieldTriggerWatchers: undefined }
+      : state;
+  }
+
+  let nextState: GameState = state.pendingShieldTriggerWatchers
+    ? { ...state, pendingShieldTriggerWatchers: undefined }
+    : state;
+
+  for (const w of watchers) {
+    if (Boolean(nextState.winner)) break;
+    const owner = w.watcherOwner;
+
+    if (w.kind === 'POKOLUL') {
+      // Pokolul can only untap itself if it is still in the battle zone and tapped after the ST finishes.
+      const live = nextState.players[owner].battleZone.find((c) => c.instanceId === w.instanceId);
+      if (!live || !live.isTapped) continue;
+      if (isSeatHuman(nextState, owner)) {
         nextState = enqueueInteraction(nextState, {
           type: 'OPTIONAL_CHOICE',
-          player: watcherOwner,
-          sourceCardId: p.card.id,
-          sourceInstanceId: p.instanceId,
-          abilityName: p.card.name,
+          player: owner,
+          sourceCardId: w.sourceCardId,
+          sourceInstanceId: w.instanceId,
+          abilityName: w.sourceCardName,
           effectType: 'UNTAP_CREATURE',
-          prompt: `${p.card.name}: Opponent used the Shield Trigger of a shield broken by this creature. Untap ${p.card.name}?`
+          prompt: `${w.sourceCardName}: Opponent used the Shield Trigger of a shield broken by this creature. Untap ${w.sourceCardName}?`
         });
+      } else {
+        nextState = {
+          ...nextState,
+          players: {
+            ...nextState.players,
+            [owner]: {
+              ...nextState.players[owner],
+              battleZone: nextState.players[owner].battleZone.map((c) =>
+                c.instanceId === w.instanceId ? { ...c, isTapped: false } : c
+              )
+            }
+          },
+          actionLog: [...nextState.actionLog, `${w.sourceCardName} untapped via Shield Trigger watcher!`]
+        };
       }
-    } else if (p.isTapped) {
-      nextState = {
-        ...nextState,
-        players: {
-          ...nextState.players,
-          [watcherOwner]: {
-            ...nextState.players[watcherOwner],
-            battleZone: nextState.players[watcherOwner].battleZone.map((c) =>
-              c.instanceId === p.instanceId ? { ...c, isTapped: false } : c
-            )
-          }
-        },
-        actionLog: [...nextState.actionLog, `${p.card.name} untapped via Shield Trigger watcher!`]
-      };
+      continue;
+    }
+
+    if (w.kind === 'EMPEROR_QUAZLA') {
+      const deckLen = nextState.players[owner].deck.length;
+      if (deckLen === 0) continue;
+      const drawN = Math.min(2, deckLen);
+      if (isSeatHuman(nextState, owner)) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: owner,
+          sourceCardId: w.sourceCardId,
+          sourceInstanceId: w.instanceId,
+          abilityName: w.sourceCardName,
+          effectType: 'DRAW',
+          drawCount: drawN,
+          prompt: `${w.sourceCardName}: Opponent used a Shield Trigger! Draw ${drawN} card(s)?`
+        });
+      } else {
+        nextState = drawCards(nextState, owner, drawN);
+      }
+      continue;
+    }
+
+    if (w.kind === 'TURTLE_HORN') {
+      const creatureIds = nextState.players[owner].deck
+        .filter((ci) => ci.card.type.includes('Creature'))
+        .map((ci) => ci.instanceId);
+      if (isSeatHuman(nextState, owner) && creatureIds.length > 0) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'DECK_SEARCH',
+          player: owner,
+          sourceCardName: w.sourceCardName,
+          filterDescription: 'a Creature',
+          validCardInstanceIds: creatureIds,
+          destination: 'hand'
+        });
+      } else {
+        nextState = searchDeckForCard(
+          nextState,
+          owner,
+          (c) => c.type.includes('Creature'),
+          'hand',
+          { shuffleAfter: true, preferHighestPower: true }
+        );
+      }
+      continue;
+    }
+
+    if (w.kind === 'GLENA_VUELE') {
+      if (nextState.players[owner].deck.length === 0) continue;
+      if (isSeatHuman(nextState, owner)) {
+        nextState = enqueueInteraction(nextState, {
+          type: 'OPTIONAL_CHOICE',
+          player: owner,
+          sourceCardId: w.sourceCardId,
+          sourceInstanceId: w.instanceId,
+          abilityName: w.sourceCardName,
+          effectType: 'MANA_ADD_SHIELD_DECK',
+          prompt: `${w.sourceCardName}: Opponent used a Shield Trigger! Add the top card of your deck to your shields face down?`
+        });
+      } else {
+        nextState = addShieldFromDeck(nextState, owner, 1);
+      }
     }
   }
 
-  // 2. Emperor Quazla: "draw up to 2 cards"
-  for (const q of quazlas) {
-    const deckLen = nextState.players[watcherOwner].deck.length;
-    if (deckLen === 0) break;
-    const drawN = Math.min(2, deckLen);
-    if (isSeatHuman(nextState, watcherOwner)) {
-      nextState = enqueueInteraction(nextState, {
-        type: 'OPTIONAL_CHOICE',
-        player: watcherOwner,
-        sourceCardId: q.card.id,
-        sourceInstanceId: q.instanceId,
-        abilityName: q.card.name,
-        effectType: 'DRAW',
-        drawCount: drawN,
-        prompt: `${q.card.name}: Opponent used a Shield Trigger! Draw ${drawN} card(s)?`
-      });
-    } else {
-      nextState = drawCards(nextState, watcherOwner, drawN);
-    }
-  }
-
-  // 3. Turtle Horn, the Imposing: search deck for a creature, put into hand, then shuffle
-  for (const th of turtleHorns) {
-    const creatureIds = nextState.players[watcherOwner].deck
-      .filter((ci) => ci.card.type.includes('Creature'))
-      .map((ci) => ci.instanceId);
-    if (isSeatHuman(nextState, watcherOwner) && creatureIds.length > 0) {
-      nextState = enqueueInteraction(nextState, {
-        type: 'DECK_SEARCH',
-        player: watcherOwner,
-        sourceCardName: th.card.name,
-        filterDescription: 'a Creature',
-        validCardInstanceIds: creatureIds,
-        destination: 'hand'
-      });
-    } else {
-      nextState = searchDeckForCard(
-        nextState,
-        watcherOwner,
-        (c) => c.type.includes('Creature'),
-        'hand',
-        { shuffleAfter: true, preferHighestPower: true }
-      );
-    }
-  }
-
-  // 4. Glena Vuele, the Hypnotic: "you may add the top card of your deck to your shields face down"
-  for (const g of glenas) {
-    if (nextState.players[watcherOwner].deck.length === 0) break;
-    if (isSeatHuman(nextState, watcherOwner)) {
-      nextState = enqueueInteraction(nextState, {
-        type: 'OPTIONAL_CHOICE',
-        player: watcherOwner,
-        sourceCardId: g.card.id,
-        sourceInstanceId: g.instanceId,
-        abilityName: g.card.name,
-        effectType: 'MANA_ADD_SHIELD_DECK',
-        prompt: `${g.card.name}: Opponent used a Shield Trigger! Add the top card of your deck to your shields face down?`
-      });
-    } else {
-      nextState = addShieldFromDeck(nextState, watcherOwner, 1);
-    }
-  }
   return nextState;
+}
+
+/**
+ * Runs snapshotted opponent Shield Trigger watchers immediately when the ST left no pending prompts,
+ * or defers them until the ST's interactive selections finish resolving.
+ */
+function commitOrDeferOpponentShieldTriggerWatchers(
+  state: GameState,
+  watchers: OpponentShieldTriggerWatcher[]
+): GameState {
+  if (watchers.length === 0) return state;
+  if (
+    state.pendingInteraction ||
+    (state.pendingInteractionQueue && state.pendingInteractionQueue.length > 0) ||
+    (state.pendingSpellWatcherBuffs && state.pendingSpellWatcherBuffs.length > 0) ||
+    (state.pendingBatchDestroyIds && state.pendingBatchDestroyIds.length > 0)
+  ) {
+    return {
+      ...state,
+      pendingShieldTriggerWatchers: [...(state.pendingShieldTriggerWatchers || []), ...watchers]
+    };
+  }
+  return applyOpponentShieldTriggerWatchers(state, watchers);
 }
 
 /**
@@ -1243,6 +1324,11 @@ export function resolveShieldTrigger(
     );
 
     const spellWatchers = collectSpellCastWatcherBuffs(stateBeforeSpellEffect, player);
+    const opponentSTWatchers = collectOpponentShieldTriggerWatchers(
+      stateBeforeSpellEffect,
+      player,
+      trigger.brokenByInstanceId
+    );
 
     const stateAfterEffect = resolveSpellEffect(
       stateBeforeSpellEffect,
@@ -1312,16 +1398,21 @@ export function resolveShieldTrigger(
       },
       spellWatchers
     );
-    afterSpellWatchers = applyOpponentShieldTriggerWatchers(
+    afterSpellWatchers = commitOrDeferOpponentShieldTriggerWatchers(
       afterSpellWatchers,
-      player,
-      trigger.brokenByInstanceId
+      opponentSTWatchers
     );
 
     // If spell/watchers didn't open a new sub-interaction, pop next Shield Trigger batch right back into pendingInteraction
     let finalPending = afterSpellWatchers.pendingInteraction;
     let finalQueue = afterSpellWatchers.pendingTriggerQueue;
-    if (!finalPending && (!afterSpellWatchers.pendingInteractionQueue || afterSpellWatchers.pendingInteractionQueue.length === 0) && finalQueue && finalQueue.length > 0) {
+    if (
+      !finalPending &&
+      (!afterSpellWatchers.pendingInteractionQueue || afterSpellWatchers.pendingInteractionQueue.length === 0) &&
+      (!afterSpellWatchers.pendingShieldTriggerWatchers || afterSpellWatchers.pendingShieldTriggerWatchers.length === 0) &&
+      finalQueue &&
+      finalQueue.length > 0
+    ) {
       const [head, ...rest] = finalQueue;
       finalPending = head;
       finalQueue = rest.length > 0 ? rest : undefined;
@@ -1367,17 +1458,23 @@ export function resolveShieldTrigger(
     ]
   };
 
-  let stateAfterCIP = resolveCreatureCIPEffect(stateWithCreature, player, newCreature, targets);
-  stateAfterCIP = applyOpponentShieldTriggerWatchers(
-    stateAfterCIP,
+  const opponentSTWatchers = collectOpponentShieldTriggerWatchers(
+    stateWithCardRemovedFromHand,
     player,
     trigger.brokenByInstanceId
+  );
+
+  let stateAfterCIP = resolveCreatureCIPEffect(stateWithCreature, player, newCreature, targets);
+  stateAfterCIP = commitOrDeferOpponentShieldTriggerWatchers(
+    stateAfterCIP,
+    opponentSTWatchers
   );
 
   // If CIP/watchers opened no sub-interaction, immediately surface the queued follow-up Shield Trigger
   if (
     !stateAfterCIP.pendingInteraction &&
     (!stateAfterCIP.pendingInteractionQueue || stateAfterCIP.pendingInteractionQueue.length === 0) &&
+    (!stateAfterCIP.pendingShieldTriggerWatchers || stateAfterCIP.pendingShieldTriggerWatchers.length === 0) &&
     stateAfterCIP.pendingTriggerQueue &&
     stateAfterCIP.pendingTriggerQueue.length > 0
   ) {

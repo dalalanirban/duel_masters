@@ -410,6 +410,7 @@ export function maskStateForSeat(state: GameState, viewerSeat: PlayerId): GameSt
     pendingInteractionQueue: undefined,
     pendingBatchDestroyIds: undefined,
     pendingSpellWatcherBuffs: undefined,
+    pendingShieldTriggerWatchers: undefined,
     pendingKeptSilentIds: undefined,
     actionLog: maskActionLogForSeat(state.actionLog || [], viewerSeat),
     players: {

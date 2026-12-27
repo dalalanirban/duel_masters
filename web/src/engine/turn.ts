@@ -516,6 +516,7 @@ export function finalizeEndTurn(afterEotState: GameState): GameState {
       combatState: null,
       pendingInteraction: null,
       pendingTriggerQueue: undefined,
+      pendingShieldTriggerWatchers: undefined,
       loseAtEndOfTurn: undefined,
       winner: opponentId,
       actionLog: [
@@ -566,6 +567,7 @@ export function finalizeEndTurn(afterEotState: GameState): GameState {
     combatState: null,
     pendingInteraction: null,
     pendingTriggerQueue: undefined,
+    pendingShieldTriggerWatchers: undefined,
     extraTurnPlayer: undefined,
     pendingBombazarLossFor: nextLoseAtEnd ? undefined : afterEotState.pendingBombazarLossFor,
     loseAtEndOfTurn: nextLoseAtEnd ?? afterEotState.loseAtEndOfTurn,
