@@ -1960,7 +1960,43 @@ export function resolveSpellEffect(
   }
 
   // Draw / Filter Spells
-  if (cardName === 'brain serum' || cardName === 'energy stream') return drawCards(state, player, 2);
+  if (cardName === 'brain serum') {
+    const maxDraw = Math.min(2, state.players[player].deck.length);
+    if (maxDraw === 0) {
+      return {
+        ...state,
+        actionLog: [...state.actionLog, `${player} had no cards left in deck to draw (${card.name}).`]
+      };
+    }
+    if (targets && targets.length > 0) {
+      const requested = parseInt(targets[0], 10);
+      if (Number.isFinite(requested)) {
+        const drawCount = Math.max(0, Math.min(requested, maxDraw));
+        return drawCount > 0
+          ? drawCards(state, player, drawCount)
+          : {
+              ...state,
+              actionLog: [...state.actionLog, `${player} chose to draw 0 cards (${card.name}).`]
+            };
+      }
+    }
+    if (isSeatHuman(state, player)) {
+      return enqueueInteraction(state, {
+        type: 'ZONE_SELECTION',
+        player,
+        sourceCardId: card.id,
+        sourceCardName: card.name,
+        actionKind: 'CHOOSE_NUMBER',
+        prompt: `${card.name}: Draw up to ${maxDraw} card(s). Choose how many to draw:`,
+        options: [],
+        raceOptions: Array.from({ length: maxDraw + 1 }, (_, i) => String(maxDraw - i)),
+        minSelections: 1,
+        maxSelections: 1
+      });
+    }
+    return drawCards(state, player, maxDraw);
+  }
+  if (cardName === 'energy stream') return drawCards(state, player, 2);
   if (cardName === 'cyber brain') return drawCards(state, player, 3);
   if (cardName === 'eureka charger') return drawCards(state, player, 1);
   if (cardName === 'thought probe') {

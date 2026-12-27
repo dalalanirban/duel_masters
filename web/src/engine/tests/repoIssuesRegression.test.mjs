@@ -1442,3 +1442,162 @@ describe('GitHub Issue #72 — Opponent Shield Trigger Watchers Trigger Before S
     assert.equal(afterLocked.players.player.deck.length, 1);
   });
 });
+
+describe('GitHub Issue #110 — Brain Serum draws up to 2 cards', () => {
+  const brainSerum = findCard('Brain Serum');
+  const spiralGate = findCard('Spiral Gate');
+  const glena = findCard('Glena Vuele, the Hypnotic');
+  const filler = findCard('Immortal Baron, Vorg');
+
+  it('prompts interactive human to choose 2, 1, or 0 draws when cast in main phase', () => {
+    for (const chosen of ['2', '1', '0']) {
+      const s = makeBaseState(true);
+      s.players.player.hand = [createCardInstance(brainSerum, 'player', 'p-brain')];
+      s.players.player.manaZone = [0, 1, 2, 3].map((i) => ({
+        instanceId: `p-mana-${i}`,
+        card: spiralGate,
+        isTapped: false
+      }));
+      const deckBefore = s.players.player.deck.length;
+
+      const prompted = step(s, {
+        type: 'CAST_SPELL',
+        player: 'player',
+        cardInstanceId: 'p-brain'
+      });
+
+      assert.equal(prompted.pendingInteraction?.type, 'ZONE_SELECTION');
+      assert.equal(prompted.pendingInteraction?.actionKind, 'CHOOSE_NUMBER');
+      assert.equal(prompted.pendingInteraction?.sourceCardName, 'Brain Serum');
+      assert.deepEqual(prompted.pendingInteraction?.raceOptions, ['2', '1', '0']);
+      assert.equal(
+        prompted.players.player.graveyard.some((c) => c.instanceId === 'p-brain'),
+        true,
+        'Brain Serum should be moved to graveyard once cast'
+      );
+
+      const resolved = step(prompted, {
+        type: 'RESOLVE_ZONE_SELECTION',
+        player: 'player',
+        selectedIds: [],
+        selectedRace: chosen
+      });
+
+      const expected = Number(chosen);
+      assert.equal(resolved.pendingInteraction, null);
+      assert.equal(resolved.players.player.hand.length, expected);
+      assert.equal(resolved.players.player.deck.length, deckBefore - expected);
+      assert.equal(resolved.winner, null);
+    }
+  });
+
+  it('caps options to remaining deck size and avoids deck-out when deck has 1 or 0 cards', () => {
+    // 1 card left in deck -> offers ['1', '0']; choosing '0' keeps player alive
+    const s1 = makeBaseState(true);
+    s1.players.player.hand = [createCardInstance(brainSerum, 'player', 'p-brain')];
+    s1.players.player.manaZone = [0, 1, 2, 3].map((i) => ({
+      instanceId: `p-mana-${i}`,
+      card: spiralGate,
+      isTapped: false
+    }));
+    s1.players.player.deck = [createCardInstance(filler, 'player', 'p-last-card')];
+
+    const prompted1 = step(s1, {
+      type: 'CAST_SPELL',
+      player: 'player',
+      cardInstanceId: 'p-brain'
+    });
+    assert.equal(prompted1.pendingInteraction?.actionKind, 'CHOOSE_NUMBER');
+    assert.deepEqual(prompted1.pendingInteraction?.raceOptions, ['1', '0']);
+
+    const choseZero = step(prompted1, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'player',
+      selectedIds: [],
+      selectedRace: '0'
+    });
+    assert.equal(choseZero.players.player.deck.length, 1);
+    assert.equal(choseZero.players.player.hand.length, 0);
+    assert.equal(choseZero.winner, null);
+
+    // 0 cards left in deck -> skips prompt and does NOT lose by deck-out
+    const s0 = makeBaseState(true);
+    s0.players.player.hand = [createCardInstance(brainSerum, 'player', 'p-brain')];
+    s0.players.player.manaZone = [0, 1, 2, 3].map((i) => ({
+      instanceId: `p-mana-${i}`,
+      card: spiralGate,
+      isTapped: false
+    }));
+    s0.players.player.deck = [];
+
+    const resolved0 = step(s0, {
+      type: 'CAST_SPELL',
+      player: 'player',
+      cardInstanceId: 'p-brain'
+    });
+    assert.equal(resolved0.pendingInteraction, null);
+    assert.equal(resolved0.players.player.hand.length, 0);
+    assert.equal(resolved0.winner, null);
+  });
+
+  it('honors explicit target count and auto-draws up to 2 for non-interactive/AI seats', () => {
+    const sHuman = makeBaseState(true);
+    const deckBefore = sHuman.players.player.deck.length;
+    const drawOne = resolveSpellEffect(sHuman, 'player', brainSerum, ['1']);
+    assert.equal(drawOne.pendingInteraction, null);
+    assert.equal(drawOne.players.player.hand.length, 1);
+    assert.equal(drawOne.players.player.deck.length, deckBefore - 1);
+
+    const drawZero = resolveSpellEffect(sHuman, 'player', brainSerum, ['0']);
+    assert.equal(drawZero.pendingInteraction, null);
+    assert.equal(drawZero.players.player.hand.length, 0);
+    assert.equal(drawZero.players.player.deck.length, deckBefore);
+
+    const sAi = makeBaseState(true);
+    const aiDeckBefore = sAi.players.opponent.deck.length;
+    const aiDrawn = resolveSpellEffect(sAi, 'opponent', brainSerum);
+    assert.equal(aiDrawn.pendingInteraction, null);
+    assert.equal(aiDrawn.players.opponent.hand.length, 2);
+    assert.equal(aiDrawn.players.opponent.deck.length, aiDeckBefore - 2);
+  });
+
+  it('prompts draw choice when cast as a Shield Trigger and defers opponent Glena Vuele watcher until resolved', () => {
+    const s = makeBaseState(true);
+    s.players.opponent.battleZone = [makeCreature(glena, 'opponent', 'o-glena')];
+    s.players.opponent.deck = [createCardInstance(filler, 'opponent', 'o-d1')];
+    s.players.player.deck = [
+      createCardInstance(filler, 'player', 'p-d1'),
+      createCardInstance(filler, 'player', 'p-d2'),
+      createCardInstance(filler, 'player', 'p-d3')
+    ];
+    s.players.player.shields = [
+      { id: 'p-sh-bs', shieldId: 'p-sh-bs', card: brainSerum, isBroken: false }
+    ];
+    const oppShieldsBefore = s.players.opponent.shields.length;
+
+    const afterBreak = breakOpponentShields(s, 'opponent', 1, { targetIndices: [0] });
+    assert.equal(afterBreak.pendingInteraction?.type, 'SHIELD_TRIGGER_RESOLUTION');
+
+    const afterActivate = step(afterBreak, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'player',
+      shieldId: 'p-sh-bs',
+      activate: true
+    });
+    assert.equal(afterActivate.pendingInteraction?.type, 'ZONE_SELECTION');
+    assert.equal(afterActivate.pendingInteraction?.actionKind, 'CHOOSE_NUMBER');
+    assert.deepEqual(afterActivate.pendingInteraction?.raceOptions, ['2', '1', '0']);
+    assert.equal(afterActivate.players.opponent.shields.length, oppShieldsBefore);
+
+    const afterDrawChoice = step(afterActivate, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'player',
+      selectedIds: [],
+      selectedRace: '1'
+    });
+    assert.equal(afterDrawChoice.pendingInteraction, null);
+    assert.equal(afterDrawChoice.players.player.hand.length, 1);
+    assert.equal(afterDrawChoice.players.player.deck.length, 2);
+    assert.equal(afterDrawChoice.players.opponent.shields.length, oppShieldsBefore + 1);
+  });
+});

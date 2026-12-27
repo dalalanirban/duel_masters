@@ -409,6 +409,33 @@ describe('UI Interactive Seam Contracts', () => {
         'Draw 2 cards'
       );
       assert.equal(
+        formatSyntheticOptionLabel(
+          'CHOOSE_NUMBER',
+          '2',
+          'Brain Serum',
+          'Brain Serum: Draw up to 2 card(s). Choose how many to draw:'
+        ),
+        'Draw 2 cards'
+      );
+      assert.equal(
+        formatSyntheticOptionLabel(
+          'CHOOSE_NUMBER',
+          '1',
+          'Brain Serum',
+          'Brain Serum: Draw up to 2 card(s). Choose how many to draw:'
+        ),
+        'Draw 1 card'
+      );
+      assert.equal(
+        formatSyntheticOptionLabel(
+          'CHOOSE_NUMBER',
+          '0',
+          'Brain Serum',
+          'Brain Serum: Draw up to 2 card(s). Choose how many to draw:'
+        ),
+        'Draw 0 cards'
+      );
+      assert.equal(
         formatSyntheticOptionLabel('SPELL_CHOOSE_RACE', 'Darkness', 'Justice Jamming'),
         'Darkness'
       );
