@@ -1,4 +1,4 @@
-import type { Civilization } from '@duel-masters/types/card.ts';
+import type { Civilization } from '../types/card.ts';
 
 export type AudioBusName = 'sfx' | 'ui' | 'ambience';
 

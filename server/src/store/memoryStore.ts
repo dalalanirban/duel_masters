@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
+import type { ActiveMode } from '../model/gachaTypes.ts';
 import { StatsCalculator } from '../stats/statsCalculator.ts';
-import { assertObjectData, type Deck, type DeckStore, type PresetDeckStore, type SharedDeck } from './deckStore.ts';
+import { assertObjectData, type Deck, type DeckStore } from './deckStore.ts';
 import { DuplicateUsernameError, type DuelResultStore, type PlayerStore } from './types.ts';
 
 export class InMemoryDuelResultStore implements DuelResultStore {
@@ -37,6 +38,12 @@ export class InMemoryDuelResultStore implements DuelResultStore {
     this.results.splice(idx, 1);
     return true;
   }
+
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    const before = this.results.length;
+    this.results.splice(0, this.results.length, ...this.results.filter((r) => r.playerId !== playerId));
+    return this.results.length !== before;
+  }
 }
 
 export class InMemoryPlayerStore implements PlayerStore {
@@ -52,7 +59,8 @@ export class InMemoryPlayerStore implements PlayerStore {
     passwordHash: string,
     displayName: string,
     avatarId: string,
-    email = ''
+    email = '',
+    activeMode: ActiveMode = 'GACHA'
   ): Promise<Player> {
     const normalized = username.trim().toLowerCase();
     if (this.players.some((p) => p.username === normalized)) {
@@ -67,7 +75,8 @@ export class InMemoryPlayerStore implements PlayerStore {
       passwordHash,
       email: email.trim(),
       favoriteCivilization: null,
-      favoriteCard: null
+      favoriteCard: null,
+      activeMode
     };
     this.players.push(player);
     return player;
@@ -94,7 +103,8 @@ export class InMemoryPlayerStore implements PlayerStore {
     avatarId: string,
     favoriteCivilization: string | null,
     favoriteCard: string | null,
-    email: string
+    email: string,
+    activeMode: ActiveMode
   ): Promise<Player | null> {
     const idx = this.players.findIndex((p) => p.id === id);
     if (idx < 0) return null;
@@ -104,7 +114,8 @@ export class InMemoryPlayerStore implements PlayerStore {
       avatarId,
       favoriteCivilization,
       favoriteCard,
-      email: email.trim()
+      email: email.trim(),
+      activeMode
     };
     this.players[idx] = updated;
     return updated;
@@ -116,6 +127,14 @@ export class InMemoryPlayerStore implements PlayerStore {
     const updated: Player = { ...this.players[idx], passwordHash };
     this.players[idx] = updated;
     return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const idx = this.players.findIndex((p) => p.id === id);
+    if (idx < 0) return false;
+    this.players.splice(idx, 1);
+    await this.duelResults.deleteAllForPlayer(id);
+    return true;
   }
 
   async rankingCandidates(limit: number): Promise<RankingCandidate[]> {
@@ -149,11 +168,11 @@ export class InMemoryPlayerStore implements PlayerStore {
 export class InMemoryDeckStore implements DeckStore {
   private readonly decks: Deck[] = [];
 
-  async save(playerId: string, name: string, data: unknown): Promise<Deck> {
+  async save(playerId: string, name: string, data: unknown, mode: ActiveMode): Promise<Deck> {
     assertObjectData(data);
     const normalized = name.trim();
     const existingIdx = this.decks.findIndex(
-      (d) => d.playerId === playerId && d.name.toLowerCase() === normalized.toLowerCase()
+      (d) => d.playerId === playerId && d.name.toLowerCase() === normalized.toLowerCase() && d.mode === mode
     );
     const now = new Date();
     if (existingIdx >= 0) {
@@ -163,6 +182,7 @@ export class InMemoryDeckStore implements DeckStore {
         playerId: existing.playerId,
         name: existing.name,
         data,
+        mode: existing.mode,
         updatedAt: now
       };
       this.decks[existingIdx] = updated;
@@ -173,15 +193,16 @@ export class InMemoryDeckStore implements DeckStore {
       playerId,
       name: normalized,
       data,
+      mode,
       updatedAt: now
     };
     this.decks.push(deck);
     return deck;
   }
 
-  async list(playerId: string): Promise<Deck[]> {
+  async list(playerId: string, mode: ActiveMode): Promise<Deck[]> {
     return this.decks
-      .filter((d) => d.playerId === playerId)
+      .filter((d) => d.playerId === playerId && d.mode === mode)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   }
 
@@ -191,50 +212,10 @@ export class InMemoryDeckStore implements DeckStore {
     this.decks.splice(idx, 1);
     return true;
   }
-}
 
-export class InMemoryPresetDeckStore implements PresetDeckStore {
-  private readonly sharedDecks: SharedDeck[] = [];
-
-  async list(): Promise<SharedDeck[]> {
-    return this.sharedDecks
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  }
-
-  async save(name: string, data: unknown): Promise<SharedDeck> {
-    assertObjectData(data);
-    const normalized = name.trim();
-    const existingIdx = this.sharedDecks.findIndex(
-      (d) => d.playerId === null && d.name.toLowerCase() === normalized.toLowerCase()
-    );
-    const now = new Date();
-    if (existingIdx >= 0) {
-      const existing = this.sharedDecks[existingIdx];
-      const updated: SharedDeck = {
-        id: existing.id,
-        playerId: null,
-        name: existing.name,
-        data,
-        updatedAt: now
-      };
-      this.sharedDecks[existingIdx] = updated;
-      return updated;
-    }
-    const deck: SharedDeck = {
-      id: randomUUID(),
-      playerId: null,
-      name: normalized,
-      data,
-      updatedAt: now
-    };
-    this.sharedDecks.push(deck);
-    return deck;
-  }
-
-  async delete(id: string): Promise<boolean> {
-    const idx = this.sharedDecks.findIndex((d) => d.id === id);
-    if (idx < 0) return false;
-    this.sharedDecks.splice(idx, 1);
-    return true;
+  async deleteAllForPlayer(playerId: string): Promise<boolean> {
+    const before = this.decks.length;
+    this.decks.splice(0, this.decks.length, ...this.decks.filter((d) => d.playerId !== playerId));
+    return this.decks.length !== before;
   }
 }

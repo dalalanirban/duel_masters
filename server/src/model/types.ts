@@ -1,3 +1,5 @@
+import type { ActiveMode } from './gachaTypes.ts';
+
 export interface Player {
   id: string;
   username: string;
@@ -8,6 +10,7 @@ export interface Player {
   email: string;
   favoriteCivilization: string | null;
   favoriteCard: string | null;
+  activeMode: ActiveMode;
 }
 
 export interface DuelResultRecord {
@@ -53,6 +56,7 @@ export interface PlayerDto {
   email: string;
   favoriteCivilization: string | null;
   favoriteCard: string | null;
+  activeMode: ActiveMode;
 }
 
 export interface StatsDto {
@@ -97,7 +101,8 @@ export function playerToDto(player: Player): PlayerDto {
     createdAt: player.createdAt.toISOString(),
     email: player.email,
     favoriteCivilization: player.favoriteCivilization,
-    favoriteCard: player.favoriteCard
+    favoriteCard: player.favoriteCard,
+    activeMode: player.activeMode
   };
 }
 

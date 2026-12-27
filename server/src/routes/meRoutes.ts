@@ -34,6 +34,49 @@ export async function handleMeRoutes(
 ): Promise<boolean> {
   const method = req.method?.toUpperCase() ?? 'GET';
 
+  if (method === 'DELETE' && pathname === '/api/me') {
+    const player = await requireAuthenticatedPlayer(req, res, services);
+    if (!player) return true;
+
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      if (err instanceof BadJsonError) {
+        sendError(res, 400, 'validation_error', err.message);
+        return true;
+      }
+      throw err;
+    }
+
+    if (typeof body.password !== 'string') {
+      sendError(res, 400, 'validation_error', 'malformed request body');
+      return true;
+    }
+
+    const validPassword = await verifyPassword(body.password, player.passwordHash ?? '');
+    if (!validPassword) {
+      sendError(res, 401, 'invalid_password', 'the password does not match');
+      return true;
+    }
+
+    const deleted = await services.players.delete(player.id);
+    if (!deleted) {
+      sendError(res, 404, 'not_found', 'player not found');
+      return true;
+    }
+
+    // Cascade dependent rows the player store does not own.
+    await Promise.all([
+      services.decks.deleteAllForPlayer(player.id),
+      services.gacha.deletePlayer(player.id),
+      services.results.deleteAllForPlayer(player.id),
+    ]);
+
+    sendNoContent(res);
+    return true;
+  }
+
   if (method === 'PUT' && pathname === '/api/me/profile') {
     const player = await requireAuthenticatedPlayer(req, res, services);
     if (!player) return true;
@@ -54,6 +97,7 @@ export async function handleMeRoutes(
     let email: string;
     let favoriteCivilization: string | null;
     let favoriteCard: string | null;
+    let activeMode: import('../model/gachaTypes.ts').ActiveMode;
     try {
       const trimmedDisplay = typeof body.displayName === 'string' ? body.displayName.trim() : '';
       if (body.displayName !== undefined && body.displayName !== null && typeof body.displayName !== 'string') {
@@ -79,6 +123,11 @@ export async function handleMeRoutes(
         body.favoriteCard === undefined || body.favoriteCard === null || body.favoriteCard === ''
           ? null
           : Validation.deckName(body.favoriteCard);
+
+      activeMode =
+        body.activeMode === undefined || body.activeMode === null
+          ? player.activeMode
+          : Validation.activeMode(body.activeMode);
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -93,7 +142,8 @@ export async function handleMeRoutes(
       avatarId,
       favoriteCivilization,
       favoriteCard,
-      email
+      email,
+      activeMode
     );
     if (!updated) {
       sendError(res, 404, 'not_found', 'player not found');
@@ -164,8 +214,9 @@ export async function handleMeRoutes(
   if (method === 'GET' && pathname === '/api/me/decks') {
     const player = await requireAuthenticatedPlayer(req, res, services);
     if (!player) return true;
-    const decks = await services.decks.list(player.id);
-    sendJson(res, 200, { decks: decks.map((d) => ({ id: d.id, name: d.name, data: d.data, updatedAt: d.updatedAt.toISOString() })) });
+    const mode = Validation.activeMode(searchParams.get('mode'));
+    const decks = await services.decks.list(player.id, mode);
+    sendJson(res, 200, { decks: decks.map((d) => ({ id: d.id, name: d.name, data: d.data, mode: d.mode, updatedAt: d.updatedAt.toISOString() })) });
     return true;
   }
 
@@ -191,9 +242,13 @@ export async function handleMeRoutes(
 
     let name: string;
     let data: unknown;
+    let mode: import('../model/gachaTypes.ts').ActiveMode;
     try {
       name = Validation.deckName(body.name);
       data = Validation.deckData(body.data);
+      mode = body.mode === undefined || body.mode === null
+        ? player.activeMode
+        : Validation.activeMode(body.mode);
     } catch (err) {
       if (err instanceof ValidationError) {
         sendError(res, 400, 'validation_error', err.message);
@@ -202,8 +257,8 @@ export async function handleMeRoutes(
       throw err;
     }
 
-    const deck = await services.decks.save(player.id, name, data);
-    sendJson(res, 201, { id: deck.id, name: deck.name, data: deck.data, updatedAt: deck.updatedAt.toISOString() });
+    const deck = await services.decks.save(player.id, name, data, mode);
+    sendJson(res, 201, { id: deck.id, name: deck.name, data: deck.data, mode: deck.mode, updatedAt: deck.updatedAt.toISOString() });
     return true;
   }
 

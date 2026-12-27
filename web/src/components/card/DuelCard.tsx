@@ -1,11 +1,19 @@
 import React from 'react';
-import { CardDefinition } from '@duel-masters/types/card';
+import { CardDefinition } from '../../types/card';
 import { Plus, Minus } from 'lucide-react';
 
 interface Props {
   card: CardDefinition;
   deckCount?: number;
   canonicalCount?: number;
+  /**
+   * Returns the player's owned copy quantity for this card id. In STANDARD mode
+   * the caller passes a function returning `Number.MAX_SAFE_INTEGER` (unlimited)
+   * so the card renders and behaves byte-for-byte as before; in GACHA mode it
+   * returns the player's owned quantity, surfacing an "owned" badge beside the
+   * Add button and blocking adds beyond what the player owns.
+   */
+  getOwnedCount?: (cardId: string) => number;
   onAdd?: (card: CardDefinition) => void;
   onRemove?: (card: CardDefinition) => void;
   onClick?: (card: CardDefinition) => void;
@@ -16,6 +24,7 @@ export const DuelCard: React.FC<Props> = ({
   card,
   deckCount = 0,
   canonicalCount,
+  getOwnedCount,
   onAdd,
   onRemove,
   onClick,
@@ -24,6 +33,13 @@ export const DuelCard: React.FC<Props> = ({
   const effectiveCanonicalCount = canonicalCount ?? deckCount;
   const isMaxCopies = effectiveCanonicalCount >= 4;
   const hasMixedPrintings = effectiveCanonicalCount > deckCount;
+  // Resolve owned quantity per card. STANDARD mode passes `Number.MAX_SAFE_INTEGER`
+  // (unlimited); GACHA mode passes the player's owned count. An add is blocked
+  // once the player would exceed what they own (in addition to the 4-copy limit).
+  const ownedCount = getOwnedCount ? getOwnedCount(card.id) : 0;
+  const isUnlimitedOwned = ownedCount >= Number.MAX_SAFE_INTEGER;
+  const canAdd = effectiveCanonicalCount < 4 && (isUnlimitedOwned || ownedCount > deckCount);
+  const showsOwnedCount = !isUnlimitedOwned && ownedCount > 0;
   const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
   const isMultiCiv = Boolean(card.isMultiCiv || card.civilizations.length > 1);
   const isEvolution = Boolean(card.isEvolution || card.type === 'Evolution Creature');
@@ -76,8 +92,8 @@ export const DuelCard: React.FC<Props> = ({
                 effectiveCanonicalCount > 4
                   ? 'bg-red-950/90 text-red-300 border border-red-400 shadow-red-500/20'
                   : isMaxCopies
-                  ? 'bg-amber-950/90 text-amber-300 border border-amber-400 shadow-amber-500/20'
-                  : 'bg-slate-950/90 text-emerald-300 border border-emerald-400/80 shadow-emerald-500/20'
+                    ? 'bg-amber-950/90 text-amber-300 border border-amber-400 shadow-amber-500/20'
+                    : 'bg-slate-950/90 text-emerald-300 border border-emerald-400/80 shadow-emerald-500/20'
               }`}
               title={
                 hasMixedPrintings
@@ -118,14 +134,42 @@ export const DuelCard: React.FC<Props> = ({
             </button>
           ) : deckCount === 0 ? (
             /* 1. Not in deck yet (or partial copies in other printings): '+ Add to Deck' */
-            <button
-              type="button"
-              onClick={() => onAdd?.(card)}
-              className="w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-semibold text-xs bg-slate-900/70 hover:bg-amber-500 hover:text-slate-950 text-slate-300 border border-slate-800 hover:border-amber-400/80 transition-all shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
-            </button>
+            showsOwnedCount ? (
+              /* GACHA mode: wrap in a row so the owned badge sits beside the button */
+              <div className="w-full flex items-center justify-between gap-1.5">
+                {showsOwnedCount && (
+                  <span
+                    className="text-[11px] font-mono font-bold text-slate-400 bg-slate-900/60 border border-slate-700/60 px-1.5 py-0.5 rounded shrink-0"
+                    title={`You own ${ownedCount} copies of ${card.name}`}
+                  >
+                    {ownedCount} owned
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onAdd?.(card)}
+                  disabled={!canAdd}
+                  className={`w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-semibold text-xs bg-slate-900/70 text-slate-300 border border-slate-800 shadow-xs transition-all cursor-pointer ${
+                    canAdd
+                      ? 'hover:bg-amber-500 hover:text-slate-950 hover:border-amber-400/80'
+                      : 'opacity-50 cursor-not-allowed'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
+                </button>
+              </div>
+            ) : (
+              /* STANDARD mode: original bare button, byte-for-byte unchanged */
+              <button
+                type="button"
+                onClick={() => onAdd?.(card)}
+                className="w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-semibold text-xs bg-slate-900/70 hover:bg-amber-500 hover:text-slate-950 text-slate-300 border border-slate-800 hover:border-amber-400/80 transition-all shadow-xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
+              </button>
+            )
           ) : isMaxCopies ? (
             /* 2. Reached MAX permitted copies (4 across printings): Sleek amber/red controller */
             <div
@@ -182,14 +226,26 @@ export const DuelCard: React.FC<Props> = ({
                 {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount} in deck`}
               </span>
 
+              {showsOwnedCount && (
+                <span
+                  className="text-[11px] font-mono font-bold text-slate-400 bg-slate-900/60 border border-slate-700/60 px-1.5 py-0.5 rounded shrink-0"
+                  title={`You own ${ownedCount} copies of ${card.name}`}
+                >
+                  {ownedCount} owned
+                </span>
+              )}
+
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onAdd?.(card);
                 }}
-                className="p-1 rounded bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
-                title="Add another copy"
+                disabled={!canAdd}
+                className={`p-1 rounded bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  showsOwnedCount && !canAdd ? 'opacity-40 cursor-not-allowed' : ''
+                }`}
+                title={canAdd ? 'Add another copy' : `Cannot add: you only own ${ownedCount} of ${card.name}`}
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -200,4 +256,3 @@ export const DuelCard: React.FC<Props> = ({
     </div>
   );
 };
-

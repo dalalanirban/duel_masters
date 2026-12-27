@@ -12,6 +12,7 @@ import { handleHealthJson, handleHealthText } from './routes/healthRoutes.ts';
 import { handleMeRoutes } from './routes/meRoutes.ts';
 import { handlePublicRoutes } from './routes/publicRoutes.ts';
 import { handlePvpRoutes } from './routes/pvpRoutes.ts';
+import { handleGachaRoutes } from './routes/gachaRoutes.ts';
 
 export interface CreateAppOptions {
   services: AppServices;
@@ -64,6 +65,10 @@ export function createAppHandler(options: CreateAppOptions) {
       if (await handleMeRoutes(req, res, pathname, searchParams, options.services, {
         pbkdf2Iterations
       })) {
+        return;
+      }
+
+      if (await handleGachaRoutes(req, res, pathname, searchParams, options.services)) {
         return;
       }
 

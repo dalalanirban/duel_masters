@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { PlayerId } from '@duel-masters/engine/types.ts';
+import type { PlayerId } from '../engine/types.ts';
 import type { PresentationBeat } from '../presentation/types.ts';
 import type { StageAnchorRegistry, OrthoAnchorCoords } from './anchorRegistry.ts';
 import { getCivPalette } from './civColors.ts';

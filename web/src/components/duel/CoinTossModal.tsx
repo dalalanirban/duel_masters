@@ -1,8 +1,8 @@
 import React from 'react';
 import { m } from 'motion/react';
 import { Coins, Sparkles, User, Bot, Globe } from 'lucide-react';
-import type { CoinTossOutcome } from '@duel-masters/engine/coinToss';
-import type { PlayerId } from '@duel-masters/engine/types';
+import type { CoinTossOutcome } from '../../engine/coinToss';
+import type { PlayerId } from '../../engine/types';
 
 interface CoinTossModalProps {
   isOpen: boolean;

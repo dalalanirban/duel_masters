@@ -1,5 +1,5 @@
-import type { CardDefinition, Civilization } from '@duel-masters/types/card.ts';
-import type { GameState, PlayerId } from '@duel-masters/engine/types.ts';
+import type { CardDefinition, Civilization } from '../types/card.ts';
+import type { GameState, PlayerId } from '../engine/types.ts';
 
 export type VisualMode = 'lite' | 'drama';
 

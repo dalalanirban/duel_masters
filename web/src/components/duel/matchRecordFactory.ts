@@ -1,4 +1,4 @@
-import type { GameState, PlayerId } from '@duel-masters/engine/types';
+import type { GameState, PlayerId } from '../../engine/types';
 import type { MatchRecord } from '../../types/match';
 
 /**

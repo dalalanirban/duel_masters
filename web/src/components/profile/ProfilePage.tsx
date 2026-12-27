@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Cpu,
   Heart,
   History,
   Loader2,
@@ -12,7 +13,8 @@ import {
   Swords,
   Trash2,
   Trophy,
-  User
+  User,
+  X
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth.tsx';
 import { useMatchHistory } from '../../hooks/useMatchHistory.ts';
@@ -22,6 +24,7 @@ import type { AvatarId, ServerMatch } from '../../types/profile.ts';
 import { AvatarBadge } from './AvatarBadge.tsx';
 import { AuthModal } from './AuthModal.tsx';
 import { RankingsPanel } from './RankingsPanel.tsx';
+import { createDeleteAccountFlow } from './deleteAccountFlow.ts';
 
 type ProfileView = 'profile' | 'rankings';
 
@@ -110,9 +113,18 @@ export const ProfilePage: React.FC<{
     logout,
     updateProfile,
     updatePassword,
-    refresh
+    refresh,
+    deleteAccount
   } = useAuth();
   const { matches: localMatches } = useMatchHistory();
+
+  // Delete-account flow (Danger Zone). Created once per mount; the auth
+  // hook's deleteAccount is stable, so this never remounts.
+  const deleteFlow = useMemo(
+    () => createDeleteAccountFlow({ deleteAccount }),
+    [deleteAccount]
+  );
+  const [deletePassword, setDeletePassword] = useState('');
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [view, setView] = useState<ProfileView>('profile');
@@ -132,6 +144,9 @@ export const ProfilePage: React.FC<{
   const [editError, setEditError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Inline mode edit (GACHA <-> STANDARD).
+  const [editActiveMode, setActiveModeState] = useState<'GACHA' | 'STANDARD'>('GACHA');
+
   // Favourites card edit (free-text, no dropdown).
   const [favCard, setFavCard] = useState('');
   const [savingFavCard, setSavingFavCard] = useState(false);
@@ -144,6 +159,10 @@ export const ProfilePage: React.FC<{
 
   // Server-duel history collapse state.
   const [historyCollapsed, setHistoryCollapsed] = useState(false);
+
+  // Standalone Deck Mode switcher state (issue #89).
+  const [switchingMode, setSwitchingMode] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
 
   // Load server duels whenever the session is authed (and after mutations).
   useEffect(() => {
@@ -191,6 +210,7 @@ export const ProfilePage: React.FC<{
     setEditName(user.displayName);
     setEditAvatar(user.avatarId);
     setEditEmail(user.email);
+    setActiveModeState(user.activeMode ?? 'GACHA');
     setEditError(null);
     setEditOldPassword('');
     setEditNewPassword('');
@@ -210,7 +230,7 @@ export const ProfilePage: React.FC<{
     setSavingProfile(true);
     setEditError(null);
     try {
-      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim());
+      await updateProfile(editName.trim(), editAvatar, favCard.trim() || null, editEmail.trim(), editActiveMode);
       const newPassword = editNewPassword.trim();
       if (newPassword !== '') {
         const confirm = editConfirmPassword.trim();
@@ -255,12 +275,41 @@ export const ProfilePage: React.FC<{
     setFavCardError(null);
   }, [user]);
 
-  const localStats = useMemo(() => {
-    const games = localMatches.length;
-    const wins = localMatches.filter((match) => match.result === 'win').length;
-    const losses = games - wins;
-    return { games, wins, losses, winRate: games > 0 ? wins / games : 0 };
-  }, [localMatches]);
+  // Standalone Deck Mode switcher (issue #89): toggles GACHA <-> STANDARD,
+  // persists to the server via updateProfile(), and refreshes so the display
+  // updates in place.
+  const handleSwitchMode = useCallback(
+    async (nextMode: 'GACHA' | 'STANDARD'): Promise<void> => {
+      if (!user) return;
+      setSwitchingMode(true);
+      setModeError(null);
+      try {
+        await updateProfile(user.displayName, user.avatarId, user.favoriteCard, user.email, nextMode);
+      } catch (err) {
+        setModeError(err instanceof Error ? err.message : 'Failed to switch your deck mode.');
+      } finally {
+        setSwitchingMode(false);
+      }
+    },
+    [updateProfile, user]
+  );
+
+    const localStats = useMemo(() => {
+      const games = localMatches.length;
+      const wins = localMatches.filter((match) => match.result === 'win').length;
+      const losses = games - wins;
+      return { games, wins, losses, winRate: games > 0 ? wins / games : 0 };
+    }, [localMatches]);
+
+  const handleDeleteSubmit = async (): Promise<void> => {
+    await deleteFlow.submit(deletePassword);
+    setDeletePassword('');
+  };
+
+  const handleDeleteCancel = (): void => {
+    setDeletePassword('');
+    deleteFlow.close();
+  };
 
   const memberYear = useMemo(() => {
     if (!user) return null;
@@ -488,6 +537,35 @@ export const ProfilePage: React.FC<{
                       ))}
                     </div>
                   </div>
+                  <div>
+                    <p className={LABEL_CLASS}>Deck Mode</p>
+                    <p className="text-xs text-slate-500 mb-2">
+                      Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {([
+                        { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
+                        { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
+                      ]).map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => setActiveModeState(option.id)}
+                          aria-pressed={editActiveMode === option.id}
+                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all ${
+                            editActiveMode === option.id
+                              ? 'border-amber-500/70 bg-amber-500/10'
+                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                          }`}
+                        >
+                          <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                            {option.label}
+                          </span>
+                          <span className="text-[10px] text-slate-400">{option.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="border-t border-slate-800 pt-4 space-y-3">
                     <p className="text-[10px] font-cinzel tracking-wider text-slate-400 uppercase">
                       Change password
@@ -563,6 +641,59 @@ export const ProfilePage: React.FC<{
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Standalone Deck Mode switcher (issue #89): visible after login,
+              shows the active mode and toggles GACHA <-> STANDARD, persisting
+              to the server and updating the display in place. */}
+          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                  <Cpu className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                    Deck Mode
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Active mode: <span className="font-cinzel font-bold text-amber-300">{user.activeMode}</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 -mt-3 mb-4 px-1">
+              Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
+                { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
+              ]).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={user.activeMode === option.id}
+                  onClick={() => void handleSwitchMode(option.id)}
+                  disabled={switchingMode}
+                  className={`flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left transition-all ${
+                    user.activeMode === option.id
+                      ? 'border-amber-500/70 bg-amber-500/10'
+                      : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                  } disabled:opacity-60 disabled:cursor-not-allowed`}
+                >
+                  <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                    {option.label}
+                  </span>
+                  <span className="text-[10px] text-slate-400">{option.desc}</span>
+                </button>
+              ))}
+            </div>
+            {modeError && (
+              <p className="mt-3 text-xs text-rose-400" role="alert">
+                {modeError}
+              </p>
+            )}
           </div>
 
           {/* Favourites */}
@@ -747,7 +878,151 @@ export const ProfilePage: React.FC<{
               </div>
             )}
           </div>
-        </>
+
+           {/* Danger Zone: password-gated account deletion. Renders only in the
+               authed branch. The password prompt reuses AuthModal styling; on
+               success the flow flips to 'confirmed' (brief "Account deleted"),
+               the auth hook clears the session, and the guest hero renders. */}
+           <div className="rounded-2xl bg-slate-900/60 border border-rose-500/30 p-5">
+             <div className="flex items-center gap-3 mb-1">
+               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300">
+                 <Trash2 className="w-5 h-5" />
+               </div>
+               <div>
+                 <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                   Danger Zone
+                 </h2>
+                 <p className="text-xs text-slate-400 mt-0.5">
+                   Permanently delete your account, all decks, gacha collection, and duel history.
+                 </p>
+               </div>
+             </div>
+
+             {deleteFlow.state === 'confirmed' ? (
+               <div className="flex flex-col items-center gap-3 py-4 text-center">
+                 <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                   <Swords className="w-6 h-6" />
+                 </div>
+                 <p className="font-cinzel font-bold text-sm text-white">
+                   Account deleted
+                 </p>
+                 <p className="text-xs text-slate-400">
+                   Your session has been cleared.
+                 </p>
+               </div>
+             ) : (
+               <div className="space-y-3">
+                 <p className="text-xs text-slate-400">
+                   Enter your password to confirm. This action cannot be undone.
+                 </p>
+                 <button
+                   type="button"
+                   onClick={() => {
+                     setDeletePassword('');
+                     deleteFlow.open();
+                   }}
+                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-rose-200 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                 >
+                   <Trash2 className="w-3.5 h-3.5" /> Delete Account
+                 </button>
+
+                 {deleteFlow.state === 'error' && (
+                   <p className="text-xs text-rose-400" role="alert">
+                     {deleteFlow.error}
+                   </p>
+                 )}
+               </div>
+             )}
+           </div>
+
+           {/* Password confirmation modal. Reuses AuthModal styling; opens only
+               while the flow is in the 'prompt' state. */}
+            {(deleteFlow.state === 'prompt' || deleteFlow.state === 'deleting' || deleteFlow.state === 'error') && (
+             <div
+               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+               onClick={handleDeleteCancel}
+               role="presentation"
+             >
+               <div
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="delete-account-modal-title"
+                 onClick={(event) => event.stopPropagation()}
+                 className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl"
+               >
+                 <div className="flex items-start justify-between gap-4 mb-5">
+                   <div>
+                     <h2
+                       id="delete-account-modal-title"
+                       className="font-cinzel font-extrabold text-lg tracking-wider text-white"
+                     >
+                       Delete Account
+                     </h2>
+                     <p className="text-xs text-slate-400 mt-0.5">
+                       Enter your password to confirm.
+                     </p>
+                   </div>
+                   <button
+                     type="button"
+                     onClick={handleDeleteCancel}
+                     aria-label="Close"
+                     className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                   >
+                     <X className="w-4 h-4" />
+                   </button>
+                 </div>
+
+                 <form
+                   onSubmit={(event) => {
+                     event.preventDefault();
+                     if (deleteFlow.state === 'deleting') return;
+                     void handleDeleteSubmit();
+                   }}
+                   className="space-y-4"
+                 >
+                   <div>
+                     <label htmlFor="delete-account-password" className={LABEL_CLASS}>
+                       Password
+                     </label>
+                     <input
+                       id="delete-account-password"
+                       type="password"
+                       value={deletePassword}
+                       onChange={(event) => setDeletePassword(event.target.value)}
+                       autoComplete="current-password"
+                       className={INPUT_CLASS}
+                       autoFocus
+                     />
+                   </div>
+
+                   {deleteFlow.state === 'error' && (
+                     <p className="text-xs text-rose-400" role="alert">
+                       {deleteFlow.error}
+                     </p>
+                   )}
+
+                   <div className="flex items-center gap-2">
+                     <button
+                       type="submit"
+                       disabled={deleteFlow.state === 'deleting'}
+                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white font-cinzel font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                     >
+                       {deleteFlow.state === 'deleting' ? 'Deleting…' : 'Confirm Delete'}
+                     </button>
+                     <button
+                       type="button"
+                       onClick={handleDeleteCancel}
+                       className="px-4 py-2.5 rounded-xl text-xs font-cinzel font-bold tracking-wider uppercase text-slate-300 border border-slate-700/60 hover:text-white hover:bg-slate-800 transition-colors"
+                     >
+                       Cancel
+                     </button>
+                   </div>
+                 </form>
+               </div>
+             </div>
+           )}
+
+         </>
       )}
     </div>
   );

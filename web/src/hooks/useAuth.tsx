@@ -8,7 +8,7 @@ import {
   type ReactNode
 } from 'react';
 import { ApiError, api, getAuthToken, setAuthToken } from '../utils/apiClient.ts';
-import type { AvatarId, Player, PlayerStats } from '../types/profile.ts';
+import type { Player, PlayerStats } from '../types/profile.ts';
 
 export type AuthStatus = 'loading' | 'authed' | 'guest';
 
@@ -21,19 +21,21 @@ export interface AuthContextValue {
     username: string,
     password: string,
     displayName?: string,
-    avatarId?: AvatarId,
+    avatarId?: string,
     email?: string
   ): Promise<void>;
   logout(): void;
   updateProfile(
     displayName: string,
-    avatarId: AvatarId,
+    avatarId: string,
     favoriteCard?: string | null,
     email?: string,
+    activeMode?: 'GACHA' | 'STANDARD',
   ): Promise<void>;
   updatePassword(currentPassword: string, newPassword: string): Promise<void>;
   forgotPassword(email: string): Promise<void>;
   resetPassword(token: string, newPassword: string): Promise<void>;
+  deleteAccount(password: string): Promise<void>;
   refresh(): Promise<void>;
 }
 
@@ -106,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       username: string,
       password: string,
       displayName?: string,
-      avatarId?: AvatarId,
+      avatarId?: string,
       email?: string
     ): Promise<void> => {
       const res = await api.register({ username, password, displayName, avatarId, email });
@@ -128,15 +130,17 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
   const updateProfile = useCallback(
     async (
       displayName: string,
-      avatarId: AvatarId,
+      avatarId: string,
       favoriteCard?: string | null,
       email?: string,
+      activeMode?: 'GACHA' | 'STANDARD',
     ): Promise<void> => {
       const updated = await api.updateProfile({
         displayName,
         avatarId,
         favoriteCard,
         email,
+        ...(activeMode !== undefined ? { activeMode } : {}),
       });
       setUser(updated);
       await refresh();
@@ -170,6 +174,20 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     [],
   );
 
+  const deleteAccount = useCallback(
+    async (password: string): Promise<void> => {
+      // The account is gone server-side, so the stored token is dead; clear the
+      // session and fall back to guest on success. A failure (e.g. wrong password)
+      // is rethrown so the caller can surface the error.
+      await api.deleteAccount(password);
+      setAuthToken(null);
+      setUser(null);
+      setStats(null);
+      setStatus('guest');
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -182,9 +200,10 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       updatePassword,
       forgotPassword,
       resetPassword,
+      deleteAccount,
       refresh,
     }),
-    [status, user, stats, login, register, logout, updateProfile, updatePassword, forgotPassword, resetPassword, refresh]
+    [status, user, stats, login, register, logout, updateProfile, updatePassword, forgotPassword, resetPassword, deleteAccount, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

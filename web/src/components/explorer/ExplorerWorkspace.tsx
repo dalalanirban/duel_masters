@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import type { CardDefinition, CardFilterOptions, Deck } from '@duel-masters/types/card';
-import { filterCardList, type CardCatalog, type DeckCopyViolation } from '@duel-masters/data/cardCatalogCore';
+import type { CardDefinition, CardFilterOptions, Deck } from '../../types/card';
+import { filterCardList, type CardCatalog, type DeckCopyViolation } from '../../data/cardCatalogCore';
 import { FilterBar } from './FilterBar';
 import { CardGrid } from './CardGrid';
 import { DeckPanel } from '../deck/DeckPanel';

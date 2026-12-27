@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { CardDefinition, Deck, DeckItem } from '@duel-masters/types/card';
-import { getRegisteredCardCatalog, type CardCatalog } from '@duel-masters/data/cardCatalogCore';
+import type { CardDefinition, Deck, DeckItem } from '../types/card.ts';
+import type { ActiveMode } from '../types/profile.ts';
+import { getRegisteredCardCatalog, type CardCatalog } from '../data/cardCatalogCore.ts';
 import {
   loadSavedDecks,
   saveDeckToList,
@@ -11,12 +12,13 @@ import {
   getCanonicalCardName,
   LEGAL_DECK_SIZE,
   MAX_COPIES_PER_CANONICAL_NAME,
-  SAVED_DECKS_STORAGE_KEY,
-  ACTIVE_DECK_STORAGE_KEY,
+  MODE_STORAGE_KEY,
+  getActiveDeckStorageKey,
+  getSavedDecksStorageKey,
+  normalizeMode,
   type DeckLegalityResult
-} from '@duel-masters/deckStorage';
-import { saveDeckToServer, discardDeckFromServer } from '../utils/deckSync';
-import { api } from '../utils/apiClient';
+} from '../utils/deckStorage.ts';
+import { persistDeckToServer, deleteDeckFromServer } from '../utils/deckSync.ts';
 
 /**
  * Rehydrates a deck object loaded from JSON / localStorage, ensuring that all
@@ -27,10 +29,11 @@ export function hydrateDeck(
   raw: any,
   cardMap: Map<string, CardDefinition> | undefined = getRegisteredCardCatalog()?.cardMap,
   fallbackId: string = 'custom-deck-1',
-  fallbackName: string = 'Custom Deck'
+  fallbackName: string = 'Custom Deck',
+  fallbackMode: ActiveMode = 'GACHA'
 ): Deck {
   if (!raw || typeof raw !== 'object') {
-    return createEmptyDeck(fallbackName);
+    return createEmptyDeck(fallbackName, fallbackMode);
   }
 
   const hydratedItems: DeckItem[] = [];
@@ -50,6 +53,7 @@ export function hydrateDeck(
     id: typeof raw.id === 'string' && raw.id ? raw.id : fallbackId,
     name: typeof raw.name === 'string' && raw.name ? raw.name : fallbackName,
     items: hydratedItems,
+    mode: normalizeMode(raw.mode),
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()
   };
 }
@@ -57,26 +61,36 @@ export function hydrateDeck(
 export function useDeckBuilder(catalog: CardCatalog) {
   const { cardMap, presetDecks } = catalog;
 
+  const [activeMode, setActiveMode] = useState<ActiveMode>(() => {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(MODE_STORAGE_KEY);
+      if (raw) return normalizeMode(raw);
+    }
+    return 'GACHA';
+  });
+
   const [activeDeck, setActiveDeck] = useState<Deck>(() => {
     try {
       if (typeof localStorage !== 'undefined') {
-        const saved = localStorage.getItem(ACTIVE_DECK_STORAGE_KEY);
+        const saved = localStorage.getItem(getActiveDeckStorageKey(activeMode));
         if (saved) {
           const parsed = JSON.parse(saved);
-          return hydrateDeck(parsed, cardMap);
+          const deck = hydrateDeck(parsed, cardMap);
+          return { ...deck, mode: deck.mode ?? activeMode };
         }
       }
     } catch (e) {
       console.error('Failed to load active deck from localStorage', e);
     }
     // Default to Shobu's Beatdown starter
-    return presetDecks[0];
+    const starter = presetDecks[0];
+    return { ...starter, mode: activeMode };
   });
 
   const [savedDecks, setSavedDecks] = useState<Deck[]>(() => {
     try {
-      const loaded = loadSavedDecks();
-      return loaded.map(d => hydrateDeck(d, cardMap));
+      const loaded = loadSavedDecks(activeMode);
+      return loaded.map(d => hydrateDeck(d, cardMap)).map(d => ({ ...d, mode: d.mode ?? activeMode }));
     } catch (e) {
       console.error('Failed to load saved decks', e);
       return [];
@@ -85,65 +99,47 @@ export function useDeckBuilder(catalog: CardCatalog) {
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
 
-  // Seed saved decks from the server (authoritative) on first mount. Custom
-  // decks are profile-scoped on the backend, so this replaces the stale
-  // localStorage list with the profile's real deck set. Presets are merged in
-  // locally. Any server read failure falls back to the localStorage list.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const shared = await api.fetchSharedDecks();
-        if (cancelled) return;
-        const serverDecks = (shared.decks ?? [])
-          .map((d: { id: string; name: string; data: string }) =>
-            hydrateDeck(JSON.parse(d.data ?? '{}'), cardMap, d.id, d.name)
-          )
-          .filter(Boolean) as Deck[];
-
-        // Server-saved decks are authoritative for "My Saved Decks". Presets are
-        // a separate local catalog and are NOT folded into savedDecks, so the
-        // same five starter decks are not shown in both the Saved Decks and
-        // Starter Presets sections.
-        setSavedDecks(serverDecks);
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(serverDecks));
-          }
-        } catch (e) {
-          console.error('Failed to persist loaded decks to localStorage', e);
-        }
-      } catch (e) {
-        console.error('Failed to load decks from server', e);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardMap, presetDecks]);
-
-  // Sync activeDeck to localStorage on change
+  // Persist the active mode whenever it changes.
   useEffect(() => {
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(activeDeck));
+        localStorage.setItem(MODE_STORAGE_KEY, activeMode);
+      }
+    } catch (e) {
+      console.error('Failed to persist active mode', e);
+    }
+  }, [activeMode]);
+
+  // Sync activeDeck to localStorage on change (mode-scoped key).
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(activeDeck));
       }
     } catch (e) {
       console.error('Failed to save active deck to localStorage', e);
     }
-  }, [activeDeck]);
+  }, [activeDeck, activeMode]);
 
-  // Sync savedDecks to localStorage on change
+  // Sync savedDecks to localStorage on change (mode-scoped key).
   useEffect(() => {
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(savedDecks));
+        localStorage.setItem(getSavedDecksStorageKey(activeMode), JSON.stringify(savedDecks));
       }
     } catch (e) {
       console.error('Failed to save saved decks to localStorage', e);
     }
-  }, [savedDecks]);
+  }, [savedDecks, activeMode]);
+
+  /**
+   * Switches the active deck mode (GACHA <-> STANDARD). The active deck and its
+   * saved decks are scoped by mode in both storage and server persistence, so
+   * switching never mixes or overwrites data across modes.
+   */
+  const switchMode = useCallback((nextMode: ActiveMode): void => {
+    setActiveMode(nextMode);
+  }, []);
 
   const addCard = useCallback((card: CardDefinition) => {
     setActiveDeck(prev => {
@@ -218,16 +214,16 @@ export function useDeckBuilder(catalog: CardCatalog) {
   }, []);
 
   const createBlankDeck = useCallback(() => {
-    const blank = createEmptyDeck('New Custom Deck');
+    const blank = createEmptyDeck('New Custom Deck', activeMode);
     setActiveDeck(blank);
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(blank));
+        localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(blank));
       }
     } catch (e) {
       console.error('Failed to persist blank deck to localStorage', e);
     }
-  }, []);
+  }, [activeMode]);
 
   const deckLegality: DeckLegalityResult = useMemo(
     () => validateDeckLegality(activeDeck),
@@ -250,18 +246,16 @@ export function useDeckBuilder(catalog: CardCatalog) {
       setSavedDecks(newSavedDecks);
       try {
         if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(newSavedDecks));
-          localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(updatedDeck));
+          localStorage.setItem(getSavedDecksStorageKey(activeMode), JSON.stringify(newSavedDecks));
+          localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(updatedDeck));
         }
       } catch (e) {
         console.error('Failed to persist deck during saveDeck', e);
       }
-      void saveDeckToServer(updatedDeck).catch((err) =>
-        console.warn('[profiles] deck persist failed', err)
-      );
+      persistDeckToServer(updatedDeck);
       return true;
     },
-    [activeDeck, savedDecks]
+    [activeDeck, savedDecks, activeMode]
   );
 
   const loadDeck = useCallback(
@@ -272,7 +266,7 @@ export function useDeckBuilder(catalog: CardCatalog) {
         setActiveDeck(foundSaved);
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(foundSaved));
+            localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(foundSaved));
           }
         } catch (e) {
           console.error('Failed to persist activeDeck on loadDeck', e);
@@ -285,14 +279,14 @@ export function useDeckBuilder(catalog: CardCatalog) {
         setActiveDeck(foundPreset);
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(foundPreset));
+            localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(foundPreset));
           }
         } catch (e) {
           console.error('Failed to persist activeDeck on loadPreset', e);
         }
       }
     },
-    [savedDecks, presetDecks]
+    [savedDecks, presetDecks, activeMode]
   );
 
   const loadPreset = useCallback(
@@ -308,32 +302,34 @@ export function useDeckBuilder(catalog: CardCatalog) {
       setSavedDecks(newSavedDecks);
       try {
         if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(SAVED_DECKS_STORAGE_KEY, JSON.stringify(newSavedDecks));
+          localStorage.setItem(getSavedDecksStorageKey(activeMode), JSON.stringify(newSavedDecks));
         }
       } catch (e) {
         console.error('Failed to persist saved decks on deletion', e);
       }
-      void discardDeckFromServer(deckId).catch((err) =>
-        console.warn('[profiles] deck delete persist failed', err)
-      );
+      deleteDeckFromServer(deckId);
 
       if (activeDeck.id === deckId) {
         const fallbackDeck = presetDecks[0];
-        setActiveDeck(fallbackDeck);
+        setActiveDeck({ ...fallbackDeck, mode: activeMode });
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(ACTIVE_DECK_STORAGE_KEY, JSON.stringify(fallbackDeck));
+            localStorage.setItem(getActiveDeckStorageKey(activeMode), JSON.stringify(fallbackDeck));
           }
         } catch (e) {
           console.error('Failed to persist fallback deck on deletion', e);
         }
       }
     },
-    [savedDecks, activeDeck.id, presetDecks]
+    [savedDecks, activeDeck.id, presetDecks, activeMode]
   );
 
   const setDeckName = useCallback((name: string) => {
     setActiveDeck(prev => ({ ...prev, name, updatedAt: Date.now() }));
+  }, []);
+
+  const setActiveDeckHook = useCallback((deck: Deck): void => {
+    setActiveDeck(deck);
   }, []);
 
   const canonicalNameCounts = useMemo(() => {
@@ -387,6 +383,8 @@ export function useDeckBuilder(catalog: CardCatalog) {
   }, [activeDeck]);
 
   return {
+    activeMode,
+    setActiveMode: switchMode,
     activeDeck,
     savedDecks,
     totalCards,
@@ -404,8 +402,10 @@ export function useDeckBuilder(catalog: CardCatalog) {
     saveDeck,
     deleteDeck,
     setDeckName,
+    setActiveDeck: setActiveDeckHook,
     getCardCountInDeck,
     getCanonicalCardCountInDeck,
+    presetDecks,
     exportAsJson,
     exportAsText
   };

@@ -3,11 +3,6 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "baseUrl": ".",
-    "paths": {
-      "@duel-masters/*": ["../packages/domain/*"],
-      "@duel-masters/contracts/*": ["../packages/contracts/*"]
-    },
     "lib": ["ES2022"],
     "types": ["node"],
     "allowImportingTsExtensions": true,

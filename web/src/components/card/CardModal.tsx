@@ -1,12 +1,19 @@
 import React from 'react';
-import type { CardDefinition, SetDefinition } from '@duel-masters/types/card';
-import { getRegisteredCardCatalog } from '@duel-masters/data/cardCatalogCore';
+import type { CardDefinition, SetDefinition } from '../../types/card';
+import { getRegisteredCardCatalog } from '../../data/cardCatalogCore';
 import { X, Plus, Minus, Info, Sparkles } from 'lucide-react';
 
 interface Props {
   card: CardDefinition | null;
   deckCount: number;
   canonicalCount?: number;
+  /**
+   * Returns the player's owned copy quantity for a card id. In STANDARD mode
+   * the caller passes a function returning `Number.MAX_SAFE_INTEGER` (unlimited)
+   * so the modal renders and behaves byte-for-byte as before; in GACHA mode it
+   * reflects the player's collection, gating how many copies may be added.
+   */
+  getOwnedCount?: (cardId: string) => number;
   sets?: SetDefinition[];
   onClose: () => void;
   onAdd: (card: CardDefinition) => void;
@@ -17,6 +24,7 @@ export const CardModal: React.FC<Props> = ({
   card,
   deckCount,
   canonicalCount,
+  getOwnedCount,
   sets,
   onClose,
   onAdd,
@@ -25,6 +33,12 @@ export const CardModal: React.FC<Props> = ({
   if (!card) return null;
 
   const effectiveCanonicalCount = canonicalCount ?? deckCount;
+  // Resolve owned quantity once per modal render. STANDARD mode passes
+  // `Number.MAX_SAFE_INTEGER` (unlimited); GACHA mode passes the owned count.
+  const ownedCount = getOwnedCount ? getOwnedCount(card.id) : 0;
+  const isUnlimitedOwned = ownedCount >= Number.MAX_SAFE_INTEGER;
+  const canAdd = effectiveCanonicalCount < 4 && (isUnlimitedOwned || ownedCount > deckCount);
+  const showsOwnedCount = !isUnlimitedOwned && ownedCount > 0;
 
   const availableSets = sets ?? getRegisteredCardCatalog()?.sets ?? [];
   const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
@@ -221,6 +235,14 @@ export const CardModal: React.FC<Props> = ({
                   ? `${deckCount} (${effectiveCanonicalCount} / 4 across printings)`
                   : `${deckCount} / 4`}
               </span>
+              {showsOwnedCount && (
+                <span
+                  className="text-xs font-mono font-bold text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/60 shrink-0"
+                  title={`You own ${ownedCount} copies of ${card.name}`}
+                >
+                  {ownedCount} owned
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -236,7 +258,7 @@ export const CardModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onAdd(card)}
-                disabled={effectiveCanonicalCount >= 4}
+                disabled={!canAdd}
                 className="flex items-center gap-1 px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-950 transition-colors shadow-md shadow-amber-500/20 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" /> Add to Deck

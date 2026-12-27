@@ -6,7 +6,7 @@ import {
   classifyLogSeverity,
   type LogSeverity
 } from '../duel/duelLogUtils';
-import type { CardDefinition } from '@duel-masters/types/card';
+import type { CardDefinition } from '../../types/card';
 
 /**
  * Severity row styling mirrored from the live Duel Log rail so a historical

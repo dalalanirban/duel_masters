@@ -13,8 +13,8 @@ import {
   deleteDeckFromList,
   SAVED_DECKS_STORAGE_KEY,
   ACTIVE_DECK_STORAGE_KEY
-} from '../../../packages/domain/deckStorage.ts';
-import { CARD_LIST } from '../../../packages/domain/data/cardLoader.ts';
+} from './deckStorage.ts';
+import { CARD_LIST } from '../data/cardLoader.ts';
 
 describe('Deck Storage & Validation Utilities', () => {
   describe('isDeckLegal', () => {

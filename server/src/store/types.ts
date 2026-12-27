@@ -1,5 +1,5 @@
 import type { DuelResultRecord, Player, RankingCandidate } from '../model/types.ts';
-import type { Deck, DeckStore, PresetDeckStore, SharedDeck } from './deckStore.ts';
+import type { Deck, DeckStore } from './deckStore.ts';
 
 export class DuplicateUsernameError extends Error {
   constructor() {
@@ -14,7 +14,8 @@ export interface PlayerStore {
     passwordHash: string,
     displayName: string,
     avatarId: string,
-    email?: string
+    email?: string,
+    activeMode?: import('../model/gachaTypes.ts').ActiveMode
   ): Promise<Player>;
   findByUsername(username: string): Promise<Player | null>;
   findByEmail(email: string): Promise<Player | null>;
@@ -25,10 +26,12 @@ export interface PlayerStore {
     avatarId: string,
     favoriteCivilization: string | null,
     favoriteCard: string | null,
-    email: string
+    email: string,
+    activeMode: import('../model/gachaTypes.ts').ActiveMode
   ): Promise<Player | null>;
   updatePassword(id: string, passwordHash: string): Promise<Player | null>;
   rankingCandidates(limit: number): Promise<RankingCandidate[]>;
+  delete(id: string): Promise<boolean>;
 }
 
 export interface DuelResultStore {
@@ -37,6 +40,7 @@ export interface DuelResultStore {
   listForPlayer(playerId: string, limit: number, offset: number): Promise<DuelResultRecord[]>;
   countForPlayer(playerId: string): Promise<number>;
   delete(id: string, playerId: string): Promise<boolean>;
+  deleteAllForPlayer(playerId: string): Promise<boolean>;
 }
 
-export type { Deck, DeckStore, PresetDeckStore, SharedDeck };
+export type { Deck, DeckStore };

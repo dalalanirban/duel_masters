@@ -1,25 +1,16 @@
 import { defineConfig } from 'vite';
-import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: {
-    alias: {
-      // Vite does not read tsconfig `paths`, so mirror the `@duel-masters/*`
-      // alias here and point it at the shared domain package.
-      '@duel-masters': resolve(__dirname, '..', 'packages/domain'),
-      '@duel-masters/*': resolve(__dirname, '..', 'packages/domain/*')
-    }
-  },
   server: {
     port: 3000,
     open: false,
-    // Dev-only: forward API calls to the backend (localhost:8080) so the
+    // Dev-only: forward API calls to the backend (localhost:10000) so the
     // web app can use the same-origin '/api' base without CORS setup.
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:10000',
         changeOrigin: true
       }
     }
@@ -28,7 +19,7 @@ export default defineConfig({
     port: 4173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:10000',
         changeOrigin: true
       }
     }

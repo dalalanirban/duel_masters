@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Swords, Wand2, Eye } from 'lucide-react';
 import { m, AnimatePresence } from 'motion/react';
-import type { CardInstance, CreatureInstance, ManaCardInstance, Phase, PlayerId } from '@duel-masters/engine/types';
-import type { CardDefinition } from '@duel-masters/types/card';
-import { canPayManaCost, getEffectiveManaCost } from '@duel-masters/engine/mana';
-import { getSpellCastRestrictionReason } from '@duel-masters/engine/continuous';
-import { getCardCapabilities } from '@duel-masters/engine/cardUtils';
+import type { CardInstance, CreatureInstance, ManaCardInstance, Phase, PlayerId } from '../../engine/types';
+import type { CardDefinition } from '../../types/card';
+import { canPayManaCost, getEffectiveManaCost } from '../../engine/mana';
+import { getSpellCastRestrictionReason } from '../../engine/continuous';
+import { getCardCapabilities } from '../../engine/cardUtils';
 import { CardBack } from './CardBack.tsx';
 
 interface HandViewProps {

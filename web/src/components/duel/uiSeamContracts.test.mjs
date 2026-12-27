@@ -3,28 +3,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARD_LIST } from '../../../../packages/domain/data/cardLoader.ts';
-import { initializeGame, createCardInstance, createShieldInstance } from '../../../../packages/domain/engine/state.ts';
-import { step } from '../../../../packages/domain/engine/reducer.ts';
+import { CARD_LIST } from '../../data/cardLoader.ts';
+import { initializeGame, createCardInstance, createShieldInstance } from '../../engine/state.ts';
+import { step } from '../../engine/reducer.ts';
 import {
   canActivateTapAbility,
   getAvailableTapAbilities,
   getGrantedTapAbilities
-} from '../../../../packages/domain/engine/tapAbilities.ts';
+} from '../../engine/tapAbilities.ts';
 import {
   canOpponentTapCreature,
   getSpellTargetRequirement
-} from '../../../../packages/domain/engine/targeting.ts';
+} from '../../engine/targeting.ts';
 import {
   canBeBlockedBy,
   canCreatureAttack,
   hasCreatureBlocker,
   isCreatureUnblockable
-} from '../../../../packages/domain/engine/continuous.ts';
-import { isCreatureMandatoryAttacker } from '../../../../packages/domain/engine/cardUtils.ts';
-import { hasMandatoryAttackers } from '../../../../packages/domain/engine/combat.ts';
-import { castSpell } from '../../../../packages/domain/engine/spells.ts';
-import { destroyCreature } from '../../../../packages/domain/engine/boardRemoval.ts';
+} from '../../engine/continuous.ts';
+import { isCreatureMandatoryAttacker } from '../../engine/cardUtils.ts';
+import { hasMandatoryAttackers } from '../../engine/combat.ts';
+import { castSpell } from '../../engine/spells.ts';
+import { destroyCreature } from '../../engine/boardRemoval.ts';
 import {
   DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS,
   DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS,

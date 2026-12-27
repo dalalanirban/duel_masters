@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Zap, ShieldAlert, ArrowRight, Clock, X, Eye, Maximize2 } from 'lucide-react';
-import type { GameState, ShieldTriggerChoiceInteraction, CreatureInstance, PlayerId } from '@duel-masters/engine/types';
-import type { CardDefinition } from '@duel-masters/types/card';
+import type { GameState, ShieldTriggerChoiceInteraction, CreatureInstance, PlayerId } from '../../engine/types';
+import type { CardDefinition } from '../../types/card';
 import { CivilizationIcon } from '../card/CivilizationIcon';
-import { getSpellTargetRequirement } from '@duel-masters/engine/targeting';
+import { getSpellTargetRequirement } from '../../engine/targeting';
 
 interface TriggerModalProps {
   isOpen: boolean;
