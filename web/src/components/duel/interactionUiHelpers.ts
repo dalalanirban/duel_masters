@@ -62,7 +62,8 @@ export function isCivilizationOption(optionValue: string): boolean {
 export function formatSyntheticOptionLabel(
   actionKind: string,
   rawValue: string,
-  sourceCardName?: string
+  sourceCardName?: string,
+  prompt?: string
 ): string {
   const trimmed = rawValue.trim();
   if (!trimmed) return rawValue;
@@ -81,7 +82,11 @@ export function formatSyntheticOptionLabel(
       if (srcLower.includes('roulette')) {
         return `Cost ${num}`;
       }
-      if (srcLower.includes('astral warper') || srcLower.includes('draw')) {
+      if (
+        srcLower.includes('astral warper') ||
+        srcLower.includes('draw') ||
+        /draw up to/i.test(prompt || '')
+      ) {
         return `Draw ${num} ${num === 1 ? 'card' : 'cards'}`;
       }
       return `Choose ${num}`;

@@ -111,7 +111,12 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
       interaction.sourceCardName.toLowerCase().includes('zombie carnival'));
   const filteredRaceOptions = (interaction.raceOptions || []).filter((race) =>
     raceSearch.trim()
-      ? formatSyntheticOptionLabel(interaction.actionKind, race, interaction.sourceCardName)
+      ? formatSyntheticOptionLabel(
+          interaction.actionKind,
+          race,
+          interaction.sourceCardName,
+          interaction.prompt
+        )
           .toLowerCase()
           .includes(raceSearch.trim().toLowerCase()) ||
         race.toLowerCase().includes(raceSearch.trim().toLowerCase())
@@ -234,7 +239,8 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                   const displayLabel = formatSyntheticOptionLabel(
                     interaction.actionKind,
                     race,
-                    interaction.sourceCardName
+                    interaction.sourceCardName,
+                    interaction.prompt
                   );
                   return (
                     <button
