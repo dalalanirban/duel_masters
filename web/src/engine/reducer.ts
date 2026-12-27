@@ -6,6 +6,7 @@ import { canCreatureAttack } from './continuous.ts';
 import { castSpell, resolveSpellEffect } from './spells.ts';
 import { getRegisteredCardById } from '../data/cardCatalogCore.ts';
 import {
+  applyOpponentShieldTriggerWatchers,
   declareAttack,
   declareBlock,
   resolveShieldTrigger,
@@ -163,6 +164,21 @@ function advancePendingState(state: GameState): GameState {
     };
   }
 
+  if (curState.pendingShieldTriggerWatchers && curState.pendingShieldTriggerWatchers.length > 0) {
+    curState = applyOpponentShieldTriggerWatchers(curState, curState.pendingShieldTriggerWatchers);
+    if (curState.winner || curState.pendingInteraction) {
+      return curState;
+    }
+    if (curState.pendingInteractionQueue && curState.pendingInteractionQueue.length > 0) {
+      const [nextInteraction, ...restQueue] = curState.pendingInteractionQueue;
+      return {
+        ...curState,
+        pendingInteraction: nextInteraction,
+        pendingInteractionQueue: restQueue.length > 0 ? restQueue : undefined
+      };
+    }
+  }
+
   if (curState.pendingTriggerQueue && curState.pendingTriggerQueue.length > 0) {
     const [head, ...rest] = curState.pendingTriggerQueue;
     return {
@@ -227,6 +243,7 @@ function stepAction(state: GameState, action: GameAction): GameState {
       pendingInteraction: null,
       pendingInteractionQueue: undefined,
       pendingTriggerQueue: undefined,
+      pendingShieldTriggerWatchers: undefined,
       pendingBatchDestroyIds: undefined,
       winner,
       actionLog: [

@@ -1174,3 +1174,271 @@ describe('GitHub Issues Regression Suite (#18, #24, #25, #26, #27)', () => {
     );
   });
 });
+
+describe('GitHub Issue #72 — Opponent Shield Trigger Watchers Trigger Before ST Resolution', () => {
+  it('#72 Glena Vuele still fires when Terror Pit destroys it (direct targets and AI controller)', () => {
+    const glena = findCard('Glena Vuele, the Hypnotic');
+    const terrorPit = findCard('Terror Pit');
+    const filler = findCard('La Ura Giga, Sky Guardian');
+
+    // Human controls Glena; opponent uses Terror Pit ST targeting Glena directly
+    const state = makeBaseState(true);
+    state.players.player.battleZone = [makeCreature(glena, 'player', 'p-glena')];
+    state.players.player.deck = [createCardInstance(filler, 'player', 'p-top-1')];
+    state.players.opponent.shields = [
+      { id: 'opp-sh-tp', shieldId: 'opp-sh-tp', card: terrorPit, isBroken: false }
+    ];
+
+    const broken = breakOpponentShields(state, 'player', 1, { targetIndices: [0] });
+    const afterTP = step(broken, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-tp',
+      activate: true,
+      targets: ['p-glena']
+    });
+
+    assert.equal(afterTP.players.player.battleZone.length, 0, 'Terror Pit destroys Glena Vuele first');
+    assert.equal(afterTP.players.player.graveyard.some((c) => c.instanceId === 'p-glena'), true);
+    assert.equal(afterTP.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterTP.pendingInteraction?.player, 'player');
+    assert.equal(afterTP.pendingInteraction?.effectType, 'MANA_ADD_SHIELD_DECK');
+
+    const shieldsBefore = afterTP.players.player.shields.length;
+    const accepted = step(afterTP, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: true
+    });
+    assert.equal(accepted.players.player.shields.length, shieldsBefore + 1);
+    assert.equal(accepted.players.player.deck.length, 0);
+
+    // AI controls Glena; human player uses Terror Pit ST destroying AI Glena
+    const aiState = makeBaseState(true);
+    aiState.activePlayer = 'opponent';
+    aiState.players.opponent.battleZone = [makeCreature(glena, 'opponent', 'ai-glena')];
+    aiState.players.opponent.deck = [createCardInstance(filler, 'opponent', 'ai-top-1')];
+    aiState.players.player.shields = [
+      { id: 'p-sh-tp', shieldId: 'p-sh-tp', card: terrorPit, isBroken: false }
+    ];
+    const aiBroken = breakOpponentShields(aiState, 'opponent', 1, { targetIndices: [0] });
+    const aiShieldsBefore = aiBroken.players.opponent.shields.length;
+    const afterAiTP = step(aiBroken, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'player',
+      shieldId: 'p-sh-tp',
+      activate: true,
+      targets: ['ai-glena']
+    });
+    assert.equal(afterAiTP.players.opponent.battleZone.length, 0);
+    assert.equal(afterAiTP.players.opponent.shields.length, aiShieldsBefore + 1);
+    assert.equal(afterAiTP.players.opponent.deck.length, 0);
+  });
+
+  it('#72 Glena Vuele still fires when Spiral Gate or Aqua Surfer bounces it', () => {
+    const glena = findCard('Glena Vuele, the Hypnotic');
+    const spiralGate = findCard('Spiral Gate');
+    const aquaSurfer = findCard('Aqua Surfer');
+    const filler = findCard('La Ura Giga, Sky Guardian');
+
+    // Spell bounce: Spiral Gate
+    const sGate = makeBaseState(true);
+    sGate.players.player.battleZone = [makeCreature(glena, 'player', 'p-glena')];
+    sGate.players.player.deck = [createCardInstance(filler, 'player', 'p-top-1')];
+    sGate.players.opponent.shields = [
+      { id: 'opp-sh-sg', shieldId: 'opp-sh-sg', card: spiralGate, isBroken: false }
+    ];
+    const brokenSG = breakOpponentShields(sGate, 'player', 1, { targetIndices: [0] });
+    const afterSG = step(brokenSG, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-sg',
+      activate: true,
+      targets: ['p-glena']
+    });
+    assert.equal(afterSG.players.player.battleZone.length, 0, 'Spiral Gate bounces Glena Vuele first');
+    assert.equal(afterSG.players.player.hand.some((c) => c.instanceId === 'p-glena'), true);
+    assert.equal(afterSG.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterSG.pendingInteraction?.effectType, 'MANA_ADD_SHIELD_DECK');
+
+    // Creature bounce: Aqua Surfer
+    const sSurfer = makeBaseState(true);
+    sSurfer.players.player.battleZone = [makeCreature(glena, 'player', 'p-glena')];
+    sSurfer.players.player.deck = [createCardInstance(filler, 'player', 'p-top-1')];
+    sSurfer.players.opponent.shields = [
+      { id: 'opp-sh-as', shieldId: 'opp-sh-as', card: aquaSurfer, isBroken: false }
+    ];
+    const brokenAS = breakOpponentShields(sSurfer, 'player', 1, { targetIndices: [0] });
+    const afterAS = step(brokenAS, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-as',
+      activate: true,
+      targets: ['p-glena']
+    });
+    assert.equal(afterAS.players.player.battleZone.length, 0, 'Aqua Surfer bounces Glena Vuele first');
+    assert.equal(afterAS.players.player.hand.some((c) => c.instanceId === 'p-glena'), true);
+    assert.equal(afterAS.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterAS.pendingInteraction?.effectType, 'MANA_ADD_SHIELD_DECK');
+  });
+
+  it('#72 Glena Vuele resolves after interactive ZONE_SELECTION ST (Aqua Surfer, PvP) completes and does not re-fire on a 2nd ST', () => {
+    const glena = findCard('Glena Vuele, the Hypnotic');
+    const aquaSurfer = findCard('Aqua Surfer');
+    const holyAwe = findCard('Holy Awe');
+    const filler = findCard('La Ura Giga, Sky Guardian');
+
+    const base = makeBaseState(true);
+    base.seatControl = { player: 'human', opponent: 'human' };
+    base.players.player.battleZone = [
+      makeCreature(glena, 'player', 'p-glena'),
+      makeCreature(filler, 'player', 'p-other')
+    ];
+    base.players.player.deck = [
+      createCardInstance(filler, 'player', 'p-top-1'),
+      createCardInstance(filler, 'player', 'p-top-2')
+    ];
+    base.players.opponent.shields = [
+      { id: 'opp-sh-as', shieldId: 'opp-sh-as', card: aquaSurfer, isBroken: false },
+      { id: 'opp-sh-ha', shieldId: 'opp-sh-ha', card: holyAwe, isBroken: false }
+    ];
+
+    const broken = breakOpponentShields(base, 'player', 2, { targetIndices: [0, 1] });
+    assert.equal(broken.pendingInteraction?.type, 'SHIELD_TRIGGER_RESOLUTION');
+
+    // Opponent activates Aqua Surfer WITHOUT targets -> opens ZONE_SELECTION first (deferred Glena watcher)
+    const selectingTarget = step(broken, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-as',
+      activate: true
+    });
+    assert.equal(selectingTarget.pendingInteraction?.type, 'ZONE_SELECTION');
+    assert.equal(selectingTarget.pendingInteraction?.player, 'opponent');
+
+    // Opponent chooses Glena Vuele -> bounces Glena, then Glena's OPTIONAL_CHOICE pops BEFORE Holy Awe
+    const afterTarget = step(selectingTarget, {
+      type: 'RESOLVE_ZONE_SELECTION',
+      player: 'opponent',
+      selectedIds: ['p-glena']
+    });
+    assert.equal(afterTarget.players.player.battleZone.some((c) => c.instanceId === 'p-glena'), false);
+    assert.equal(afterTarget.players.player.hand.some((c) => c.instanceId === 'p-glena'), true);
+    assert.equal(afterTarget.players.player.battleZone.some((c) => c.instanceId === 'p-other'), true);
+    assert.equal(afterTarget.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterTarget.pendingInteraction?.player, 'player');
+    assert.equal(afterTarget.pendingInteraction?.effectType, 'MANA_ADD_SHIELD_DECK');
+
+    const shieldsBefore = afterTarget.players.player.shields.length;
+    const afterAccept = step(afterTarget, {
+      type: 'RESOLVE_OPTIONAL_CHOICE',
+      player: 'player',
+      accept: true
+    });
+    assert.equal(afterAccept.players.player.shields.length, shieldsBefore + 1);
+    assert.equal(afterAccept.pendingInteraction?.type, 'SHIELD_TRIGGER_RESOLUTION');
+    assert.equal(afterAccept.pendingInteraction?.triggers?.[0]?.shieldId, 'opp-sh-ha');
+
+    // Opponent activates 2nd ST (Holy Awe) -> Glena is already gone, so must NOT trigger again
+    const afterSecondST = step(afterAccept, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-ha',
+      activate: true
+    });
+    assert.equal(afterSecondST.pendingInteraction, null);
+    assert.equal(afterSecondST.players.player.shields.length, shieldsBefore + 1);
+  });
+
+  it('#72 Quazla/Turtle Horn still fire when destroyed, Pokolul skips dead untap, and spell-locked ST does not trigger Glena', () => {
+    const terrorPit = findCard('Terror Pit');
+    const quazla = findCard('Emperor Quazla');
+    const turtleHorn = findCard('Turtle Horn, the Imposing');
+    const pokolul = findCard('Pokolul');
+    const glena = findCard('Glena Vuele, the Hypnotic');
+    const alcadeias = findCard('Alcadeias, Lord of Spirits');
+    const filler = findCard('La Ura Giga, Sky Guardian');
+
+    // Emperor Quazla destroyed by Terror Pit -> still offers DRAW
+    const sQuazla = makeBaseState(true);
+    sQuazla.players.player.battleZone = [makeCreature(quazla, 'player', 'p-quazla')];
+    sQuazla.players.player.deck = [
+      createCardInstance(filler, 'player', 'p-d1'),
+      createCardInstance(filler, 'player', 'p-d2')
+    ];
+    sQuazla.players.opponent.shields = [
+      { id: 'opp-sh-q', shieldId: 'opp-sh-q', card: terrorPit, isBroken: false }
+    ];
+    const bQuazla = breakOpponentShields(sQuazla, 'player', 1, { targetIndices: [0] });
+    const afterQuazla = step(bQuazla, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-q',
+      activate: true,
+      targets: ['p-quazla']
+    });
+    assert.equal(afterQuazla.players.player.battleZone.length, 0);
+    assert.equal(afterQuazla.pendingInteraction?.type, 'OPTIONAL_CHOICE');
+    assert.equal(afterQuazla.pendingInteraction?.effectType, 'DRAW');
+
+    // Turtle Horn destroyed by Terror Pit -> still offers DECK_SEARCH
+    const sTurtle = makeBaseState(true);
+    sTurtle.players.player.battleZone = [makeCreature(turtleHorn, 'player', 'p-turtle')];
+    sTurtle.players.player.deck = [createCardInstance(filler, 'player', 'p-d1')];
+    sTurtle.players.opponent.shields = [
+      { id: 'opp-sh-th', shieldId: 'opp-sh-th', card: terrorPit, isBroken: false }
+    ];
+    const bTurtle = breakOpponentShields(sTurtle, 'player', 1, { targetIndices: [0] });
+    const afterTurtle = step(bTurtle, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-th',
+      activate: true,
+      targets: ['p-turtle']
+    });
+    assert.equal(afterTurtle.players.player.battleZone.length, 0);
+    assert.equal(afterTurtle.pendingInteraction?.type, 'DECK_SEARCH');
+
+    // Pokolul destroyed by Terror Pit -> must NOT enqueue dead UNTAP_CREATURE prompt
+    const sPokolul = makeBaseState(true);
+    sPokolul.players.player.battleZone = [makeCreature(pokolul, 'player', 'p-pokolul', { isTapped: true })];
+    sPokolul.players.opponent.hand = [createCardInstance(terrorPit, 'opponent', 'opp-sh-pk')];
+    sPokolul.pendingInteraction = {
+      type: 'SHIELD_TRIGGER_RESOLUTION',
+      player: 'opponent',
+      shieldCards: [{ instanceId: 'opp-sh-pk', card: terrorPit, owner: 'opponent' }],
+      triggers: [{ shieldId: 'opp-sh-pk', card: terrorPit, brokenByInstanceId: 'p-pokolul' }]
+    };
+    const afterPokolul = step(sPokolul, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-pk',
+      activate: true,
+      targets: ['p-pokolul']
+    });
+    assert.equal(afterPokolul.players.player.battleZone.length, 0);
+    assert.equal(afterPokolul.pendingInteraction, null);
+
+    // Spell-locked ST (Alcadeias blocks Terror Pit) -> Glena must NOT trigger
+    const sLocked = makeBaseState(true);
+    sLocked.players.player.battleZone = [
+      makeCreature(glena, 'player', 'p-glena'),
+      makeCreature(alcadeias, 'player', 'p-alca')
+    ];
+    sLocked.players.player.deck = [createCardInstance(filler, 'player', 'p-d1')];
+    sLocked.players.opponent.shields = [
+      { id: 'opp-sh-lk', shieldId: 'opp-sh-lk', card: terrorPit, isBroken: false }
+    ];
+    const bLocked = breakOpponentShields(sLocked, 'player', 1, { targetIndices: [0] });
+    const afterLocked = step(bLocked, {
+      type: 'RESOLVE_SHIELD_TRIGGER',
+      player: 'opponent',
+      shieldId: 'opp-sh-lk',
+      activate: true,
+      targets: ['p-glena']
+    });
+    assert.equal(afterLocked.pendingInteraction, null);
+    assert.equal(afterLocked.players.player.battleZone.some((c) => c.instanceId === 'p-glena'), true);
+    assert.equal(afterLocked.players.player.deck.length, 1);
+  });
+});

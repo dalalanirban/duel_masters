@@ -284,6 +284,14 @@ export interface SpellWatcherBuff {
   sourceCardName?: string;
 }
 
+export interface OpponentShieldTriggerWatcher {
+  kind: 'GLENA_VUELE' | 'POKOLUL' | 'EMPEROR_QUAZLA' | 'TURTLE_HORN';
+  watcherOwner: PlayerId;
+  instanceId: string;
+  sourceCardId: string;
+  sourceCardName: string;
+}
+
 export interface GameState {
   turn: number;
   startingPlayer?: PlayerId;
@@ -296,6 +304,7 @@ export interface GameState {
   pendingInteractionQueue?: PendingInteraction[];
   pendingBatchDestroyIds?: string[];
   pendingSpellWatcherBuffs?: SpellWatcherBuff[];
+  pendingShieldTriggerWatchers?: OpponentShieldTriggerWatcher[];
   pendingKeptSilentIds?: string[];
   interactiveHuman?: boolean;
   seatControl?: SeatControlMap;
