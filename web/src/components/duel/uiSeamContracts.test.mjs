@@ -613,13 +613,16 @@ describe('UI Interactive Seam Contracts', () => {
 
   describe('6. Retrieval Modal Inspector Clearance Contracts (#63)', () => {
     const duelDir = dirname(fileURLToPath(import.meta.url));
-    const readDuelFile = (name) => readFileSync(join(duelDir, name), 'utf8');
+    const readDuelFile = (name) => readFileSync(join(duelDir, name), 'utf8').replace(/\r\n/g, '\n');
 
-    it('computes desktop overlay offsets matching expanded (w-72) and collapsed (w-10) inspector rails', () => {
-      assert.equal(DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS, 'left-0 lg:left-72');
-      assert.equal(DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS, 'left-0 lg:left-10');
-      assert.equal(getInspectorClearOverlayPositionClass(false), 'fixed inset-y-0 right-0 left-0 lg:left-72');
-      assert.equal(getInspectorClearOverlayPositionClass(true), 'fixed inset-y-0 right-0 left-0 lg:left-10');
+    it('computes desktop overlay offsets matching fluid right command rail and collapsed (w-10) rail', () => {
+      assert.equal(DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS, 'right-0 lg:right-[clamp(260px,22vw,420px)]');
+      assert.equal(DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS, 'right-0 lg:right-10');
+      assert.equal(
+        getInspectorClearOverlayPositionClass(false),
+        'fixed inset-y-0 left-0 right-0 lg:right-[clamp(260px,22vw,420px)]'
+      );
+      assert.equal(getInspectorClearOverlayPositionClass(true), 'fixed inset-y-0 left-0 right-0 lg:right-10');
     });
 
     it('keeps retrieval modals clear of the desktop CardInspectorPane without the brittle 290px mask', () => {

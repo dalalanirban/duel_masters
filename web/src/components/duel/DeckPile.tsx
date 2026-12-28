@@ -1,5 +1,4 @@
 import React from 'react';
-import { Layers } from 'lucide-react';
 import type { CardInstance, PlayerId } from '../../engine/types';
 import { CardBack } from './CardBack.tsx';
 
@@ -18,17 +17,21 @@ export const DeckPile: React.FC<DeckPileProps> = ({
 }) => {
   const isOpponent = owner !== localSeat;
 
+  const pileHeightClass = isOpponent
+    ? 'h-[var(--arena-opp-pile-h,clamp(62px,10.6dvh,134px))]'
+    : 'h-[var(--arena-player-pile-h,clamp(66px,11.4dvh,144px))]';
+
   return (
-    <CardBack
-      data-vfx-id={`deck-${owner}`}
-      rotate={isOpponent}
-      title={`${isOpponent ? "Opponent's" : 'Your'} Deck (${deck.length} cards remaining)`}
-      className={`w-11 sm:w-15 md:w-[68px] p-1 flex-col justify-between transition-all duration-150 hover:scale-105 cursor-help ${className}`}
-    >
-      <div className="mt-auto w-full bg-slate-950/90 px-1 py-0.5 rounded flex items-center justify-between text-amber-300 font-mono text-[8px] sm:text-[9px] border border-amber-500/35 z-10 backdrop-blur-xs">
-        <Layers className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-400 shrink-0" />
-        <span className="tabular-nums font-bold">{deck.length}</span>
-      </div>
-    </CardBack>
+    <div className="flex flex-col items-center gap-0.5 shrink-0">
+      <CardBack
+        data-vfx-id={`deck-${owner}`}
+        rotate={isOpponent}
+        title={`${isOpponent ? "Opponent's" : 'Your'} Deck (${deck.length} cards remaining)`}
+        className={`${pileHeightClass} aspect-[5/7] rounded-md border-dark-outline-variant/60 shadow-sm transition-transform duration-150 hover:scale-105 cursor-help ${className}`}
+      />
+      <span className="font-arena-mono text-[clamp(9px,0.75vw,12px)] text-dark-on-surface tabular-nums whitespace-nowrap leading-tight">
+        {deck.length} Deck
+      </span>
+    </div>
   );
 };

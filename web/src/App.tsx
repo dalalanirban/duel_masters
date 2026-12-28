@@ -83,23 +83,23 @@ const ExplorerLoadingSkeleton: React.FC = () => (
 const DuelLoadingSkeleton: React.FC = () => (
   <div
     data-testid="duel-loading-skeleton"
-    className="h-[100dvh] w-full overflow-hidden bg-[#070b14] flex flex-col justify-between p-4 sm:p-6"
+    className="h-[100dvh] w-full overflow-hidden bg-dark-background flex flex-col justify-between p-4 sm:p-6"
   >
-    <div className="h-16 rounded-2xl bg-slate-900/70 border border-slate-800/75 animate-pulse" />
+    <div className="h-12 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 animate-pulse" />
     <div className="my-auto mx-auto flex flex-col items-center gap-3 text-center">
-      <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 animate-pulse">
+      <div className="w-12 h-12 rounded-xl bg-dark-primary-container border border-dark-primary/40 flex items-center justify-center text-dark-on-primary-container animate-pulse">
         <Swords className="w-6 h-6" />
       </div>
       <div className="space-y-1">
-        <p className="font-cinzel font-bold text-sm tracking-wider text-amber-300">
-          PREPARING BATTLE ARENA
+        <p className="font-headline font-semibold text-sm tracking-wide text-dark-on-surface">
+          Preparing Kaijudo Arena
         </p>
-        <p className="text-xs text-slate-400">
+        <p className="font-body text-xs text-dark-on-surface-variant">
           Loading Duel Engine &amp; 12-Set Card Archive...
         </p>
       </div>
     </div>
-    <div className="h-24 rounded-2xl bg-slate-900/70 border border-slate-800/75 animate-pulse" />
+    <div className="h-24 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 animate-pulse" />
   </div>
 );
 
@@ -405,7 +405,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       {/* Logo & Branding */}
       <div className="flex items-center gap-2 shrink-0">
         <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-lg bg-gradient-to-br from-amber-500 to-yellow-600 text-slate-950 shadow-lg shadow-amber-500/20 font-black shrink-0">
-          <Swords className="w-4.5 h-4.5 fill-current" />
+          <Swords className="w-[18px] h-[18px] fill-current" />
         </div>
         <div className="hidden min-[420px]:flex items-center">
           <h1 className="font-cinzel font-extrabold whitespace-nowrap text-sm sm:text-lg md:text-xl tracking-wider text-white">
@@ -487,7 +487,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             <span className="font-cinzel font-bold text-amber-400 truncate max-w-[200px]">
               {deckName}
             </span>
-            <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-slate-800 text-slate-200 tabular-nums">
+            <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 tabular-nums">
               {totalCards >= 40 ? `${totalCards} Cards` : `${totalCards}/40+ Draft`}
             </span>
           </div>
@@ -550,6 +550,16 @@ const AppShell: React.FC = () => {
   const handleSelectTab = (tab: ActiveTab) => {
     preloadTabChunk(tab);
     setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (tab === 'explorer') {
+        url.searchParams.delete('tab');
+        url.searchParams.delete('room');
+      } else {
+        url.searchParams.set('tab', tab);
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
   };
 
   const showNotification = (message: string) => {

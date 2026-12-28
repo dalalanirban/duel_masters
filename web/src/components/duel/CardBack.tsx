@@ -27,7 +27,7 @@ export const CardBack: React.FC<CardBackProps> = ({
     <div
       data-vfx-id={vfxId}
       title={title}
-      className={`relative aspect-[491/682] rounded-md overflow-hidden bg-gradient-to-br border shadow-md select-none flex items-center justify-center ${className}`}
+      className={`relative aspect-[5/7] rounded-md overflow-hidden border shadow-md select-none flex items-center justify-center ${className}`}
     >
       {/* Ornate Card Back Artwork */}
       <img

@@ -1,190 +1,102 @@
 ---
-version: "1.0"
-name: duel-masters-arena
+version: "2.0"
+name: kaijudo-arena
 description: >-
-  A dark sci-fi / fantasy tactical card game design system built around deep void canvas (#070b14),
-  slate container surfaces (#0b1220 to #17233d), and five high-resonance civilization color accents
-  (Light gold, Water cyan, Darkness purple, Fire red, Nature green). Engineered for a 100vh
-  viewport-locked duel arena requiring zero vertical page scrolling, high-density HUD telemetry,
-  subtle zone watermarks, and precision card inspection.
+  A tactical tabletop TCG battle arena design system built around a dark Obsidian & Brass
+  palette (#101416 canvas, #181C1E/#1C2022 layered mats, #81D1F0 luminous teal primary,
+  #FFB68E burnished brass secondary) with muted civilization gem accents (civ-fire, civ-water,
+  civ-nature, civ-light, civ-darkness). Uses fluid screen-proportional sizing (dvh/vw/clamp),
+  a Split Command & Board layout with a right Tactical Command Rail, and whole-creature
+  Battle Zone artwork crops with icon-only ability emblems below the image.
 
 colors:
-  # Base Canvas & Surface Elevation
-  canvas: "#070b14"
-  surface-1: "#0b1220"
-  surface-2: "#0f172a"
-  surface-3: "#17233d"
-  surface-elevated: "#1e293b"
-  
-  # Borders & Dividers
-  hairline: "#1e293b"
-  hairline-strong: "#334155"
-  hairline-glow: "rgba(255, 255, 255, 0.12)"
-  
-  # Ink & Typography
-  ink: "#f8fafc"
-  ink-muted: "#94a3b8"
-  ink-subtle: "#64748b"
-  ink-disabled: "#475569"
-  
-  # Brand & Primary CTAs
-  primary: "#f59e0b"
-  primary-hover: "#d97706"
-  primary-active: "#b45309"
-  on-primary: "#070b14"
-  
-  # Five Core Civilizations
-  civ-light: "#facc15"
-  civ-light-glow: "rgba(250, 204, 21, 0.35)"
-  civ-light-surface: "rgba(250, 204, 21, 0.08)"
-  
-  civ-water: "#38bdf8"
-  civ-water-glow: "rgba(56, 189, 248, 0.35)"
-  civ-water-surface: "rgba(56, 189, 248, 0.08)"
-  
-  civ-darkness: "#c084fc"
-  civ-darkness-glow: "rgba(192, 132, 252, 0.35)"
-  civ-darkness-surface: "rgba(192, 132, 252, 0.08)"
-  
-  civ-fire: "#f87171"
-  civ-fire-glow: "rgba(248, 113, 113, 0.35)"
-  civ-fire-surface: "rgba(248, 113, 113, 0.08)"
-  
-  civ-nature: "#4ade80"
-  civ-nature-glow: "rgba(74, 222, 128, 0.35)"
-  civ-nature-surface: "rgba(74, 222, 128, 0.08)"
+  # Obsidian & Brass Surfaces
+  canvas: "#101416"
+  surface-lowest: "#0B0F11"
+  surface-low: "#181C1E"
+  surface-container: "#1C2022"
+  surface-high: "#272B2C"
+  surface-highest: "#313537"
 
-  # Duel State & Mechanics
-  shield-intact: "#f59e0b"
-  shield-broken: "#64748b"
-  mana-tapped: "#334155"
-  mana-untapped: "#38bdf8"
-  battle-summoning-sickness: "rgba(148, 163, 184, 0.4)"
+  # Borders & Dividers
+  outline: "#899297"
+  outline-variant: "#3F484C"
+
+  # Ink & Typography
+  on-surface: "#E0E3E5"
+  on-surface-variant: "#BEC8CD"
+
+  # Brand & Primary Actions
+  primary: "#81D1F0"
+  on-primary: "#003544"
+  primary-container: "#0E7490"
+  on-primary-container: "#D3F1FF"
+  secondary: "#FFB68E"
+  on-secondary: "#532200"
+  secondary-container: "#AB4C00"
+  on-secondary-container: "#FFE2D5"
+  tertiary: "#FFB86F"
+  error: "#FFB4AB"
+  on-error: "#690005"
+  error-container: "#93000A"
+  on-error-container: "#FFDAD6"
+
+  # Five Core Civilizations (Arena gem tokens)
+  civ-light: "#CA8A04"
+  civ-water: "#0284C7"
+  civ-darkness: "#6D28D9"
+  civ-fire: "#C2410C"
+  civ-nature: "#15803D"
 
 typography:
-  font-family-display: "Cinzel, 'Cinzel Decorative', Georgia, serif"
-  font-family-body: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-  font-family-mono: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace"
-
-  scale:
-    title-xl:
-      fontSize: "24px"
-      fontWeight: 700
-      lineHeight: 1.2
-      letterSpacing: "0.05em"
-      textTransform: "uppercase"
-    headline:
-      fontSize: "18px"
-      fontWeight: 600
-      lineHeight: 1.3
-      letterSpacing: "0.02em"
-    body:
-      fontSize: "14px"
-      fontWeight: 400
-      lineHeight: 1.5
-    body-sm:
-      fontSize: "12px"
-      fontWeight: 400
-      lineHeight: 1.4
-    caption:
-      fontSize: "10px"
-      fontWeight: 600
-      lineHeight: 1.2
-      letterSpacing: "0.06em"
-      textTransform: "uppercase"
-    badge:
-      fontSize: "10px"
-      fontWeight: 700
-      letterSpacing: "0.04em"
-      fontFamily: "mono"
+  font-family-display: "'Mona Sans', Inter, sans-serif"
+  font-family-body: "'Commissioner', Inter, sans-serif"
+  font-family-mono: "'Fragment Mono', ui-monospace, monospace"
+  # Legacy Explorer/Profile/Store pages retain Cinzel & Inter tokens until migrated.
 
 layout:
-  # Viewport Rules
-  viewportLock: "100vh"
-  overflowPolicy: "No vertical scrolling in root arena; individual utility panels scroll internally if needed"
-  
-  # Three-Column Structure
-  gridColumns: "minmax(240px, 20vw) 1fr minmax(240px, 20vw)"
-  
-  # Center Arena Vertical Rhythm (Top to Bottom)
-  arenaRows:
-    - name: "opponent-hand"
-      height: "compact (card fan or mini backs)"
-    - name: "opponent-shields-row"
-      layout: "Graveyard (left) | 5 Shield Cards (center) | Deck (right)"
-    - name: "opponent-battle-zone"
-      watermark: "OPPONENT BATTLE ZONE"
-      alignment: "flex-center"
-    - name: "player-battle-zone"
-      watermark: "YOUR BATTLE ZONE"
-      alignment: "flex-center"
-    - name: "player-shields-row"
-      layout: "Graveyard (left) | 5 Shield Cards (center) | Deck (right)"
-    - name: "player-mana-row"
-      watermark: "YOUR MANA ZONE"
-      orientation: "horizontal tapped/untapped pills"
-    - name: "player-hand"
-      watermark: "YOUR HAND"
-      interactive: "playable cards with hover elevation"
+  viewportLock: "100dvh"
+  overflowPolicy: "Zero vertical/horizontal page or playmat scroll across 1280×720, 1440×900, and 1920×1080"
+  scalingStrategy: "Fluid CSS variables on .kaijudo-arena using dvh, vw, and clamp() — never fixed breakpoint card widths"
+
+  # Split Command & Board
+  topHeader: "ArenaHeader — Brand, 1v1 PvP / vs AI mode switcher, Turn/Phase pill & clock, Audio/Settings/Leave"
+  leftBoard: "flex-1 Tabletop Battlefield Mat (Opponent Identity/Hand, Flanked Mana+Shields, Unified Battle Zone, Flanked Shields+Mana, Hand Dock)"
+  rightRail: "TacticalCommandRail — w-[clamp(260px,22vw,420px)] (collapsible to w-10) with Inspector | Duel Log tabs and anchored Turn Controls"
+
+  # Fluid Variables (.kaijudo-arena in web/src/index.css)
+  fluidVars:
+    --arena-rail-w: "clamp(260px, 22vw, 420px)"
+    --arena-header-h: "clamp(42px, 5.2dvh, 56px)"
+    --arena-opp-hand-h: "clamp(24px, 3.6dvh, 44px)"
+    --arena-opp-mana-h: "clamp(26px, 4.4dvh, 54px)"
+    --arena-player-mana-h: "clamp(38px, 6.2dvh, 80px)"
+    --arena-shield-h: "clamp(36px, 6.8dvh, 86px)"
+    --arena-opp-pile-h: "clamp(62px, 10.6dvh, 134px)"
+    --arena-player-pile-h: "clamp(66px, 11.4dvh, 144px)"
+    --arena-hand-h: "clamp(74px, 13.4dvh, 174px)"
 
 components:
-  card:
-    aspectRatio: "2.5 / 3.5"
-    borderRadius: "8px"
-    borderWidth: "1px"
-    borderColor: "var(--hairline-strong)"
-    hoverTransform: "translateY(-4px) scale(1.04)"
-    transition: "all 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
-    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.5)"
-    
-  zoneWatermark:
-    position: "absolute"
-    inset: "0"
-    display: "flex"
-    alignItems: "center"
-    justifyContent: "center"
-    pointerEvents: "none"
-    opacity: 0.12
-    fontSize: "11px"
-    fontWeight: 700
-    letterSpacing: "0.15em"
-    textTransform: "uppercase"
-    fontFamily: "var(--font-family-display)"
-
+  battleZoneCreature:
+    artworkCrop: "aspect-[394/333] projecting 14.5%..94.8% × 13.0%..61.8% of 491×682 Duel Masters card scans"
+    imageOverlays: "None at rest (transient targeting crosshairs only)"
+    widthFormula: "clamp(54px, min(calc((26dvh - 118px) * 1.18), calc(66vw / max(count, 4) - 12px)), 190px)"
+    detailsBelowArt: "Icon-only Duel Masters ability emblems + state chips (Tap, Zz, Atk, +N) + civilization dot + tabular power"
   inspectorPane:
-    width: "100%"
-    background: "var(--surface-1)"
-    borderRight: "1px solid var(--hairline)"
-    padding: "16px"
-    overflowY: "auto"
-    cardArtDisplay: "Large centered preview with civilization border"
-    mechanicsBreakdown: "Civilization badges, mana cost orb, power value, ability rulebook"
-
-  duelLog:
-    width: "100%"
-    background: "var(--surface-1)"
-    borderLeft: "1px solid var(--hairline)"
-    padding: "12px"
-    fontFamily: "var(--font-family-mono)"
-    cardTagLink: "Interactive underlined text showing card details in Inspector on hover/click"
-
-  actionButtonPrimary:
-    background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"
-    color: "#070b14"
-    fontWeight: 700
-    borderRadius: "6px"
-    boxShadow: "0 0 16px rgba(245, 158, 11, 0.3)"
-    hoverBoxShadow: "0 0 24px rgba(245, 158, 11, 0.5)"
+    artworkDisplay: "flex-1 object-contain full card scan (scales fluidly within rail height)"
+    abilityBadges: "Icon + label pills (AbilityBadgeChip variant='pill')"
+    clearance: "Retrieval modals clear the right rail via right-0 lg:right-[clamp(260px,22vw,420px)] / lg:right-10"
 ---
 
-# Duel Masters Design System
+# Duel Masters / Kaijudo Arena Design System
 
-This document is the authoritative design specification for the **Duel Masters Web Client**.
-AI agents generating UI components, styles, or arena layouts must conform to the tokens and rules defined in the YAML frontmatter above.
+Authoritative visual and layout specification for the **Duel Masters Battle Arena** (`web/src/components/duel/`), derived from the Stitch *Duel Masters Battle Arena* reference (`Kaijudo Arena`) and adapted for fluid screen-proportional desktop and mobile rendering.
 
 ## Core Design Tenets
 
-1. **Zero-Scroll Viewport Lock**: The entire battle arena (both players' hands, mana, shields, graveyards, decks, and battle zones) must remain visible in a single 100vh frame. Any layout adjustment that introduces root page scrolling is prohibited.
-2. **Subtle Watermarks over Heavy Banners**: Arena zones use high-tracking, low-opacity (12%) centered background text watermarks instead of vertical container headers to maximize card canvas area.
-3. **Civilization Color Fidelity**: Every card, mana orb, and zone interaction must use the precise civilization color values (Light gold, Water cyan, Darkness purple, Fire red, Nature green).
-4. **Instant Card Inspection**: Any card in the arena, hand, graveyard, or duel log is immediately previewed in the left-hand Card Inspector on hover.
+1. **Zero-Scroll Fluid Viewport Lock:** All Arena sections scale continuously with viewport height (`dvh`) and width (`vw`) via `clamp()` CSS custom properties on `.kaijudo-arena` — never rigid fixed-pixel boxes locked to one design snapshot.
+2. **Unified Battlefield Mat (No Midline Bar):** Opponent and player creature rows share one continuous central mat with no permanent turn/phase controls between them; `Turn Controls` stay anchored at the bottom of the right `TacticalCommandRail` (and bottom bar on `< lg`).
+3. **Whole-Creature Artwork Without Overlap:** Battle Zone creature tiles display the cropped Duel Masters illustration box (`aspect-[394/333]`) free of title bars, race bars, `illus.` footers, or resting overlay badges. Ability emblems (icon-only), state indicators (`Tap`, `Zz`, `Atk`, `+N`), civilization dots, and tabular power sit cleanly beneath the image.
+4. **Full Scanned Card Fidelity in Inspector:** Hovering or clicking any card updates the right-rail `CardInspectorPane` with the full uncropped card scan, cost orb, power (including live continuous/attacking modifiers), rules text, icon + label ability pills, and contextual play/attack actions.
+5. **Tactile Card-First Proportions:** Hand, Shield, Mana, Graveyard, and Deck slots preserve `5:7` ratios with flush mana docks, fading horizontal gradient dividers (`via-dark-outline`), and unmistakable tapped states.
+6. **Accessible High-Contrast Controls:** Keyboard access (`Enter`/`Space`, roving `tabIndex` + arrow keys on rail tabs), `focus-visible` rings, non-nested landmarks, and `>= 4.5:1` contrast (e.g. `text-dark-on-error` on `bg-dark-error`).

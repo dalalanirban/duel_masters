@@ -136,7 +136,7 @@ export const OptionalChoiceModal: React.FC<OptionalChoiceModalProps> = ({
           <button
             type="button"
             onClick={onDecline}
-            className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700/80 bg-slate-800 hover:bg-slate-700/90 text-slate-300 hover:text-white font-cinzel font-bold text-xs transition-colors cursor-pointer shadow-xs"
+            className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700/80 bg-slate-800 hover:bg-slate-700/90 text-slate-300 hover:text-white font-cinzel font-bold text-xs transition-colors cursor-pointer shadow-sm"
           >
             <X className="w-3.5 h-3.5 text-slate-400" />
             <span>Skip / Don&apos;t Use</span>

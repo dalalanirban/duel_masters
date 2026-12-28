@@ -161,7 +161,7 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
           className="pointer-events-none absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-[34] w-[min(92vw,440px)]"
         >
           <div
-            className={`relative rounded-xl border p-2.5 sm:p-3 bg-slate-950/92 backdrop-blur-md shadow-2xl flex items-center gap-3 overflow-hidden ${
+            className={`relative rounded-xl border p-2.5 sm:p-3 bg-slate-950/90 backdrop-blur-md shadow-2xl flex items-center gap-3 overflow-hidden ${
               cutIn.actor && cutIn.actor !== localSeat
                 ? 'border-rose-400/75 shadow-rose-900/50'
                 : 'border-amber-400/75 shadow-amber-900/40'

@@ -214,7 +214,7 @@ export const AuthPage: React.FC = () => {
           </>
           )}
 
-        <p className="mt-4 text-center text-xs text-slate-400">
+        <div className="mt-4 text-center text-xs text-slate-400">
           {isLogin ? 'New to Duel Masters?' : mode === 'register' ? 'Already have an account?' : 'Remembered your password?'}{' '}
           {mode === 'forgot' ? (
             <button
@@ -250,7 +250,7 @@ export const AuthPage: React.FC = () => {
               Sign in
             </button>
           )}
-        </p>
+        </div>
         </form>
       </div>
     </div>
