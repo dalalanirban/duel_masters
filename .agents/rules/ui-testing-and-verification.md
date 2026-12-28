@@ -1,52 +1,34 @@
 # UI Feature Testing & Design Verification Standard
 
-> **MANDATORY FOR ALL UI TASKS**: Whenever building, refactoring, or polishing any UI feature, you must proactively apply the installed design standards (`design-taste-frontend`, `game-ui-ux`, `web-design-guidelines`, and root `DESIGN.md`) by default. NEVER wait for the user to point out design slop, outdated copy, or layout flaws.
+> **MANDATORY FOR ALL UI TASKS**: Whenever building, refactoring, or polishing any UI feature, proactively apply our installed design standards (`design-taste-frontend`, `game-ui-ux`, `web-design-guidelines`, and root `DESIGN.md`) by default.
 
-## 1. Proactive Design Standards Enforcement (Default Pre-Flight Gate)
-Before touching any UI code or presenting changes, audit against our core design standards:
-- **Anti-Slop (`design-taste-frontend`)**:
-  - Eliminate all generic, templated, or AI-made aesthetics: noisy descriptive subtitles (e.g. "Interactive Card Database & 40-Card Deck Builder"), tacky hardcoded badges, nested gradient cards, and bloated wrappers.
-  - Plain, authentic copy only: keep branding clean, confident, and minimal (e.g. crisp "DUEL MASTERS" title, clean controls).
-  - Balanced padding and equal edges across all screen sizes.
-- **Project Design System (`DESIGN.md` & `awesome-design-md`)**:
-  - Canvas: Deep void canvas (`#070b14` / `#07090e`).
-  - Surfaces: Layered slate (`#0b1220` to `#17233d`) with hairline borders (`#1e293b`).
-  - Typography: Cinzel for headers/titles, Inter for UI text, tabular mono for stats/numbers.
-  - Colors: Authentic 5-civilization accents (Light `#facc15`, Water `#38bdf8`, Darkness `#c084fc`, Fire `#f87171`, Nature `#4ade80`).
+## 1. Proactive Design Standards Enforcement
+- **Anti-Slop (`design-taste-frontend`)**: Eliminate generic/templated aesthetics, noisy subtitles, nested gradient cards, and bloated wrappers. Keep branding crisp and copy authentic.
+- **Arena Design System (`DESIGN.md` — Kaijudo Arena)**:
+  - Surfaces: Obsidian `#101416` canvas, `#0B0F11` lowest, `#181C1E` / `#1C2022` / `#272B2C` layered mats, `#3F484C` / `#899297` borders.
+  - Accents: Luminous teal primary (`#81D1F0`), burnished brass secondary (`#FFB68E`), muted civilization gem tokens (`civ-light`, `civ-water`, `civ-darkness`, `civ-fire`, `civ-nature`).
+  - Typography: `Mona Sans` (headers/titles), `Commissioner` (body/labels), `Fragment Mono` (tabular stats/timers). *(Explorer/Profile/Store pages currently retain legacy Cinzel/Inter tokens.)*
 - **Game UI/UX Architecture (`game-ui-ux`, `card-game`)**:
-  - Card-first design: card artwork and stats have top priority; never squash cards into tiny thumbnails when space exists.
-  - Responsive container scaling: use container-query / flex proportions so elements scale smoothly to fit available space without awkward page-level scrollbars.
-  - Event-driven HUD updates, authentic TCG zones, and clean keyboard/mouse focus.
+  - Card-first visual hierarchy, authentic TCG zones, event-driven HUD updates, keyboard/mouse focus, and Tailwind v3.4-valid utilities only (no `backdrop-blur-xs`, `saturate-75`, `shadow-xs`, etc.).
 - **Web Interface Guidelines (`web-design-guidelines`)**:
-  - Semantic form and select controls with truncate and accessible focus rings.
-  - Proper contrast ratios and clear hover/focus states.
+  - Semantic controls, `focus-visible` rings, roving `tabIndex` + arrow keys on `tablist`, accessible names on icon/image buttons, and WCAG AA contrast (`text-dark-on-error` on `bg-dark-error`).
 
-## 4. Verification Gate
-- No UI feature may be declared done without:
-  1. TypeScript typecheck & production build passing (`npm run build --prefix web`).
-  2. Live browser testing and screenshot evidence verified via Playwright / DevTools.
-  3. All criteria from user feedback verified.
-  4. When raising or sharing a PR, verify live PR status via `gh pr view` and report mergeability and status checks per `pr-workflow-and-status-checks.md`.
+## 2. Verification Gate
+No UI feature may be declared done without:
+1. TypeScript typecheck & production build passing (`npm run build --prefix web`).
+2. UI seam contract tests passing (`node --test web/src/components/duel/uiSeamContracts.test.mjs`).
+3. Live browser verification with screenshot evidence across desktop viewports.
+4. When raising or sharing a PR, verify live PR status via `gh pr view` per `pr-workflow-and-status-checks.md`.
 
-## 5. Mandatory UI Testing Checklist & Layout Guardrails
-
-Before submitting or requesting review for ANY UI change:
-
-- [ ] **Panel Width Constraint**:
-  - The left Card Inspector Pane must strictly maintain `18rem` (`w-72 2xl:w-72`). Never inflate or allow media queries (like `2xl:w-[26rem]` or `2xl:w-[24.5rem]`) to widen it.
-- [ ] **Vertical Space Budget & Proportional Card Scaling**:
-  - Do NOT forcefully shrink card artwork preview down into a small thumbnail if space permits.
-  - Card artwork preview must be able to expand up to the full inner width of the details pane (e.g. `255px`).
-  - Use responsive container-query proportional scaling (`width: min(100cqw, calc(100cqh * (491 / 682)), 255px); aspect-ratio: 491 / 682;`) so that when card abilities/details increase or the viewport height is shorter, the card shrinks dynamically and proportionally to accommodate all details without overflow.
-  - Card stats (Cost, Power, Type, Civilization, Keywords, Race) must remain consolidated into a sleek inline/two-line bar taking ≤ 50px total.
-  - Abilities & Effects must display all abilities cleanly without requiring initial vertical scroll on standard 900px desktop viewports.
-- [ ] **Arena Layout Symmetry & Zones**:
-  - Battle Zone occupies primary flex space between opponent and player zones.
-  - Deck and Graveyard occupy parallel slots at left/right flanks of shield and mana areas.
-  - Player hand and opponent hand are horizontally centered without clashing labels.
+## 3. Mandatory Arena Layout Guardrails
+- [ ] **Fluid Right Command Rail (no fixed pixel lock)**:
+  - `TacticalCommandRail` uses `w-[clamp(260px,22vw,420px)]` (collapsible to `w-10`) on the **right**, containing `Inspector` | `Duel Log` tabs and bottom-anchored `Turn Controls`.
+  - Retrieval modals (`DeckSearchModal`, `ZoneSelectionModal`, `GraveyardModal`, `SilentSkillModal`) and floating bars/toasts stay clear via `right-0 lg:right-[clamp(260px,22vw,420px)]` (or `lg:right-10` collapsed).
+- [ ] **Fluid Screen-Proportional Zone Scaling**:
+  - Never fix Hand, Shield, Mana, Graveyard, Deck, or Battle Zone card sizes to static breakpoint pixel values. Derive them from `.kaijudo-arena` fluid CSS variables (`dvh`, `vw`, `clamp()`).
+  - Verify monotonic scaling and zero vertical/horizontal overflow (`playmat` non-scrolling, `handBottom <= H`, `endTurnBottom <= H`, Battle Zone row gap `> 0`) at `1280×720`, `1440×900`, and `1920×1080`.
+- [ ] **Whole-Creature Battle Zone Artwork & Zero Overlap**:
+  - Crop `491×682` Duel Masters card scans to the illustration frame (`aspect-[394/333]`, `14.5%..94.8%` × `13.0%..61.8%`) with zero card titles, race bars, or `illus.` text.
+  - Keep ALL ability emblems (icon-only, no extra text), state chips (`Tap`, `Zz`, `Atk`, `+N`), civilization dots, and tabular power cleanly **below** the artwork. Only transient combat targeting crosshairs overlay the art.
 - [ ] **Live Visual Verification Gate**:
-  - Use Playwright / browser tools at desktop resolution (1440x900) to inspect:
-    1. Initial turn state with deck selector.
-    2. Card inspection with full stats, badges, and abilities visible.
-    3. Live targeting & combat interactions.
-  - Inspect screenshots before committing. Evidence before assertions always.
+  - Verify live in the browser: initial turn/coin toss, card hover/click inspection with action buttons, mana charge & right-click non-toggle guard, Battle Zone creature cards with both rows populated, and rail collapse/expand.

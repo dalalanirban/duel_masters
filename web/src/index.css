@@ -41,6 +41,42 @@
   text-orientation: mixed;
 }
 
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(137, 146, 151, 0.35) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(137, 146, 151, 0.35);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(129, 209, 240, 0.55);
+}
+
+/* Fluid screen-proportional Arena dimensions (no fixed breakpoint boxes) */
+.kaijudo-arena {
+  --arena-rail-w: clamp(260px, 22vw, 420px);
+  --arena-header-h: clamp(42px, 5.2dvh, 56px);
+  --arena-opp-hand-h: clamp(24px, 3.6dvh, 44px);
+  --arena-opp-mana-h: clamp(26px, 4.4dvh, 54px);
+  --arena-player-mana-h: clamp(38px, 6.2dvh, 80px);
+  --arena-shield-h: clamp(36px, 6.8dvh, 86px);
+  --arena-opp-pile-h: clamp(62px, 10.6dvh, 134px);
+  --arena-player-pile-h: clamp(66px, 11.4dvh, 144px);
+  --arena-hand-h: clamp(74px, 13.4dvh, 174px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-bounce,

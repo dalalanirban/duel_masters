@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
-import { Sparkles, Swords, Shield, Zap, X, Eye, ScrollText, Bot, CheckCircle2, Layers, Volume2, VolumeX, AlertTriangle, RotateCcw, History, Users, Flag } from 'lucide-react';
+import { Sparkles, Swords, Shield, Zap, X, Eye, Bot, CheckCircle2, Layers, AlertTriangle, RotateCcw, History, Users } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
 import type { Deck, CardDefinition } from '../../types/card';
 import { createLobbyConfig } from '../../types/lobby';
@@ -46,6 +46,7 @@ import {
   hasMandatoryAttackers
 } from '../../engine/combat';
 import { getSpellTargetRequirement } from '../../engine/targeting';
+import { getSpellCastRestrictionReason } from '../../engine/continuous';
 import { canCastSpell } from '../../engine/spells';
 import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
 import {
@@ -72,9 +73,9 @@ import { DeckSearchModal } from './DeckSearchModal';
 import { ZoneSelectionModal } from './ZoneSelectionModal';
 import { SilentSkillModal } from './SilentSkillModal';
 import { CoinTossModal } from './CoinTossModal';
-import { MidlineControlAnchor } from './MidlineControlAnchor.tsx';
-import { UtilityCornerPill } from './UtilityCornerPill.tsx';
-import { PlayerClockBadge } from './PlayerClockBadge.tsx';
+import { ArenaHeader } from './ArenaHeader.tsx';
+import { TacticalCommandRail } from './TacticalCommandRail.tsx';
+import { AvatarBadge } from '../profile/AvatarBadge.tsx';
 import { TraumaViewport } from './TraumaViewport.tsx';
 import { AnimeCutInOverlay } from './AnimeCutInOverlay.tsx';
 import {
@@ -398,7 +399,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
   // Record finished duels into match history exactly once per game.
   const { recordMatch } = useMatchHistory();
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user: authUser } = useAuth();
   const recordedMatchRef = useRef<boolean>(false);
 
   // Reset the "recorded" and "inspectingFinishedBoard" flags whenever a game restarts.
@@ -508,7 +509,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
   // UI state
   const [isDesktopInspectorCollapsed, setIsDesktopInspectorCollapsed] = useState<boolean>(false);
-  const [isDesktopLogExpanded, setIsDesktopLogExpanded] = useState<boolean>(false);
+  const [rightRailTab, setRightRailTab] = useState<'inspector' | 'log'>('inspector');
   const [selectedAttackerId, setSelectedAttackerId] = useState<string | null>(null);
   const [tapChoiceCreatureId, setTapChoiceCreatureId] = useState<string | null>(null);
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'inspector' | 'controls'>('none');
@@ -576,7 +577,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     webglFailed,
     anchorRegistry,
     isDesktopInspectorCollapsed,
-    isDesktopLogExpanded,
+    rightRailTab,
     state.players.player.battleZone.length,
     state.players.opponent.battleZone.length,
     state.players.player.manaZone.length,
@@ -695,12 +696,12 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
   const handleInspectCard = useCallback((card: CardDefinition, creature?: CreatureInstance) => {
     setInspectedCard((prev) => {
-      const next = prev?.id === card.id && !creature ? null : card;
+      const next = prev?.id === card.id && !creature && !inspectedCreature ? null : card;
       if (!next) setInspectedCreature(null);
       else setInspectedCreature(creature ?? null);
       return next;
     });
-  }, []);
+  }, [inspectedCreature]);
 
   const handleModalInspectCard = useCallback((card: CardDefinition) => {
     // Modal inspect controls always display the card (never toggle it off) and
@@ -709,10 +710,11 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     setInspectedCreature(null);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setActiveDrawer('inspector');
-    } else if (isDesktopInspectorCollapsed) {
+    } else {
       setIsDesktopInspectorCollapsed(false);
+      setRightRailTab('inspector');
     }
-  }, [isDesktopInspectorCollapsed]);
+  }, []);
 
   const activeInspectedCreature = useMemo(() => {
     const activeInstance = hoveredCard
@@ -742,22 +744,25 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     );
     if (!liveCopy) return null;
     const opp = getOpponentId(owner);
+    const isAttackingPreview =
+      selectedAttackerId === liveCopy.instanceId ||
+      state.combatState?.attackerId === liveCopy.instanceId;
     return getCreatureEffectivePower(
       liveCopy,
-      false,
+      isAttackingPreview,
       state.players[owner],
       state.players[opp],
       state.activePlayer !== owner,
       state
     );
-  }, [hoveredCard, hoveredCreature, inspectedCard, inspectedCreature, state]);
+  }, [hoveredCard, hoveredCreature, inspectedCard, inspectedCreature, selectedAttackerId, state]);
 
   // Desktop & Duel keyboard shortcuts: 'Space' fast-forwards active animation, 'Escape' closes drawers/modes, 'L' toggles Log rail
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'Escape' && activeDrawer === 'inspector') {
+      if (e.key === 'Escape' && (activeDrawer === 'inspector' || activeDrawer === 'controls')) {
         e.preventDefault();
         e.stopPropagation();
         setActiveDrawer('none');
@@ -781,17 +786,35 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           setEvolutionCandidate(null);
         } else if (spellCandidate) {
           setSpellCandidate(null);
+        } else if (triggerTargetSelection) {
+          handleResolveShieldTrigger(triggerTargetSelection.shieldId, false);
+        } else if (
+          blockerArenaSelection &&
+          !(
+            (state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
+              state.pendingInteraction?.type === 'BLOCKER_CHOICE') &&
+            state.pendingInteraction.isMandatory
+          )
+        ) {
+          handleDeclareBlock(null);
         } else if (tapChoiceCreatureId) {
           setTapChoiceCreatureId(null);
         } else if (selectedAttackerId) {
           setSelectedAttackerId(null);
-        } else if (isDesktopLogExpanded) {
-          setIsDesktopLogExpanded(false);
+        } else if (!isDesktopInspectorCollapsed && rightRailTab === 'log') {
+          setRightRailTab('inspector');
         }
         return;
       }
-      if (e.key === 'l' || e.key === 'L') {
-        setIsDesktopLogExpanded((prev) => !prev);
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'l' || e.key === 'L')) {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setActiveDrawer((d) => (d === 'controls' ? 'none' : 'controls'));
+        } else if (isDesktopInspectorCollapsed) {
+          setIsDesktopInspectorCollapsed(false);
+          setRightRailTab('log');
+        } else {
+          setRightRailTab((prev) => (prev === 'log' ? 'inspector' : 'log'));
+        }
       }
     };
     window.addEventListener('keydown', handleKey, true);
@@ -804,7 +827,8 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     spellCandidate,
     tapChoiceCreatureId,
     selectedAttackerId,
-    isDesktopLogExpanded
+    isDesktopInspectorCollapsed,
+    rightRailTab
   ]);
 
   // Restart match handler
@@ -1271,7 +1295,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         return;
       }
 
-      const validBaits = state.players.player.battleZone.filter((b) =>
+      const validBaits = state.players[localSeat].battleZone.filter((b) =>
         isValidEvolutionBait(cardInstance.card, b)
       );
 
@@ -1721,780 +1745,944 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
     });
   };
 
+  const playerDeckCivs = useMemo(
+    () =>
+      Array.from(
+        new Set(selectedPlayerDeck.items.flatMap((item) => item.card.civilizations))
+      ).join(' / ') || 'Standard Deck',
+    [selectedPlayerDeck]
+  );
+
+  const opponentDeckCivs = useMemo(
+    () =>
+      Array.from(
+        new Set(selectedOpponentDeck.items.flatMap((item) => item.card.civilizations))
+      ).join(' / ') || 'Standard Deck',
+    [selectedOpponentDeck]
+  );
+
+  const inspectorActions = (() => {
+    const active = inspectedCard;
+    if (!active || isInterruptLocked || evolutionCandidate || spellCandidate || manaPaymentCandidate) {
+      return null;
+    }
+
+    if (activeInspectedCreature && activeInspectedCreature.owner === localSeat && isPlayerTurn) {
+      const canAtk = canCreatureAttack(state, activeInspectedCreature, undefined, localSeat).valid;
+      const availableTaps = getAvailableTapAbilities(
+        state.players[localSeat].battleZone,
+        activeInspectedCreature
+      );
+      const canTap =
+        availableTaps.length > 0 &&
+        canActivateTapAbility(state, activeInspectedCreature, localSeat, { ignorePhase: true }).valid;
+      if ((canAtk || canTap) && (state.phase === 'MAIN' || state.phase === 'ATTACK')) {
+        const oppUnbroken = state.players[remoteSeat].shields.filter((s) => !s.isBroken).length;
+        const canThisDirectAttack =
+          canAtk &&
+          oppUnbroken === 0 &&
+          canCreatureAttack(state, activeInspectedCreature, { type: 'player' }, localSeat).valid;
+        return (
+          <>
+            {canThisDirectAttack ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAttackerId(null);
+                  setSelectedShieldIndices([]);
+                  dispatch({
+                    type: 'DECLARE_ATTACK',
+                    player: localSeat,
+                    attackerId: activeInspectedCreature.instanceId,
+                    target: { type: 'player' }
+                  });
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+              >
+                <span>Direct Attack Opponent</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSelectAttacker(activeInspectedCreature.instanceId)}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+              >
+                <span>
+                  {canTap && canAtk
+                    ? 'Attack / Tap Ability'
+                    : canTap
+                    ? 'Use Tap Ability'
+                    : selectedAttackerId === activeInspectedCreature.instanceId
+                    ? 'Select Target on Board'
+                    : 'Attack with Creature'}
+                </span>
+              </button>
+            )}
+          </>
+        );
+      }
+      return null;
+    }
+
+    if (activeInspectedCreature) return null;
+
+    const handItem = state.players[localSeat].hand.find((c) => c.card.id === active.id);
+    if (handItem && isPlayerTurn) {
+      const isCreature = handItem.card.type.includes('Creature');
+      const isSpell = handItem.card.type.includes('Spell');
+      const canCharge = !state.players[localSeat].manaChargedThisTurn && state.phase === 'MANA_CHARGE';
+      const canPlay =
+        (state.phase === 'MAIN' || state.phase === 'MANA_CHARGE') &&
+        getSpellCastRestrictionReason(
+          handItem.card,
+          state.players[localSeat].battleZone,
+          state.players[remoteSeat].battleZone
+        ) === null &&
+        (isCreature
+          ? canSummonCreature(state, localSeat, handItem.card).allowed
+          : isSpell
+          ? canCastSpell(state, localSeat, handItem.card).allowed
+          : false) &&
+        canPayManaCost(
+          state.players[localSeat].manaZone,
+          handItem.card,
+          state.players[localSeat].battleZone,
+          state.players[remoteSeat].battleZone
+        );
+      if (canPlay || canCharge) {
+        return (
+          <>
+            {canPlay && (
+              <button
+                type="button"
+                onClick={() =>
+                  isCreature
+                    ? handleSummonCreature(handItem.instanceId)
+                    : isSpell
+                    ? handleCastSpell(handItem.instanceId)
+                    : undefined
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+              >
+                <span>
+                  {isCreature ? 'Summon Creature' : 'Cast Spell'} ({getEffectiveManaCost(handItem.card, state.players[localSeat].battleZone, state.players[remoteSeat].battleZone)} Mana)
+                </span>
+              </button>
+            )}
+            {canCharge && (
+              <button
+                type="button"
+                onClick={() => handleChargeMana(handItem.instanceId)}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-sm font-semibold transition-colors hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+              >
+                <span>Charge as Mana</span>
+              </button>
+            )}
+          </>
+        );
+      }
+    }
+
+    return null;
+  })();
+
+  const inspectorNode = (
+    <CardInspectorPane
+      embedded={true}
+      inspectedCard={hoveredCard || inspectedCard}
+      inspectedCreature={activeInspectedCreature}
+      gameState={state}
+      livePower={liveInspectedPower}
+      friendlyBattleZone={state.players[localSeat].battleZone}
+      turn={state.turn}
+      activePlayer={state.activePlayer}
+      localSeat={localSeat}
+      phase={state.phase}
+      opponentDeck={selectedOpponentDeck}
+      availableOpponentDecks={availableOpponentDecks}
+      isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
+      onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
+      actionButtons={inspectorActions}
+      pvpInspectorMeta={
+        pvpMeta
+          ? {
+              roomCode: pvpMeta.roomCode,
+              opponentDisplayName: pvpMeta.opponentDisplayName,
+              opponentDeckName: pvpMeta.opponentDeckName,
+              connectionStatus: pvpMeta.connectionStatus
+            }
+          : undefined
+      }
+    />
+  );
+
+  const duelLogNode = (
+    <DuelLogPane
+      embedded={true}
+      isActive={rightRailTab === 'log'}
+      actionLog={state.actionLog}
+      activePlayer={state.activePlayer}
+      phase={state.phase}
+      isAutoPlayOpponent={isAutoPlayOpponent}
+      onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
+      onRestart={handleRestart}
+      onConcede={pvpMeta?.onConcede}
+      onLeavePvpRoom={pvpMeta?.onLeaveRoom}
+      onExit={onNavigateToBuilder}
+      onInspectCard={handleInspectCard}
+      onHoverCard={handleHoverCard}
+    />
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
         <div
           onPointerDown={() => getAudioEngine().unlock()}
-          className="relative w-full h-full flex flex-row overflow-hidden bg-[#070b14] text-slate-100 select-none"
+          className="kaijudo-arena relative w-full h-full flex flex-col overflow-hidden bg-dark-background text-dark-on-surface font-body select-none"
         >
-      {/* Left Column: Card Inspector & Match Status (Strictly 18rem w-72 when expanded; collapsible to 40px rail) */}
-      <CardInspectorPane
-        className={
-          isDesktopInspectorCollapsed
-            ? 'hidden lg:flex w-10 shrink-0 h-full'
-            : 'hidden lg:flex w-72 2xl:w-72 shrink-0 h-full'
-        }
-        isCollapsed={isDesktopInspectorCollapsed}
-        onCollapse={() => setIsDesktopInspectorCollapsed((c) => !c)}
-        inspectedCard={hoveredCard || inspectedCard}
-        inspectedCreature={activeInspectedCreature}
-        gameState={state}
-        livePower={liveInspectedPower}
-        friendlyBattleZone={state.players[localSeat].battleZone}
-        turn={state.turn}
-        activePlayer={state.activePlayer}
-        localSeat={localSeat}
-        phase={state.phase}
-        opponentDeck={selectedOpponentDeck}
-        availableOpponentDecks={availableOpponentDecks}
-        isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
-        onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
-        pvpInspectorMeta={
-          pvpMeta
-            ? {
-                roomCode: pvpMeta.roomCode,
-                opponentDisplayName: pvpMeta.opponentDisplayName,
-                opponentDeckName: pvpMeta.opponentDeckName,
-                connectionStatus: pvpMeta.connectionStatus
-              }
-            : undefined
-        }
-      />
+          {/* Top Kaijudo Arena Header */}
+          <ArenaHeader
+            turn={state.turn}
+            phase={state.phase}
+            isPlayerTurn={isPlayerTurn}
+            isPvpMode={Boolean(pvpMeta)}
+            pvpConnectionStatus={pvpMeta?.connectionStatus}
+            formatLabel={
+              selectedPlayerDeck.mode === 'GACHA'
+                ? 'Gacha Format • Best of 1'
+                : 'Standard Format • Best of 1'
+            }
+            visualMode={visualMode}
+            supportsWebGL2={supportsWebGL2}
+            onToggleVisualMode={handleToggleVisualMode}
+            audioMuted={audioMuted}
+            onToggleAudioMute={handleToggleAudioMute}
+            audioVolume={audioVolume}
+            onAudioVolumeChange={handleAudioVolumeChange}
+            onOpenPvpLobby={onOpenPvpLobby}
+            onRestart={handleRestart}
+            onConcede={pvpMeta?.onConcede}
+            onLeave={pvpMeta ? pvpMeta.onLeaveRoom : onNavigateToBuilder}
+            onOpenMobileInspector={() => setActiveDrawer((d) => (d === 'inspector' ? 'none' : 'inspector'))}
+            onOpenMobileLog={() => setActiveDrawer((d) => (d === 'controls' ? 'none' : 'controls'))}
+            inspectedCardName={(hoveredCard || inspectedCard)?.name ?? null}
+            logCount={state.actionLog.length}
+          />
 
-      {/* Center Column Wrapper: Playmat, Trauma Shake, Lazy Three.js VFX Stage & Anime Cut-Ins */}
-      <div
-        ref={stageRootRef}
-        className="relative flex-1 h-full min-w-0 overflow-hidden bg-[radial-gradient(ellipse_at_center,_#0f172a_0%,_#070b14_75%,_#04070e_100%)] border-x border-slate-800/60 shadow-2xl"
-      >
-        <TraumaViewport
-          visualMode={visualMode}
-          impulse={activeBeat?.trauma ?? 0}
-          impulseKey={activeBeat?.id ?? null}
-          clearSignal={vfxClearSignal}
-          className="w-full h-full"
-        >
-          {/* The Unified Responsive Playmat (72%+ viewport budget on desktop) */}
-          <m.div
-            layoutScroll
-            data-testid="arena-playmat"
-            data-visual-mode={visualMode}
-            data-webgl-failed={webglFailed ? 'true' : 'false'}
-            data-active-beat={activeBeat?.event.type ?? ''}
-            data-is-presenting={isPresenting ? 'true' : 'false'}
-            onClick={() => {
-              setInspectedCard(null);
-              setInspectedCreature(null);
-            }}
-            className="relative w-full h-full flex flex-col justify-between overflow-y-auto overflow-x-hidden custom-scrollbar px-1 sm:px-2 pb-1 sm:pb-1"
-          >
-            {/* Non-Leaking Fast-Forward Skip Layer during Async Presentation Beats */}
-            {isPresenting && (
-              <div
-                data-testid="presentation-skip-layer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleFastForward();
-                }}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                }}
-                className="fixed inset-x-0 bottom-0 top-[42px] lg:absolute lg:inset-0 z-[35] cursor-pointer bg-transparent"
-                title="Click or press Space to skip animation"
-                aria-label="Fast forward duel animation"
-              />
-            )}
-
-        {/* Compact Mobile / Tablet HUD (< 1024px) */}
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="lg:hidden sticky top-0 z-40 -mx-1 px-1.5 py-1 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between gap-1 shrink-0 overflow-hidden"
-        >
-          <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
-            {onNavigateToBuilder && (
-              <button
-                type="button"
-                onClick={onNavigateToBuilder}
-                className="p-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 cursor-pointer shrink-0"
-                title="Deck Builder"
-                aria-label="Back to Deck Builder"
+          {/* Main Split Command & Board Workspace */}
+          <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+            {/* Left 75%: Tabletop Battlefield Mat + Trauma + VFX Stage + Anime Cut-Ins */}
+            <div
+              ref={stageRootRef}
+              className="relative flex-1 h-full min-w-0 overflow-hidden bg-dark-surface p-1.5 sm:p-2.5 flex flex-col"
+            >
+              <TraumaViewport
+                visualMode={visualMode}
+                impulse={activeBeat?.trauma ?? 0}
+                impulseKey={activeBeat?.id ?? null}
+                clearSignal={vfxClearSignal}
+                className="w-full h-full"
               >
-                <Layers className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveDrawer((d) => (d === 'inspector' ? 'none' : 'inspector'))}
-              className="flex items-center gap-1 px-1.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[10px] font-semibold text-slate-200 cursor-pointer min-w-0 shrink overflow-hidden"
-              aria-label="Open Card Inspector"
-            >
-              <Eye className="w-3 h-3 text-sky-400 shrink-0" />
-              <span className="truncate max-w-[46px] sm:max-w-[110px]">
-                {(hoveredCard || inspectedCard)?.name || 'Inspect'}
-              </span>
-            </button>
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-cinzel font-bold text-[9.5px] shrink-0">
-              T{state.turn}
-            </span>
-            <span
-              className={`px-1.5 py-0.5 rounded font-mono font-bold text-[9.5px] border shrink-0 whitespace-nowrap ${
-                isPlayerTurn
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                  : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
-              }`}
-            >
-              {isPlayerTurn ? 'YOU' : 'OPP'} &bull; {state.phase === 'MANA_CHARGE' ? 'MANA' : state.phase}
-            </span>
-            <PlayerClockBadge className="inline-flex !min-w-[42px] !px-1 !text-[9px]" />
+                <m.div
+                  layoutScroll
+                  data-testid="arena-playmat"
+                  data-visual-mode={visualMode}
+                  data-webgl-failed={webglFailed ? 'true' : 'false'}
+                  data-active-beat={activeBeat?.event.type ?? ''}
+                  data-is-presenting={isPresenting ? 'true' : 'false'}
+                  onClick={() => {
+                    setInspectedCard(null);
+                    setInspectedCreature(null);
+                  }}
+                  className="relative w-full h-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 px-2 sm:px-3 pt-2 pb-1 flex flex-col justify-between gap-1.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
+                >
+                  {/* Fast-Forward Skip Layer during Presentation Beats */}
+                  {isPresenting && (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      data-testid="presentation-skip-layer"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleFastForward();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleFastForward();
+                        }
+                      }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                      }}
+                      className="fixed inset-x-0 bottom-0 top-[48px] lg:absolute lg:inset-0 z-[35] cursor-pointer bg-transparent"
+                      title="Click or press Space to skip animation"
+                      aria-label="Fast forward duel animation"
+                    />
+                  )}
+
+                  {/* Ephemeral Turn Switch Banner */}
+                  <AnimatePresence>
+                    {turnBanner && (
+                      <div className="absolute top-2 inset-x-0 flex justify-center px-2 z-40 pointer-events-none">
+                        <m.div
+                          key={`turn-${turnBanner.turn}-${turnBanner.player}`}
+                          initial={{ opacity: 0, y: -10, scale: 0.94 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                          transition={{ duration: 0.2 }}
+                          className="max-w-full"
+                        >
+                          <div
+                            className={`px-4 py-1 rounded-full border backdrop-blur-md shadow-xl flex items-center gap-2 ${
+                              turnBanner.player === localSeat
+                                ? 'bg-dark-surface-container-lowest/95 border-dark-primary/70 text-dark-primary'
+                                : 'bg-dark-surface-container-lowest/95 border-dark-secondary/70 text-dark-secondary'
+                            }`}
+                          >
+                            <Swords className="w-3.5 h-3.5 shrink-0" />
+                            <span className="font-headline font-semibold text-xs tracking-wider uppercase whitespace-nowrap">
+                              Turn {turnBanner.turn} &bull; {turnBanner.player === localSeat ? 'Your Turn' : "Opponent's Turn"}
+                            </span>
+                          </div>
+                        </m.div>
+                      </div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* ================= OPPONENT HALF ================= */}
+                  <div className="shrink-0 flex flex-col gap-1.5">
+                    {/* Opponent Identity & Hand Backs */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="relative shrink-0">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface">
+                            {pvpMeta ? <Users className="w-4 h-4 text-dark-primary" /> : <Bot className="w-4 h-4 text-dark-secondary" />}
+                          </span>
+                          <span
+                            role="status"
+                            aria-label="Opponent online"
+                            className="absolute -bottom-0.5 -right-0.5 inline-block w-2.5 h-2.5 rounded-full bg-civ-nature ring-2 ring-dark-surface-container-lowest"
+                          />
+                        </div>
+                        <div className="min-w-0 leading-tight">
+                          <div className="flex items-center gap-2">
+                            <span className="font-title text-sm font-semibold text-dark-on-surface truncate">
+                              {pvpMeta
+                                ? pvpMeta.opponentDisplayName
+                                : localSeat === 'player'
+                                ? selectedOpponentDeck.name
+                                : selectedPlayerDeck.name}
+                            </span>
+                            <span className="hidden sm:inline font-arena-mono text-[11px] text-dark-on-surface-variant shrink-0">
+                              {pvpMeta ? `Room ${pvpMeta.roomCode}` : 'AI Opponent'}
+                            </span>
+                          </div>
+                          <p className="font-body text-[11px] text-dark-on-surface-variant truncate">
+                            {pvpMeta ? pvpMeta.opponentDeckName : opponentDeckCivs}
+                          </p>
+                        </div>
+                      </div>
+
+                      <HandView
+                        hand={state.players[remoteSeat].hand}
+                        owner={remoteSeat}
+                        localSeat={localSeat}
+                        manaZone={state.players[remoteSeat].manaZone}
+                        isPlayerTurn={isPlayerTurn}
+                        phase={state.phase}
+                        manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
+                        onHoverCard={handleHoverCard}
+                        onInspectCard={handleInspectCard}
+                      />
+                    </div>
+
+                    {/* Fading Horizontal Divider */}
+                    <div
+                      aria-hidden="true"
+                      className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-dark-outline to-transparent"
+                    />
+
+                    {/* Opponent Graveyard | Mana & Shields | Deck */}
+                    <ShieldsRow
+                      owner={remoteSeat}
+                      localSeat={localSeat}
+                      shields={state.players[remoteSeat].shields}
+                      manaZone={state.players[remoteSeat].manaZone}
+                      graveyard={state.players[remoteSeat].graveyard}
+                      deck={state.players[remoteSeat].deck}
+                      phase={state.phase}
+                      isPlayerTurn={isPlayerTurn}
+                      manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
+                      showDeck={true}
+                      canTargetShields={canTargetShields}
+                      canDirectAttack={canDirectAttack}
+                      onDirectAttack={handleDirectAttack}
+                      selectedTarget={state.combatState?.target}
+                      selectedShieldIndices={selectedShieldIndices}
+                      requiredSelectionCount={requiredBreakerCount}
+                      onSelectShield={handleSelectShieldTarget}
+                      onHoverCard={handleHoverCard}
+                      onInspectCard={handleInspectCard}
+                      onInspectGraveyardCard={handleModalInspectCard}
+                      isInspectorCollapsed={isDesktopInspectorCollapsed}
+                    />
+                  </div>
+
+                  {/* ================= UNIFIED BATTLEFIELD MAT ================= */}
+                  <div
+                    id="battlefield-mat"
+                    className="flex-1 min-h-[140px] w-full rounded-md bg-dark-surface-container p-2 sm:p-2.5 border border-dark-outline-variant/40 flex flex-col justify-between gap-2"
+                  >
+                    {/* Ephemeral Status & Targeting Banners */}
+                    {state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT' && (
+                      <div
+                        data-testid="waiting-for-opponent-banner"
+                        className="w-full flex items-center justify-center gap-2 px-3 py-1 rounded bg-dark-surface-container-high border border-dark-primary/40 text-xs font-label font-semibold text-dark-primary z-20"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-dark-primary animate-pulse shrink-0" />
+                        <span>Waiting for opponent...</span>
+                      </div>
+                    )}
+
+                    {blockerArenaSelection && (
+                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Shield className="w-4 h-4 text-dark-primary animate-pulse shrink-0" />
+                          <span className="font-label font-semibold text-dark-on-primary-container truncate">
+                            Click any highlighted Blocker in your Battle Zone to intercept!
+                          </span>
+                        </div>
+                        {!(
+                          (state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
+                            state.pendingInteraction?.type === 'BLOCKER_CHOICE') &&
+                          state.pendingInteraction.isMandatory
+                        ) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeclareBlock(null)}
+                            className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Pass</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {triggerTargetSelection && (
+                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-secondary-container/60 border border-dark-secondary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Zap className="w-4 h-4 text-dark-secondary animate-pulse shrink-0" />
+                          <span className="font-label font-semibold text-dark-on-secondary-container truncate">
+                            Shield Trigger: Choose target for <strong>{triggerTargetSelection.card.name}</strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveShieldTrigger(triggerTargetSelection.shieldId, false)}
+                          className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Keep in Hand</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {evolutionCandidate && (
+                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Sparkles className="w-4 h-4 text-dark-primary animate-pulse shrink-0" />
+                          <span className="font-label font-semibold text-dark-on-primary-container truncate">
+                            {evolutionCandidate.isVortex
+                              ? evolutionCandidate.selectedBaitIds.length === 0
+                                ? `Vortex Evolution (${evolutionCandidate.card.name}): Click 1st bait creature`
+                                : `Vortex Evolution (${evolutionCandidate.card.name}): Click 2nd bait creature`
+                              : `Evolution (${evolutionCandidate.card.name}): Click bait creature`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEvolutionCandidate(null)}
+                          className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Opponent Creatures Row */}
+                    <div role="region" className="w-full flex-1 min-h-0 flex items-center" aria-label="Opponent creatures">
+                      <BattleZoneView
+                        battleZone={state.players[remoteSeat].battleZone}
+                        opponentBattleZone={state.players[localSeat].battleZone}
+                        playerState={state.players[remoteSeat]}
+                        opponentState={state.players[localSeat]}
+                        gameState={state}
+                        owner={remoteSeat}
+                        localSeat={localSeat}
+                        turn={state.turn}
+                        phase={state.phase}
+                        activePlayer={state.activePlayer}
+                        selectedAttackerId={selectedAttackerId}
+                        combatAttackerId={state.combatState?.attackerId}
+                        activeBeatEvent={activeBeat?.event ?? null}
+                        onSelectTargetCreature={handleSelectCreatureTarget}
+                        onInspectCard={handleInspectCard}
+                        onHoverCard={handleHoverCard}
+                        spellTargetMode={
+                          spellCandidate !== null ||
+                          triggerTargetSelection !== null ||
+                          pendingTargetSelection !== null
+                        }
+                        validSpellTargetIds={
+                          pendingTargetSelection
+                            ? pendingTargetSelection.validTargetIds
+                            : triggerTargetSelection
+                            ? triggerTargetSelection.validTargetIds
+                            : spellCandidate?.validTargetIds
+                        }
+                        selectedSpellTargetIds={
+                          spellCandidate && !pendingTargetSelection && !triggerTargetSelection
+                            ? spellCandidate.selectedTargetIds
+                            : undefined
+                        }
+                        onSelectSpellTarget={(targetId) => {
+                          if (pendingTargetSelection) {
+                            dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
+                          } else if (triggerTargetSelection) {
+                            handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
+                          } else {
+                            handleSelectSpellTarget(targetId);
+                          }
+                        }}
+                      />
+                    </div>
+
+                    {/* Player Creatures Row (no permanent controls between rows) */}
+                    <div role="region" className="w-full flex-1 min-h-0 flex items-center" aria-label="Your creatures">
+                      <BattleZoneView
+                        battleZone={state.players[localSeat].battleZone}
+                        opponentBattleZone={state.players[remoteSeat].battleZone}
+                        playerState={state.players[localSeat]}
+                        opponentState={state.players[remoteSeat]}
+                        gameState={state}
+                        owner={localSeat}
+                        localSeat={localSeat}
+                        turn={state.turn}
+                        phase={state.phase}
+                        activePlayer={state.activePlayer}
+                        selectedAttackerId={selectedAttackerId}
+                        combatAttackerId={state.combatState?.attackerId}
+                        activeBeatEvent={activeBeat?.event ?? null}
+                        disableAttackSelection={
+                          disableBoardMutations ||
+                          spellCandidate !== null ||
+                          triggerTargetSelection !== null ||
+                          Boolean(pendingTargetSelection) ||
+                          evolutionCandidate !== null
+                        }
+                        onSelectAttacker={handleSelectAttacker}
+                        onInspectCard={handleInspectCard}
+                        onHoverCard={handleHoverCard}
+                        evolutionSelectionMode={evolutionCandidate !== null}
+                        validBaitIds={evolutionCandidate?.validBaitIds}
+                        onSelectBait={handleSelectBait}
+                        spellTargetMode={
+                          (spellCandidate !== null &&
+                            spellCandidate.validTargetIds.some((id) =>
+                              state.players[localSeat].battleZone.some((c) => c.instanceId === id)
+                            )) ||
+                          (triggerTargetSelection !== null &&
+                            triggerTargetSelection.validTargetIds.some((id) =>
+                              state.players[localSeat].battleZone.some((c) => c.instanceId === id)
+                            )) ||
+                          (pendingTargetSelection !== null &&
+                            pendingTargetSelection.validTargetIds.some((id) =>
+                              state.players[localSeat].battleZone.some((c) => c.instanceId === id)
+                            ))
+                        }
+                        validSpellTargetIds={
+                          pendingTargetSelection
+                            ? pendingTargetSelection.validTargetIds
+                            : triggerTargetSelection
+                            ? triggerTargetSelection.validTargetIds
+                            : spellCandidate?.validTargetIds
+                        }
+                        selectedSpellTargetIds={
+                          spellCandidate && !pendingTargetSelection && !triggerTargetSelection
+                            ? spellCandidate.selectedTargetIds
+                            : undefined
+                        }
+                        onSelectSpellTarget={(targetId) => {
+                          if (pendingTargetSelection) {
+                            dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
+                          } else if (triggerTargetSelection) {
+                            handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
+                          } else {
+                            handleSelectSpellTarget(targetId);
+                          }
+                        }}
+                        blockerSelectionMode={blockerArenaSelection}
+                        validBlockerIds={
+                          state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
+                          state.pendingInteraction?.type === 'BLOCKER_CHOICE'
+                            ? state.pendingInteraction.validBlockerIds
+                            : []
+                        }
+                        onSelectBlocker={(blockerId) => handleDeclareBlock(blockerId)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* ================= PLAYER HALF ================= */}
+                  <div className="shrink-0 flex flex-col gap-1.5">
+                    {/* Manual Mana Payment Prompt */}
+                    {manaPaymentCandidate && manaPaymentValidation && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-fit max-w-full mx-auto flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-md bg-dark-surface-container-high border border-dark-secondary/70 shadow-lg text-xs z-30"
+                      >
+                        <div className="flex flex-wrap items-center justify-center gap-2 min-w-0">
+                          <Sparkles className="w-3.5 h-3.5 text-dark-secondary animate-pulse shrink-0" />
+                          <span className="font-label font-semibold text-dark-on-surface text-xs">
+                            Tap {manaPaymentValidation.requiredCost} Mana for{' '}
+                            <strong className="text-dark-secondary">{manaPaymentCandidate.card.name}</strong>
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded font-arena-mono text-[11px] bg-dark-surface-container-lowest border border-dark-outline-variant text-dark-primary tabular-nums">
+                            {manaPaymentValidation.selectedCount}/{manaPaymentValidation.requiredCost}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {manaPaymentValidation.requiredCivs.map((civ) => {
+                              const met = manaPaymentValidation.satisfiedCivs.includes(civ);
+                              return (
+                                <span
+                                  key={civ}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-arena-mono border ${
+                                    met
+                                      ? 'bg-emerald-950/60 border-civ-nature text-emerald-300'
+                                      : 'bg-dark-error-container/50 border-dark-error/60 text-dark-error'
+                                  }`}
+                                >
+                                  {civ} {met ? '✓' : '✗'}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={!manaPaymentValidation.valid}
+                            onClick={handleConfirmManaPayment}
+                            className={`px-3 py-1 rounded font-label font-semibold text-xs flex items-center gap-1 ${
+                              manaPaymentValidation.valid
+                                ? 'bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90'
+                                : 'bg-dark-surface-container text-dark-on-surface-variant opacity-70 cursor-not-allowed'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{manaPaymentCandidate.kind === 'creature' ? 'Confirm Summon' : 'Confirm Cast'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setManaPaymentCandidate(null)}
+                            className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Player Graveyard | Shields & Mana | Deck */}
+                    <ShieldsRow
+                      owner={localSeat}
+                      localSeat={localSeat}
+                      shields={state.players[localSeat].shields}
+                      manaZone={state.players[localSeat].manaZone}
+                      graveyard={state.players[localSeat].graveyard}
+                      deck={state.players[localSeat].deck}
+                      phase={state.phase}
+                      isPlayerTurn={isPlayerTurn}
+                      manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
+                      showDeck={true}
+                      canUndoMana={canUndoMana && !isInterruptLocked}
+                      onUndoMana={handleUndoChargeMana}
+                      manaPaymentMode={manaPaymentCandidate !== null}
+                      selectedPaymentManaIds={manaPaymentCandidate?.selectedManaIds}
+                      onTogglePaymentMana={handleTogglePaymentMana}
+                      onToggleManaTap={(cardInstanceId, forceTapped) => {
+                        if (isInterruptLocked) return;
+                        const targetMana = state.players[localSeat].manaZone.find(
+                          (mCard) => mCard.instanceId === cardInstanceId
+                        );
+                        if (targetMana?.isSpent && forceTapped === false) {
+                          showToast(
+                            `${targetMana.card.name} was already spent this turn and cannot untap until start of turn.`
+                          );
+                          return;
+                        }
+                        dispatch({ type: 'TOGGLE_MANA_TAP', player: localSeat, cardInstanceId, forceTapped });
+                      }}
+                      onHoverCard={handleHoverCard}
+                      onInspectCard={handleInspectCard}
+                      onInspectGraveyardCard={handleModalInspectCard}
+                      isInspectorCollapsed={isDesktopInspectorCollapsed}
+                    />
+
+                    {/* Fading Horizontal Divider */}
+                    <div
+                      aria-hidden="true"
+                      className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-dark-outline to-transparent"
+                    />
+
+                    {/* Hand Dock with Player Identity in Top-Left Background */}
+                    <div className="relative px-1 sm:px-2 pt-0.5 pb-0 overflow-hidden">
+                      <div
+                        className="pointer-events-none select-none hidden md:flex items-center gap-2 absolute top-1.5 left-1.5 z-0"
+                        aria-hidden="true"
+                      >
+                        <AvatarBadge avatarId={authUser?.avatarId} size="sm" />
+                        <div className="leading-tight">
+                          <span className="font-title text-sm font-semibold text-dark-on-surface block">
+                            {pvpMeta
+                              ? `You (${pvpMeta.localDisplayName})`
+                              : authUser?.displayName
+                              ? `You (${authUser.displayName})`
+                              : 'You'}
+                          </span>
+                          <span className="block font-body text-[11px] text-dark-on-surface-variant">
+                            {playerDeckCivs}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="relative z-10 w-full flex items-center justify-center">
+                        <HandView
+                          hand={state.players[localSeat].hand}
+                          owner={localSeat}
+                          localSeat={localSeat}
+                          manaZone={state.players[localSeat].manaZone}
+                          battleZone={state.players[localSeat].battleZone}
+                          opponentBattleZone={state.players[remoteSeat].battleZone}
+                          spellsCastThisTurn={state.players[localSeat].spellsCastThisTurn ?? 0}
+                          isPlayerTurn={isPlayerTurn}
+                          phase={state.phase}
+                          manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
+                          disableActions={isInterruptLocked}
+                          pendingManaCardInstanceId={manaPaymentCandidate?.cardInstanceId ?? null}
+                          paymentProgressLabel={
+                            manaPaymentValidation
+                              ? `${manaPaymentValidation.selectedCount}/${manaPaymentValidation.requiredCost}`
+                              : undefined
+                          }
+                          onChargeMana={handleChargeMana}
+                          onSummonCreature={handleSummonCreature}
+                          onCastSpell={handleCastSpell}
+                          onHoverCard={handleHoverCard}
+                          onInspectCard={handleInspectCard}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </m.div>
+              </TraumaViewport>
+
+              {/* Lazy Three.js VFX Overlay Stage — Strictly 0 KB when in Lite Mode */}
+              {visualMode === 'drama' && !webglFailed && (
+                <Suspense fallback={null}>
+                  <LazyThreeVfxStage
+                    activeBeat={activeBeat}
+                    anchorRegistry={anchorRegistry}
+                    clearSignal={vfxClearSignal}
+                    localSeat={localSeat}
+                    onWebglFallback={handleWebglFallback}
+                  />
+                </Suspense>
+              )}
+
+              {/* Anime Cut-In Slash Overlay — Drama Mode Only */}
+              <AnimeCutInOverlay
+                cutIn={activeBeat?.cutIn ?? null}
+                beatId={activeBeat?.id ?? null}
+                visualMode={visualMode}
+                localSeat={localSeat}
+              />
+            </div>
+
+            {/* Right 25%: Tactical Command Rail (Inspector | Duel Log + Anchored Turn Controls) */}
+            <TacticalCommandRail
+              activeTab={rightRailTab}
+              onTabChange={setRightRailTab}
+              isCollapsed={isDesktopInspectorCollapsed}
+              onToggleCollapse={() => setIsDesktopInspectorCollapsed((c) => !c)}
+              inspectorContent={inspectorNode}
+              logContent={duelLogNode}
+              actionLog={state.actionLog}
+              phase={state.phase}
+              isPlayerTurn={isPlayerTurn}
+              canDirectAttack={canDirectAttack}
+              hasMandatoryAttack={hasMandatoryAttackers(state, localSeat)}
+              isAutoPlayOpponent={
+                isAutoPlayOpponent || state.seatControl?.[remoteSeat] === 'human' || Boolean(transport)
+              }
+              isInterruptLocked={isInterruptLocked}
+              onDirectAttack={handleDirectAttack}
+              onPassPhase={handlePassPhase}
+              onEndTurn={handleEndTurn}
+              onPlayOpponentMove={triggerAiStep}
+            />
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {pvpMeta ? (
+          {/* Mobile / Tablet Bottom Turn Controls Bar (< 1024px) */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`lg:hidden shrink-0 bg-dark-surface-container-lowest border-t border-dark-outline-variant/60 px-2.5 py-2 flex items-center justify-between gap-2 ${
+              isInterruptLocked ? 'pointer-events-none opacity-45' : ''
+            }`}
+          >
+            {isPlayerTurn ? (
+              <div className="w-full grid grid-cols-2 gap-2">
+                {canDirectAttack ? (
+                  <button
+                    type="button"
+                    onClick={handleDirectAttack}
+                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                  >
+                    Direct Attack
+                  </button>
+                ) : state.phase === 'MANA_CHARGE' ? (
+                  <button
+                    type="button"
+                    onClick={handlePassPhase}
+                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                  >
+                    Main Phase
+                  </button>
+                ) : state.phase === 'MAIN' ? (
+                  <button
+                    type="button"
+                    onClick={handlePassPhase}
+                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                  >
+                    Attack
+                  </button>
+                ) : (
+                  <div className="py-2 rounded bg-dark-surface-container text-center font-arena-mono text-xs text-dark-on-surface-variant">
+                    {state.phase.replace(/_/g, ' ')}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleEndTurn}
+                  className="py-2 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold cursor-pointer"
+                >
+                  End Turn
+                </button>
+              </div>
+            ) : !isAutoPlayOpponent && !transport && state.seatControl?.[remoteSeat] !== 'human' ? (
               <button
                 type="button"
-                onClick={pvpMeta.onConcede}
-                title="Concede PvP Duel"
-                aria-label="Concede Duel"
-                className="p-1 rounded-md bg-rose-950/60 border border-rose-500/40 text-rose-300 cursor-pointer shrink-0"
+                onClick={triggerAiStep}
+                className="w-full py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
               >
-                <Flag className="w-3 h-3" />
+                Play AI Move
               </button>
             ) : (
-              onOpenPvpLobby && (
-                <button
-                  type="button"
-                  onClick={onOpenPvpLobby}
-                  title="Play Online PvP"
-                  aria-label="Online PvP"
-                  className="px-1.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[9.5px] font-cinzel font-bold cursor-pointer shrink-0"
-                >
-                  PvP
-                </button>
-              )
+              <div className="w-full py-1.5 text-center font-label text-xs text-dark-on-surface-variant">
+                Opponent Turn...
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => handleToggleVisualMode(visualMode === 'lite' ? 'drama' : 'lite')}
-              title={`Visual Mode: ${visualMode === 'lite' ? 'Lite' : 'Anime Drama'}`}
-              aria-label="Toggle Visual Mode"
-              className={`px-1.5 py-1 rounded-md text-[9.5px] font-cinzel font-bold border cursor-pointer shrink-0 ${
-                visualMode === 'drama'
-                  ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
-                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+          </div>
+
+          {/* Slide-over Drawers for Narrow Viewports (< 1024px) */}
+          {activeDrawer !== 'none' && (
+            <div
+              data-drawer={activeDrawer}
+              className={`lg:hidden fixed inset-0 flex bg-dark-surface-container-lowest/80 backdrop-blur-sm ${
+                activeDrawer === 'inspector' ? 'z-[60]' : 'z-50'
               }`}
+              onClick={() => setActiveDrawer('none')}
             >
-              {visualMode === 'drama' ? 'Drama' : 'Lite'}
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleAudioMute}
-              aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
-              className="p-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300 cursor-pointer shrink-0"
-            >
-              {audioMuted ? <VolumeX className="w-3 h-3 text-slate-500" /> : <Volume2 className="w-3 h-3 text-amber-300" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveDrawer((d) => (d === 'controls' ? 'none' : 'controls'))}
-              className="flex items-center gap-1 px-1.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[10px] font-semibold text-amber-300 cursor-pointer shrink-0"
-              aria-label="Open Controls and Duel Log"
-            >
-              <ScrollText className="w-3 h-3" />
-              <span className="font-mono text-[9.5px] tabular-nums">#{state.actionLog.length}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Ephemeral Turn Switch Banner (Pinned cleanly at top-center away from battlefield watermarks) */}
-        <AnimatePresence>
-          {turnBanner && (
-            <div className="absolute top-11 lg:top-12 inset-x-0 flex justify-center px-2 z-40 pointer-events-none">
-              <m.div
-                key={`turn-${turnBanner.turn}-${turnBanner.player}`}
-                initial={{ opacity: 0, y: -10, scale: 0.94 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                transition={{ duration: 0.2 }}
-                className="max-w-full"
-              >
-                <div
-                  className={`px-4 sm:px-5 py-1.5 rounded-full border backdrop-blur-md shadow-2xl flex items-center gap-2 max-w-full ${
-                    turnBanner.player === localSeat
-                      ? 'bg-amber-950/95 border-amber-400/80 text-amber-200 shadow-amber-500/30 ring-1 ring-amber-400/40'
-                      : 'bg-indigo-950/95 border-indigo-400/80 text-indigo-200 shadow-indigo-500/30 ring-1 ring-indigo-400/40'
-                  }`}
-                >
-                  <Swords className={`w-3.5 h-3.5 shrink-0 ${turnBanner.player === localSeat ? 'text-amber-400' : 'text-indigo-400'}`} />
-                  <span className="font-cinzel font-bold text-[10.5px] sm:text-xs tracking-wider sm:tracking-widest uppercase whitespace-nowrap truncate">
-                    TURN {turnBanner.turn} &bull; {turnBanner.player === localSeat ? 'YOUR TURN' : "OPPONENT'S TURN"}
-                  </span>
+              {activeDrawer === 'inspector' && (
+                <div className="h-full flex ml-auto" onClick={(e) => e.stopPropagation()}>
+                  <CardInspectorPane
+                    className="w-80 max-w-[90vw] shrink-0 h-full shadow-2xl"
+                    inspectedCard={hoveredCard || inspectedCard}
+                    inspectedCreature={activeInspectedCreature}
+                    gameState={state}
+                    livePower={liveInspectedPower}
+                    friendlyBattleZone={state.players[localSeat].battleZone}
+                    turn={state.turn}
+                    activePlayer={state.activePlayer}
+                    localSeat={localSeat}
+                    phase={state.phase}
+                    opponentDeck={selectedOpponentDeck}
+                    availableOpponentDecks={availableOpponentDecks}
+                    isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
+                    onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
+                    actionButtons={inspectorActions}
+                    pvpInspectorMeta={
+                      pvpMeta
+                        ? {
+                            roomCode: pvpMeta.roomCode,
+                            opponentDisplayName: pvpMeta.opponentDisplayName,
+                            opponentDeckName: pvpMeta.opponentDeckName,
+                            connectionStatus: pvpMeta.connectionStatus
+                          }
+                        : undefined
+                    }
+                    onClose={() => setActiveDrawer('none')}
+                  />
                 </div>
-              </m.div>
-            </div>
-          )}
-        </AnimatePresence>
-
-        {/* ================= 1. OPPONENT TERRITORY ================= */}
-        <div className="shrink-0 flex flex-col gap-1 w-full pt-0.5 lg:pt-1">
-          {/* Desktop Top Strip: Opponent HUD & Clock (L) | Opponent Hand (Center) | Floating Utility Pill (R) */}
-          <div className="w-full flex items-center justify-between gap-2 min-w-0">
-            <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-800/80 shrink-0">
-              {pvpMeta ? (
-                <Users className="w-3 h-3 text-sky-400 shrink-0" />
-              ) : (
-                <Bot className="w-3 h-3 text-rose-400 shrink-0" />
               )}
-              <span className="text-[10px] font-cinzel font-bold text-slate-300 max-w-[130px] truncate">
-                {pvpMeta
-                  ? `${pvpMeta.opponentDisplayName} (${pvpMeta.opponentDeckName})`
-                  : localSeat === 'player'
-                  ? selectedOpponentDeck.name
-                  : selectedPlayerDeck.name}
-              </span>
-              <PlayerClockBadge className="!min-w-[48px] !py-0 !text-[9.5px]" />
-            </div>
 
-            <div className="flex-1 min-w-0 flex items-center justify-center">
-              <HandView
-                hand={state.players[remoteSeat].hand}
-                owner={remoteSeat}
-                localSeat={localSeat}
-                manaZone={state.players[remoteSeat].manaZone}
-                isPlayerTurn={isPlayerTurn}
-                phase={state.phase}
-                manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
-                onHoverCard={handleHoverCard}
-                onInspectCard={handleInspectCard}
-              />
-            </div>
-
-            <div className="lg:hidden flex items-center shrink-0">
-              <PlayerClockBadge className="!min-w-[44px] !px-1 !text-[9px]" />
-            </div>
-
-            <UtilityCornerPill
-              className="hidden lg:inline-flex shrink-0 relative z-40"
-              visualMode={visualMode}
-              supportsWebGL2={supportsWebGL2}
-              onToggleVisualMode={handleToggleVisualMode}
-              audioMuted={audioMuted}
-              onToggleAudioMute={handleToggleAudioMute}
-              audioVolume={audioVolume}
-              onAudioVolumeChange={handleAudioVolumeChange}
-              onRestart={handleRestart}
-              onNavigateToBuilder={onNavigateToBuilder}
-              isInspectorCollapsed={isDesktopInspectorCollapsed}
-              onToggleInspectorRail={() => setIsDesktopInspectorCollapsed((c) => !c)}
-              isLogExpanded={isDesktopLogExpanded}
-              onToggleLogRail={() => setIsDesktopLogExpanded((e) => !e)}
-              logCount={state.actionLog.length}
-              isPvpMode={Boolean(pvpMeta)}
-              pvpConnectionStatus={pvpMeta?.connectionStatus}
-              onOpenPvpLobby={onOpenPvpLobby}
-              onConcede={pvpMeta?.onConcede}
-            />
-          </div>
-
-          {/* Opponent Flanked Zone: Graveyard (L) | Mana + Shields (Center) | Deck (R) */}
-          <ShieldsRow
-            owner={remoteSeat}
-            localSeat={localSeat}
-            shields={state.players[remoteSeat].shields}
-            manaZone={state.players[remoteSeat].manaZone}
-            graveyard={state.players[remoteSeat].graveyard}
-            deck={state.players[remoteSeat].deck}
-            phase={state.phase}
-            isPlayerTurn={isPlayerTurn}
-            manaChargedThisTurn={state.players[remoteSeat].manaChargedThisTurn}
-            showDeck={true}
-            canTargetShields={canTargetShields}
-            canDirectAttack={canDirectAttack}
-            onDirectAttack={handleDirectAttack}
-            selectedTarget={state.combatState?.target}
-            selectedShieldIndices={selectedShieldIndices}
-            requiredSelectionCount={requiredBreakerCount}
-            onSelectShield={handleSelectShieldTarget}
-            onHoverCard={handleHoverCard}
-            onInspectCard={handleInspectCard}
-            onInspectGraveyardCard={handleModalInspectCard}
-            isInspectorCollapsed={isDesktopInspectorCollapsed}
-          />
-        </div>
-
-        {/* ================= 2. THE BATTLEFIELD (CENTRAL COMBAT STAGE) ================= */}
-        <div className="flex-1 min-h-0 w-full flex flex-col justify-between py-0.5 sm:py-1 relative my-0.5 px-0.5 sm:px-1">
-          {state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT' && (
-            <div
-              data-testid="waiting-for-opponent-banner"
-              className="w-full flex items-center justify-center gap-2 px-3 py-1 mb-1 rounded-lg bg-slate-900/90 border border-indigo-400/50 text-xs font-cinzel font-bold text-indigo-200 shadow-md backdrop-blur-xs z-20"
-            >
-              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse shrink-0" />
-              <span>Waiting for opponent...</span>
-            </div>
-          )}
-          {/* Action Banner: Blocker Arena Selection */}
-          {blockerArenaSelection && (
-            <div className="w-full flex items-center justify-between px-3 py-1.5 mb-1 rounded-lg bg-sky-950/90 border border-sky-500/60 shadow-lg text-xs animate-fade-in z-30">
-              <div className="flex items-center gap-2 min-w-0">
-                <Shield className="w-4 h-4 text-sky-400 animate-pulse shrink-0" />
-                <span className="font-cinzel font-bold text-sky-200 truncate">
-                  Click any highlighted Blocker in your Battle Zone to intercept!
-                </span>
-              </div>
-              {!(
-                (state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
-                  state.pendingInteraction?.type === 'BLOCKER_CHOICE') &&
-                state.pendingInteraction.isMandatory
-              ) && (
-                <button
-                  type="button"
-                  onClick={() => handleDeclareBlock(null)}
-                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-semibold transition-colors flex items-center gap-1 cursor-pointer shrink-0 ml-2"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Pass / Do Not Block</span>
-                </button>
+              {activeDrawer === 'controls' && (
+                <div className="h-full flex ml-auto" onClick={(e) => e.stopPropagation()}>
+                  <DuelLogPane
+                    className="w-80 max-w-[90vw] shrink-0 h-full shadow-2xl"
+                    actionLog={state.actionLog}
+                    activePlayer={state.activePlayer}
+                    phase={state.phase}
+                    isAutoPlayOpponent={isAutoPlayOpponent}
+                    onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
+                    onRestart={() => {
+                      handleRestart();
+                      setActiveDrawer('none');
+                    }}
+                    onConcede={
+                      pvpMeta
+                        ? () => {
+                            pvpMeta.onConcede();
+                            setActiveDrawer('none');
+                          }
+                        : undefined
+                    }
+                    onLeavePvpRoom={
+                      pvpMeta
+                        ? () => {
+                            pvpMeta.onLeaveRoom();
+                            setActiveDrawer('none');
+                          }
+                        : undefined
+                    }
+                    onExit={onNavigateToBuilder}
+                    onInspectCard={(c) => {
+                      handleInspectCard(c);
+                      setActiveDrawer('inspector');
+                    }}
+                    onHoverCard={handleHoverCard}
+                    onClose={() => setActiveDrawer('none')}
+                  />
+                </div>
               )}
             </div>
           )}
-
-          {/* Action Banner: Shield Trigger Target Selection */}
-          {triggerTargetSelection && (
-            <div className="w-full flex items-center justify-between px-3 py-1.5 mb-1 rounded-lg bg-amber-950/90 border border-amber-500/60 shadow-lg text-xs animate-fade-in z-30">
-              <div className="flex items-center gap-2 min-w-0">
-                <Zap className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
-                <span className="font-cinzel font-bold text-amber-200 truncate">
-                  Shield Trigger: Click a target creature on the battlefield for <strong className="text-white">{triggerTargetSelection.card.name}</strong>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const id = triggerTargetSelection.shieldId;
-                  handleResolveShieldTrigger(id, false);
-                }}
-                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-semibold transition-colors flex items-center gap-1 cursor-pointer shrink-0 ml-2"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancel (Keep in Hand)</span>
-              </button>
-            </div>
-          )}
-
-          {/* Action Banner: Evolution / Vortex Bait Selection */}
-          {evolutionCandidate && (
-            <div className="w-full flex items-center justify-between px-3 py-1.5 mb-1 rounded-lg bg-cyan-950/90 border border-cyan-500/60 shadow-lg text-xs animate-fade-in z-30">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse shrink-0" />
-                <span className="font-cinzel font-bold text-cyan-200 truncate">
-                  {evolutionCandidate.isVortex
-                    ? evolutionCandidate.selectedBaitIds.length === 0
-                      ? `Vortex Evolution (${evolutionCandidate.card.name}): Click 1st bait creature`
-                      : `Vortex Evolution (${evolutionCandidate.card.name}): Click 2nd bait creature`
-                    : `Evolution (${evolutionCandidate.card.name}): Click bait creature to evolve onto`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEvolutionCandidate(null)}
-                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-semibold transition-colors flex items-center gap-1 cursor-pointer shrink-0 ml-2"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancel</span>
-              </button>
-            </div>
-          )}
-
-          {/* Opponent Field */}
-          <div className="w-full flex-1 min-h-[72px] flex items-center justify-center rounded-lg border border-rose-500/15 bg-slate-950/25 backdrop-blur-xs px-1.5 py-0.5">
-            <BattleZoneView
-              battleZone={state.players[remoteSeat].battleZone}
-              opponentBattleZone={state.players[localSeat].battleZone}
-              playerState={state.players[remoteSeat]}
-              opponentState={state.players[localSeat]}
-              gameState={state}
-              owner={remoteSeat}
-              localSeat={localSeat}
-              turn={state.turn}
-              phase={state.phase}
-              activePlayer={state.activePlayer}
-              selectedAttackerId={selectedAttackerId}
-              combatAttackerId={state.combatState?.attackerId}
-              activeBeatEvent={activeBeat?.event ?? null}
-              onSelectTargetCreature={handleSelectCreatureTarget}
-              onInspectCard={handleInspectCard}
-              onHoverCard={handleHoverCard}
-              spellTargetMode={
-                spellCandidate !== null ||
-                triggerTargetSelection !== null ||
-                pendingTargetSelection !== null
-              }
-              validSpellTargetIds={
-                pendingTargetSelection
-                  ? pendingTargetSelection.validTargetIds
-                  : triggerTargetSelection
-                  ? triggerTargetSelection.validTargetIds
-                  : spellCandidate?.validTargetIds
-              }
-              selectedSpellTargetIds={
-                spellCandidate && !pendingTargetSelection && !triggerTargetSelection
-                  ? spellCandidate.selectedTargetIds
-                  : undefined
-              }
-              onSelectSpellTarget={(targetId) => {
-                if (pendingTargetSelection) {
-                  dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
-                } else if (triggerTargetSelection) {
-                  handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
-                } else {
-                  handleSelectSpellTarget(targetId);
-                }
-              }}
-            />
-          </div>
-
-          {/* Center Midline Horizon Rift & Primary Phase Controls */}
-          <MidlineControlAnchor
-            phase={state.phase}
-            isPlayerTurn={isPlayerTurn}
-            canDirectAttack={canDirectAttack}
-            hasMandatoryAttack={hasMandatoryAttackers(state, localSeat)}
-            isAutoPlayOpponent={
-              isAutoPlayOpponent || state.seatControl?.[remoteSeat] === 'human' || Boolean(transport)
-            }
-            isInterruptLocked={isInterruptLocked}
-            onDirectAttack={handleDirectAttack}
-            onPassPhase={handlePassPhase}
-            onEndTurn={handleEndTurn}
-            onPlayOpponentMove={triggerAiStep}
-          />
-
-          {/* Player Field */}
-          <div className="w-full flex-1 min-h-[72px] flex items-center justify-center rounded-lg border border-amber-500/15 bg-slate-950/25 backdrop-blur-xs px-1.5 py-0.5">
-            <BattleZoneView
-              battleZone={state.players[localSeat].battleZone}
-              opponentBattleZone={state.players[remoteSeat].battleZone}
-              playerState={state.players[localSeat]}
-              opponentState={state.players[remoteSeat]}
-              gameState={state}
-              owner={localSeat}
-              localSeat={localSeat}
-              turn={state.turn}
-              phase={state.phase}
-              activePlayer={state.activePlayer}
-              selectedAttackerId={selectedAttackerId}
-              combatAttackerId={state.combatState?.attackerId}
-              activeBeatEvent={activeBeat?.event ?? null}
-              disableAttackSelection={
-                disableBoardMutations ||
-                spellCandidate !== null ||
-                triggerTargetSelection !== null ||
-                Boolean(pendingTargetSelection) ||
-                evolutionCandidate !== null
-              }
-              onSelectAttacker={handleSelectAttacker}
-              onInspectCard={handleInspectCard}
-              onHoverCard={handleHoverCard}
-              evolutionSelectionMode={evolutionCandidate !== null}
-              validBaitIds={evolutionCandidate?.validBaitIds}
-              onSelectBait={handleSelectBait}
-              spellTargetMode={
-                (spellCandidate !== null && spellCandidate.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id))) ||
-                (triggerTargetSelection !== null && triggerTargetSelection.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id))) ||
-                (pendingTargetSelection !== null && pendingTargetSelection.validTargetIds.some((id) => state.players[localSeat].battleZone.some((c) => c.instanceId === id)))
-              }
-              validSpellTargetIds={
-                pendingTargetSelection
-                  ? pendingTargetSelection.validTargetIds
-                  : triggerTargetSelection
-                  ? triggerTargetSelection.validTargetIds
-                  : spellCandidate?.validTargetIds
-              }
-              selectedSpellTargetIds={
-                spellCandidate && !pendingTargetSelection && !triggerTargetSelection
-                  ? spellCandidate.selectedTargetIds
-                  : undefined
-              }
-              onSelectSpellTarget={(targetId) => {
-                if (pendingTargetSelection) {
-                  dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [targetId] });
-                } else if (triggerTargetSelection) {
-                  handleResolveShieldTrigger(triggerTargetSelection.shieldId, true, [targetId]);
-                } else {
-                  handleSelectSpellTarget(targetId);
-                }
-              }}
-              blockerSelectionMode={blockerArenaSelection}
-              validBlockerIds={
-                state.pendingInteraction?.type === 'BLOCK_DECLARATION' ||
-                state.pendingInteraction?.type === 'BLOCKER_CHOICE'
-                  ? state.pendingInteraction.validBlockerIds
-                  : []
-              }
-              onSelectBlocker={(blockerId) => handleDeclareBlock(blockerId)}
-            />
-          </div>
-        </div>
-
-        {/* ================= 3. PLAYER TERRITORY ================= */}
-        <div className="shrink-0 flex flex-col gap-1 w-full">
-          {/* Manual Mana Payment Selection Prompt */}
-          {manaPaymentCandidate && manaPaymentValidation && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-fit max-w-full mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2.5 py-1 rounded-xl bg-amber-950/90 border border-amber-400/75 shadow-lg text-xs z-30"
-            >
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
-                <span className="font-cinzel font-bold text-amber-100 text-[11px]">
-                  Tap {manaPaymentValidation.requiredCost} Mana to{' '}
-                  {manaPaymentCandidate.kind === 'creature' ? 'Summon' : 'Cast'}{' '}
-                  <strong className="text-white">{manaPaymentCandidate.card.name}</strong>
-                </span>
-                <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-slate-900/90 border border-amber-500/40 text-amber-300 tabular-nums">
-                  {manaPaymentValidation.selectedCount}/{manaPaymentValidation.requiredCost}
-                </span>
-                <div className="flex items-center gap-1">
-                  {manaPaymentValidation.requiredCivs.map((civ) => {
-                    const met = manaPaymentValidation.satisfiedCivs.includes(civ);
-                    return (
-                      <span
-                        key={civ}
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                          met
-                            ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
-                            : 'bg-rose-500/20 border-rose-400/60 text-rose-300'
-                        }`}
-                      >
-                        {civ} {met ? '✓' : '✗'}
-                      </span>
-                    );
-                  })}
-                </div>
-                {!manaPaymentValidation.valid &&
-                  manaPaymentValidation.selectedCount >= manaPaymentValidation.requiredCost &&
-                  manaPaymentValidation.reason && (
-                    <span className="text-[11px] text-amber-200/90 font-sans">
-                      {manaPaymentValidation.reason}
-                    </span>
-                  )}
-              </div>
-              <div className="flex items-center justify-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={!manaPaymentValidation.valid}
-                  onClick={handleConfirmManaPayment}
-                  className={`px-3 py-1 rounded-md font-cinzel font-black text-[11px] flex items-center gap-1 transition-all ${
-                    manaPaymentValidation.valid
-                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer shadow-md shadow-emerald-500/30 active:scale-95'
-                      : 'bg-slate-800/95 text-slate-300 border border-slate-500/80 opacity-85 cursor-not-allowed'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{manaPaymentCandidate.kind === 'creature' ? 'Confirm Summon' : 'Confirm Cast'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManaPaymentCandidate(null)}
-                  className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Cancel</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Player Flanked Zone: Graveyard (L) | Shields + Collapsible Mana (Center) | Deck (R) */}
-          <ShieldsRow
-            owner={localSeat}
-            localSeat={localSeat}
-            shields={state.players[localSeat].shields}
-            manaZone={state.players[localSeat].manaZone}
-            graveyard={state.players[localSeat].graveyard}
-            deck={state.players[localSeat].deck}
-            phase={state.phase}
-            isPlayerTurn={isPlayerTurn}
-            manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
-            showDeck={true}
-            canUndoMana={canUndoMana && !isInterruptLocked}
-            onUndoMana={handleUndoChargeMana}
-            manaPaymentMode={manaPaymentCandidate !== null}
-            selectedPaymentManaIds={manaPaymentCandidate?.selectedManaIds}
-            onTogglePaymentMana={handleTogglePaymentMana}
-            onToggleManaTap={(cardInstanceId, forceTapped) => {
-              if (isInterruptLocked) return;
-              const targetMana = state.players[localSeat].manaZone.find((m) => m.instanceId === cardInstanceId);
-              if (targetMana?.isSpent && forceTapped === false) {
-                showToast(`${targetMana.card.name} was already spent this turn and cannot untap until start of turn.`);
-                return;
-              }
-              dispatch({ type: 'TOGGLE_MANA_TAP', player: localSeat, cardInstanceId, forceTapped });
-            }}
-            onHoverCard={handleHoverCard}
-            onInspectCard={handleInspectCard}
-            onInspectGraveyardCard={handleModalInspectCard}
-            isInspectorCollapsed={isDesktopInspectorCollapsed}
-          />
-
-          {/* Player Hand Tray */}
-          <div className="w-full flex items-center justify-center">
-            <HandView
-              hand={state.players[localSeat].hand}
-              owner={localSeat}
-              localSeat={localSeat}
-              manaZone={state.players[localSeat].manaZone}
-              battleZone={state.players[localSeat].battleZone}
-              opponentBattleZone={state.players[remoteSeat].battleZone}
-              spellsCastThisTurn={state.players[localSeat].spellsCastThisTurn ?? 0}
-              isPlayerTurn={isPlayerTurn}
-              phase={state.phase}
-              manaChargedThisTurn={state.players[localSeat].manaChargedThisTurn}
-              disableActions={isInterruptLocked}
-              pendingManaCardInstanceId={manaPaymentCandidate?.cardInstanceId ?? null}
-              paymentProgressLabel={
-                manaPaymentValidation
-                  ? `${manaPaymentValidation.selectedCount}/${manaPaymentValidation.requiredCost}`
-                  : undefined
-              }
-              onChargeMana={handleChargeMana}
-              onSummonCreature={handleSummonCreature}
-              onCastSpell={handleCastSpell}
-              onHoverCard={handleHoverCard}
-              onInspectCard={handleInspectCard}
-            />
-          </div>
-        </div>
-          </m.div>
-        </TraumaViewport>
-
-        {/* Lazy Three.js VFX Overlay Stage — Strictly 0 KB when in Lite Mode */}
-        {visualMode === 'drama' && !webglFailed && (
-          <Suspense fallback={null}>
-            <LazyThreeVfxStage
-              activeBeat={activeBeat}
-              anchorRegistry={anchorRegistry}
-              clearSignal={vfxClearSignal}
-              localSeat={localSeat}
-              onWebglFallback={handleWebglFallback}
-            />
-          </Suspense>
-        )}
-
-        {/* Anime Cut-In Slash Overlay — Drama Mode Only */}
-        <AnimeCutInOverlay
-          cutIn={activeBeat?.cutIn ?? null}
-          beatId={activeBeat?.id ?? null}
-          visualMode={visualMode}
-          localSeat={localSeat}
-        />
-      </div>
-
-      {/* Right Column: Collapsible Duel Log Rail (44px collapsed by default on lg+ so playmat >= 76.9%) */}
-      <DuelLogPane
-        className={
-          isDesktopLogExpanded
-            ? 'hidden lg:flex lg:w-72 xl:w-80 shrink-0 h-full'
-            : 'hidden lg:flex w-11 shrink-0 h-full'
-        }
-        isCollapsed={!isDesktopLogExpanded}
-        onCollapse={() => setIsDesktopLogExpanded((e) => !e)}
-        actionLog={state.actionLog}
-        activePlayer={state.activePlayer}
-        phase={state.phase}
-        isAutoPlayOpponent={isAutoPlayOpponent}
-        onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
-        onRestart={handleRestart}
-        onConcede={pvpMeta?.onConcede}
-        onLeavePvpRoom={pvpMeta?.onLeaveRoom}
-        onExit={onNavigateToBuilder}
-        onInspectCard={handleInspectCard}
-        onHoverCard={handleHoverCard}
-      />
-
-      {/* Slide-over Drawers for Narrow Viewports (< 1024px) */}
-      {activeDrawer !== 'none' && (
-        <div
-          data-drawer={activeDrawer}
-          className={`lg:hidden fixed inset-0 flex bg-slate-950/75 backdrop-blur-xs ${
-            activeDrawer === 'inspector' ? 'z-[60]' : 'z-50'
-          }`}
-          onClick={() => setActiveDrawer('none')}
-        >
-          {activeDrawer === 'inspector' && (
-            <div className="h-full flex" onClick={(e) => e.stopPropagation()}>
-              <CardInspectorPane
-                className="w-72 max-w-[85vw] shrink-0 h-full shadow-2xl"
-                inspectedCard={hoveredCard || inspectedCard}
-                inspectedCreature={activeInspectedCreature}
-                gameState={state}
-                livePower={liveInspectedPower}
-                friendlyBattleZone={state.players[localSeat].battleZone}
-                turn={state.turn}
-                activePlayer={state.activePlayer}
-                localSeat={localSeat}
-                phase={state.phase}
-                opponentDeck={selectedOpponentDeck}
-                availableOpponentDecks={availableOpponentDecks}
-                isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
-                onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
-                pvpInspectorMeta={
-                  pvpMeta
-                    ? {
-                        roomCode: pvpMeta.roomCode,
-                        opponentDisplayName: pvpMeta.opponentDisplayName,
-                        opponentDeckName: pvpMeta.opponentDeckName,
-                        connectionStatus: pvpMeta.connectionStatus
-                      }
-                    : undefined
-                }
-                onClose={() => setActiveDrawer('none')}
-              />
-            </div>
-          )}
-
-          {activeDrawer === 'controls' && (
-            <div className="h-full flex ml-auto" onClick={(e) => e.stopPropagation()}>
-              <DuelLogPane
-                className="w-80 max-w-[90vw] shrink-0 h-full shadow-2xl"
-                actionLog={state.actionLog}
-                activePlayer={state.activePlayer}
-                phase={state.phase}
-                isAutoPlayOpponent={isAutoPlayOpponent}
-                onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
-                onRestart={() => {
-                  handleRestart();
-                  setActiveDrawer('none');
-                }}
-                onConcede={
-                  pvpMeta
-                    ? () => {
-                        pvpMeta.onConcede();
-                        setActiveDrawer('none');
-                      }
-                    : undefined
-                }
-                onLeavePvpRoom={
-                  pvpMeta
-                    ? () => {
-                        pvpMeta.onLeaveRoom();
-                        setActiveDrawer('none');
-                      }
-                    : undefined
-                }
-                onExit={onNavigateToBuilder}
-                onInspectCard={(c) => {
-                  handleInspectCard(c);
-                  setActiveDrawer('inspector');
-                }}
-                onHoverCard={handleHoverCard}
-                onClose={() => setActiveDrawer('none')}
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Modals & Overlays */}
       <TriggerModal
@@ -2541,38 +2729,44 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
       {state.winner !== null && inspectingFinishedBoard && (
         <div
-          data-testid="finished-board-bar"
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-400/60 shadow-2xl flex flex-wrap items-center gap-2.5 backdrop-blur-md"
+          className={`fixed top-14 left-0 ${
+            isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
+          } z-50 flex justify-center px-3 pointer-events-none`}
         >
-          <span className="text-xs font-cinzel font-bold text-amber-200 flex items-center gap-1.5">
-            <Eye className="w-3.5 h-3.5 text-cyan-400" />
-            {state.winner === localSeat ? 'Victory — Inspecting Final Board' : 'Defeat — Inspecting Final Board'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setInspectingFinishedBoard(false)}
-            className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600 cursor-pointer"
+          <div
+            data-testid="finished-board-bar"
+            className="pointer-events-auto px-4 py-2 rounded-lg bg-dark-surface-container-low/95 border border-dark-primary/60 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md"
           >
-            Back to Summary
-          </button>
-          {onNavigateToMatchHistory && (
+            <span className="text-xs font-headline font-semibold text-dark-primary flex items-center gap-1.5">
+              <Eye className="w-3.5 h-3.5" />
+              {state.winner === localSeat ? 'Victory — Inspecting Final Board' : 'Defeat — Inspecting Final Board'}
+            </span>
             <button
               type="button"
-              onClick={onNavigateToMatchHistory}
-              className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold border border-slate-600 flex items-center gap-1 cursor-pointer"
+              onClick={() => setInspectingFinishedBoard(false)}
+              className="px-3 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
             >
-              <History className="w-3.5 h-3.5" />
-              Match History
+              Back to Summary
             </button>
-          )}
-          <button
-            type="button"
-            onClick={pvpMeta ? pvpMeta.onRematch : handleRestart}
-            className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {pvpMeta ? 'Rematch' : 'Play Again'}
-          </button>
+            {onNavigateToMatchHistory && (
+              <button
+                type="button"
+                onClick={onNavigateToMatchHistory}
+                className="px-3 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-primary text-xs font-label font-semibold border border-dark-outline-variant flex items-center gap-1 cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5" />
+                Match History
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={pvpMeta ? pvpMeta.onRematch : handleRestart}
+              className="px-3 py-1 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {pvpMeta ? 'Rematch' : 'Play Again'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -2581,20 +2775,21 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           data-testid="deck-change-prompt"
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4"
+          aria-labelledby="deck-change-prompt-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-dark-surface-container-lowest/85 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-slate-900 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-lg border border-dark-secondary/50 bg-dark-surface-container-low p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 shrink-0">
+              <div className="p-2.5 rounded-md bg-dark-secondary-container/40 border border-dark-secondary/40 text-dark-secondary shrink-0">
                 <Layers className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-cinzel text-lg font-bold text-amber-100">
+                <h2 id="deck-change-prompt-title" className="font-headline text-lg font-semibold text-dark-on-surface">
                   Deck Updated in Builder
                 </h2>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                <p className="font-body text-xs text-dark-on-surface-variant mt-1 leading-relaxed">
                   You currently have an active duel underway. Would you like to restart the match with{' '}
-                  <span className="font-semibold text-white">{deckChangePrompt.deck.name}</span> or continue playing your current match?
+                  <span className="font-semibold text-dark-on-surface">{deckChangePrompt.deck.name}</span> or continue playing your current match?
                 </p>
               </div>
             </div>
@@ -2605,7 +2800,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   dismissedDeckFpRef.current = deckChangePrompt.fingerprint;
                   setDeckChangePrompt(null);
                 }}
-                className="w-full sm:w-1/2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 cursor-pointer"
+                className="w-full sm:w-1/2 py-2.5 px-3 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
               >
                 Continue Current Match
               </button>
@@ -2619,6 +2814,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   setVfxClearSignal((s) => s + 1);
                   setInspectingFinishedBoard(false);
                   setSelectedAttackerId(null);
+                  setTapChoiceCreatureId(null);
                   setSelectedShieldIndices([]);
                   setEvolutionCandidate(null);
                   setSpellCandidate(null);
@@ -2632,7 +2828,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   });
                   startNewCoinToss();
                 }}
-                className="w-full sm:w-1/2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                className="w-full sm:w-1/2 py-2.5 px-3 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold cursor-pointer hover:opacity-90"
               >
                 Restart with New Deck
               </button>
@@ -2643,40 +2839,46 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
       {spellCandidate && spellCandidate.maxTargets > 1 && (
         <div
-          data-testid="multi-spell-target-bar"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-purple-400/60 shadow-2xl flex flex-wrap items-center gap-3 backdrop-blur-md"
+          className={`fixed bottom-40 lg:bottom-36 left-0 ${
+            isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
+          } z-40 flex justify-center px-3 pointer-events-none`}
         >
-          <span className="text-xs font-medium text-purple-100">
-            {spellCandidate.card.name}: Selected {spellCandidate.selectedTargetIds.length} / {spellCandidate.maxTargets}
-          </span>
-          <button
-            type="button"
-            disabled={spellCandidate.selectedTargetIds.length < spellCandidate.minTargets}
-            onClick={() => {
-              const cand = spellCandidate;
-              setSpellCandidate(null);
-              beginPlayWithManualMana({
-                kind: 'spell',
-                cardInstanceId: cand.cardInstanceId,
-                card: cand.card,
-                targets: cand.selectedTargetIds
-              });
-            }}
-            className={`px-3 py-1 rounded-lg text-xs font-bold ${
-              spellCandidate.selectedTargetIds.length >= spellCandidate.minTargets
-                ? 'bg-purple-500 hover:bg-purple-400 text-white cursor-pointer'
-                : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-            }`}
+          <div
+            data-testid="multi-spell-target-bar"
+            className="pointer-events-auto px-4 py-2.5 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-3 backdrop-blur-md"
           >
-            Confirm ({spellCandidate.selectedTargetIds.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSpellCandidate(null)}
-            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer"
-          >
-            Cancel
-          </button>
+            <span className="font-body text-xs font-medium text-dark-on-surface">
+              {spellCandidate.card.name}: Selected {spellCandidate.selectedTargetIds.length} / {spellCandidate.maxTargets}
+            </span>
+            <button
+              type="button"
+              disabled={spellCandidate.selectedTargetIds.length < spellCandidate.minTargets}
+              onClick={() => {
+                const cand = spellCandidate;
+                setSpellCandidate(null);
+                beginPlayWithManualMana({
+                  kind: 'spell',
+                  cardInstanceId: cand.cardInstanceId,
+                  card: cand.card,
+                  targets: cand.selectedTargetIds
+                });
+              }}
+              className={`px-3 py-1 rounded text-xs font-label font-semibold ${
+                spellCandidate.selectedTargetIds.length >= spellCandidate.minTargets
+                  ? 'bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90'
+                  : 'bg-dark-surface-container text-dark-on-surface-variant opacity-60 cursor-not-allowed'
+              }`}
+            >
+              Confirm ({spellCandidate.selectedTargetIds.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSpellCandidate(null)}
+              className="px-2.5 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant text-xs font-label cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 
@@ -2698,7 +2900,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
       />
 
       {/* Floating Attack vs $tap Choice Bar */}
-      {tapChoiceCreatureId && (() => {
+      {tapChoiceCreatureId && !isInterruptLocked && (() => {
         const tapChoiceCreature = state.players[localSeat].battleZone.find((c) => c.instanceId === tapChoiceCreatureId);
         if (!tapChoiceCreature) return null;
         const canAttackWithChoice = canCreatureAttack(state, tapChoiceCreature, undefined, localSeat).valid;
@@ -2708,56 +2910,62 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         );
         return (
           <div
-            data-testid="tap-choice-bar"
-            className="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 px-4 py-3 rounded-2xl bg-slate-900/95 border border-violet-400/60 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md max-w-[calc(100vw-24px)]"
+            className={`fixed bottom-40 lg:bottom-36 left-0 ${
+              isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
+            } z-40 flex justify-center px-3 pointer-events-none`}
           >
-            <span className="text-xs font-cinzel font-bold text-slate-100">
-              {tapChoiceCreature.card.name}:
-            </span>
-            <button
-              type="button"
-              disabled={!canAttackWithChoice}
-              onClick={() => {
-                setTapChoiceCreatureId(null);
-                setSelectedAttackerId(tapChoiceCreature.instanceId);
-                setSelectedShieldIndices([]);
-                showToast('Select an opponent shield or creature target to attack!');
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                canAttackWithChoice
-                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-                  : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-              }`}
-              title={canAttackWithChoice ? 'Declare an attack' : 'Cannot attack right now'}
+            <div
+              data-testid="tap-choice-bar"
+              className="pointer-events-auto px-4 py-3 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md"
             >
-              Attack
-            </button>
-            {availableTapOptions.map((opt) => (
+              <span className="text-xs font-headline font-semibold text-dark-on-surface">
+                {tapChoiceCreature.card.name}:
+              </span>
               <button
-                key={opt.source}
                 type="button"
+                disabled={!canAttackWithChoice}
                 onClick={() => {
                   setTapChoiceCreatureId(null);
-                  dispatch({
-                    type: 'ACTIVATE_TAP_ABILITY',
-                    player: localSeat,
-                    creatureInstanceId: tapChoiceCreature.instanceId,
-                    abilitySource: opt.source
-                  });
+                  setSelectedAttackerId(tapChoiceCreature.instanceId);
+                  setSelectedShieldIndices([]);
+                  showToast('Select an opponent shield or creature target to attack!');
                 }}
-                title={opt.description}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white cursor-pointer transition-colors"
+                className={`px-3.5 py-1.5 rounded text-xs font-label font-semibold transition-colors ${
+                  canAttackWithChoice
+                    ? 'bg-dark-secondary text-dark-on-secondary cursor-pointer hover:opacity-90'
+                    : 'bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant/50 opacity-60 cursor-not-allowed'
+                }`}
+                title={canAttackWithChoice ? 'Declare an attack' : 'Cannot attack right now'}
               >
-                {opt.label}
+                Attack
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setTapChoiceCreatureId(null)}
-              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 cursor-pointer"
-            >
-              Cancel
-            </button>
+              {availableTapOptions.map((opt) => (
+                <button
+                  key={opt.source}
+                  type="button"
+                  onClick={() => {
+                    setTapChoiceCreatureId(null);
+                    dispatch({
+                      type: 'ACTIVATE_TAP_ABILITY',
+                      player: localSeat,
+                      creatureInstanceId: tapChoiceCreature.instanceId,
+                      abilitySource: opt.source
+                    });
+                  }}
+                  title={opt.description}
+                  className="px-3.5 py-1.5 rounded text-xs font-label font-semibold bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90"
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setTapChoiceCreatureId(null)}
+                className="px-2.5 py-1.5 rounded text-xs font-label text-dark-on-surface bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         );
       })()}
@@ -2808,17 +3016,23 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
       {state.pendingInteraction?.type === 'TARGET_SELECTION' &&
         state.pendingInteraction.player === localSeat &&
         state.pendingInteraction.minTargets === 0 && (
-          <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 bg-slate-900/95 border border-amber-500/60 rounded-xl px-4 py-2 shadow-2xl backdrop-blur-md">
-            <span className="text-xs text-amber-200 font-medium font-sans">
-              {state.pendingInteraction.prompt}
-            </span>
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [] })}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-cinzel font-bold border border-slate-600 transition-colors cursor-pointer"
-            >
-              Skip Ability
-            </button>
+          <div
+            className={`fixed bottom-40 lg:bottom-36 left-0 ${
+              isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
+            } z-40 flex justify-center px-3 pointer-events-none`}
+          >
+            <div className="pointer-events-auto flex items-center gap-2.5 bg-dark-surface-container-low/95 border border-dark-secondary/60 rounded-lg px-4 py-2 shadow-2xl backdrop-blur-md">
+              <span className="text-xs text-dark-secondary font-body font-medium">
+                {state.pendingInteraction.prompt}
+              </span>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [] })}
+                className="px-2.5 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
+              >
+                Skip Ability
+              </button>
+            </div>
           </div>
       )}
 
@@ -2827,27 +3041,28 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           data-testid="duel-illegal-deck-blocker"
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4"
+          aria-labelledby="illegal-deck-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-dark-surface-container-lowest/90 backdrop-blur-md p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-slate-900/95 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-lg border border-dark-error/40 bg-dark-surface-container-low p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
+              <div className="p-2.5 rounded-md bg-dark-error-container/50 border border-dark-error/40 text-dark-error shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-cinzel text-lg font-bold text-rose-100">
+                <h2 id="illegal-deck-dialog-title" className="font-headline text-lg font-semibold text-dark-on-surface">
                   {isActiveDeckCopyIllegal ? 'Illegal Deck Detected' : 'Draft / Undersized Deck'}
                 </h2>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                <p className="font-body text-xs text-dark-on-surface-variant mt-1 leading-relaxed">
                   {isActiveDeckCopyIllegal ? (
                     <>
-                      <span className="font-semibold text-white">{activeDeck.name}</span> exceeds Duel Masters&apos; 4-copy limit per canonical card name across set printings:
+                      <span className="font-semibold text-dark-on-surface">{activeDeck.name}</span> exceeds Duel Masters&apos; 4-copy limit per canonical card name across set printings:
                     </>
                   ) : (
                     <>
-                      <span className="font-semibold text-white">{activeDeck.name}</span> currently has{' '}
-                      <span className="font-bold text-amber-300">{activeDeckItemCount}</span> card{activeDeckItemCount === 1 ? '' : 's'}. English Duel Masters rules require at least{' '}
-                      <span className="font-bold text-white">40 cards</span> to start a duel.
+                      <span className="font-semibold text-dark-on-surface">{activeDeck.name}</span> currently has{' '}
+                      <span className="font-semibold text-dark-secondary">{activeDeckItemCount}</span> card{activeDeckItemCount === 1 ? '' : 's'}. English Duel Masters rules require at least{' '}
+                      <span className="font-semibold text-dark-on-surface">40 cards</span> to start a duel.
                     </>
                   )}
                 </p>
@@ -2855,11 +3070,11 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             </div>
 
             {isActiveDeckCopyIllegal && (
-              <ul className="rounded-xl bg-slate-950/70 border border-rose-500/25 p-3 space-y-1.5 text-xs text-rose-200 max-h-40 overflow-y-auto">
+              <ul className="rounded-md bg-dark-surface-container border border-dark-error/30 p-3 space-y-1.5 text-xs text-dark-error max-h-40 overflow-y-auto custom-scrollbar">
                 {activeDeckCopyLegality.overLimitCards.map((v) => (
                   <li key={v.canonicalName} className="flex items-center justify-between gap-2">
                     <span className="font-medium truncate">{v.name}</span>
-                    <span className="font-bold text-rose-300 shrink-0">
+                    <span className="font-arena-mono shrink-0">
                       {v.count} / {v.limit} copies
                     </span>
                   </li>
@@ -2867,7 +3082,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               </ul>
             )}
 
-            <p className="text-[11px] text-slate-400">
+            <p className="font-body text-[11px] text-dark-on-surface-variant">
               {isActiveDeckCopyIllegal
                 ? 'Trim duplicate printings in the Deck Builder or play this match with a legal preset deck instead.'
                 : 'Add more cards in the Deck Builder to reach 40+ cards, or play this match with a legal preset deck instead.'}
@@ -2878,7 +3093,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToBuilder}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-cinzel text-xs font-bold shadow-lg transition-colors cursor-pointer"
+                  className="flex-1 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold shadow-sm hover:opacity-90 cursor-pointer"
                 >
                   Fix in Deck Builder
                 </button>
@@ -2887,7 +3102,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleUsePresetFallback}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-cinzel text-xs font-bold transition-colors cursor-pointer"
+                  className="flex-1 px-4 py-2.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-xs font-semibold cursor-pointer"
                 >
                   Use Preset: {fallbackPresetDeck.name}
                 </button>
@@ -2898,9 +3113,15 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
       )}
 
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 text-white font-semibold text-xs shadow-2xl animate-fade-in pointer-events-none">
-          <Sparkles className="w-4 h-4" />
-          <span>{toastMessage}</span>
+        <div
+          className={`fixed top-1/2 -translate-y-1/2 left-0 ${
+            isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
+          } z-50 flex justify-center px-3 pointer-events-none`}
+        >
+          <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-surface-container-lowest/95 text-dark-secondary border border-dark-secondary/70 font-label font-semibold text-xs shadow-2xl backdrop-blur-sm animate-fade-in">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
         </div>
       )}
         </div>
@@ -3066,7 +3287,7 @@ export const DuelArena: React.FC<DuelArenaProps> = (props) => {
         setPvpBusy(false);
       }
     },
-    [attachTransport]
+    [attachTransport, props.activeDeck.mode]
   );
 
   const handleJoinRoom = useCallback(
@@ -3096,7 +3317,7 @@ export const DuelArena: React.FC<DuelArenaProps> = (props) => {
         setPvpBusy(false);
       }
     },
-    [attachTransport]
+    [attachTransport, props.activeDeck.mode]
   );
 
   const handleReconnectStored = useCallback(async () => {

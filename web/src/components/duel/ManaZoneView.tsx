@@ -1,9 +1,9 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Sparkles, Undo2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Undo2, ChevronDown, ChevronUp } from 'lucide-react';
 import { m } from 'motion/react';
 import type { ManaCardInstance, Phase, PlayerId } from '../../engine/types';
-import type { CardDefinition, Civilization } from '../../types/card';
-import { CivilizationIcon } from '../card/CivilizationIcon.tsx';
+import type { CardDefinition } from '../../types/card';
+import { getCivBorderClass } from './AbilityBadges.tsx';
 
 export interface ManaZoneViewProps {
   manaZone: ManaCardInstance[];
@@ -43,13 +43,14 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
 }) => {
   const isOpponent = owner !== localSeat;
   const selectedPaymentSet = new Set(selectedPaymentManaIds);
-  const untappedMana = manaZone.filter((m) =>
-    manaPaymentMode && !isOpponent ? !m.isSpent && !selectedPaymentSet.has(m.instanceId) : !m.isTapped
+  const untappedMana = manaZone.filter((mCard) =>
+    manaPaymentMode && !isOpponent
+      ? !mCard.isSpent && !selectedPaymentSet.has(mCard.instanceId)
+      : !mCard.isTapped
   );
   const untappedCount = untappedMana.length;
   const totalCount = manaZone.length;
 
-  // Smart auto-expand on narrow mobile during MANA_CHARGE or manual mana payment
   const shouldAutoExpandMobile =
     !isOpponent &&
     (manaPaymentMode || (isPlayerTurn && phase === 'MANA_CHARGE' && !manaChargedThisTurn));
@@ -74,38 +75,42 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
     window.addEventListener('pointerup', handleGlobalPointerUp);
     window.addEventListener('pointercancel', handleGlobalPointerUp);
     window.addEventListener('mouseup', handleGlobalPointerUp);
+    window.addEventListener('blur', handleGlobalPointerUp);
     return () => {
       window.removeEventListener('pointerup', handleGlobalPointerUp);
       window.removeEventListener('pointercancel', handleGlobalPointerUp);
       window.removeEventListener('mouseup', handleGlobalPointerUp);
+      window.removeEventListener('blur', handleGlobalPointerUp);
     };
   }, []);
 
-  const allCivilizations = Array.from(
-    new Set(manaZone.flatMap((m) => m.card.civilizations))
-  ) as Civilization[];
+  // Fluid mana card dimensions derived from viewport height (no fixed breakpoint boxes)
+  const cardSizeClass = isOpponent
+    ? 'h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] aspect-[5/7]'
+    : 'h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] aspect-[5/7]';
+  const slotSizeClass = isOpponent
+    ? 'h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] min-w-[calc(var(--arena-opp-mana-h,40px)*0.72)]'
+    : 'h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] min-w-[calc(var(--arena-player-mana-h,56px)*0.72)]';
 
-  const untappedCivs = new Set(
-    untappedMana.flatMap((m) => m.card.civilizations)
-  );
-
-  // Outer non-rotated slot sized with clearance for 90-degree rotated card art inside
-  const slotDimensions = 'w-11 h-14 sm:w-12 sm:h-[62px] md:w-[54px] md:h-[68px]';
-  const innerCardDimensions = 'w-8 h-[46px] sm:w-[38px] sm:h-[54px] md:w-[42px] md:h-[58px]';
-
-  // Empty State
   if (totalCount === 0) {
     return (
       <div
         data-vfx-id={`mana-zone-${owner}`}
-        title={`${isOpponent ? "Opponent's" : "Your"} Mana: 0/0`}
-        className={`h-8 sm:h-11 px-2.5 sm:px-3 rounded-md bg-slate-950/35 border border-slate-800/45 flex items-center justify-between select-none shrink-0 ${className}`}
+        title={`${isOpponent ? "Opponent's" : 'Your'} Mana: 0/0`}
+        className={`relative h-8 px-3 bg-dark-surface-container/60 flex items-center justify-between select-none shrink-0 ${className}`}
       >
-        <div className="flex items-center gap-1.5 text-[9px] font-cinzel font-bold text-slate-500 tracking-wider">
-          <Sparkles className="w-2.5 h-2.5 text-amber-500/50" />
-          <span>{isOpponent ? 'OPPONENT MANA' : 'MANA ZONE'}</span>
-        </div>
-        <span className="text-[9px] font-mono text-slate-600 font-bold tabular-nums">0/0</span>
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-dark-outline to-transparent ${
+            isOpponent ? 'bottom-0' : 'top-0'
+          }`}
+        />
+        <span className="font-label text-[10px] tracking-wider uppercase text-dark-on-surface-variant/60">
+          {isOpponent ? 'Opponent Mana' : 'Mana Zone'}
+        </span>
+        <span className="font-arena-mono text-[11px] text-dark-on-surface-variant tabular-nums">
+          {isOpponent ? '0/0 Mana' : '0/0 Ready'}
+        </span>
       </div>
     );
   }
@@ -116,7 +121,7 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
   const applyDragToggleIfUnvisited = (instanceId: string) => {
     if (isOpponent || !activeToggleHandler || !isDraggingRef.current) return;
     if (dragVisitedRef.current.has(instanceId)) return;
-    const targetCard = manaZone.find((m) => m.instanceId === instanceId);
+    const targetCard = manaZone.find((c) => c.instanceId === instanceId);
     if (!targetCard || Boolean(targetCard.isSpent)) return;
     dragVisitedRef.current.add(instanceId);
     activeToggleHandler(instanceId, targetTapRef.current);
@@ -126,80 +131,55 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
     <div
       data-vfx-id={`mana-zone-${owner}`}
       data-mana-expanded={isMobileExpanded ? 'true' : 'false'}
-      title={`${isOpponent ? "Opponent's" : "Your"} Mana: ${untappedCount}/${totalCount} (${untappedCount} ready, ${totalCount - untappedCount} tapped)`}
+      title={`${isOpponent ? "Opponent's" : 'Your'} Mana: ${untappedCount}/${totalCount}`}
       onDragStart={(e) => e.preventDefault()}
-      className={`relative rounded-md border flex flex-col select-none shrink-0 transition-all ${
-        isPlayerPaymentMode
-          ? 'bg-amber-950/35 border-amber-400/90 ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/20'
-          : 'bg-slate-950/45 border-slate-800/70'
+      className={`relative bg-dark-surface-container/60 flex flex-col select-none shrink-0 transition-colors ${
+        isPlayerPaymentMode ? 'ring-1 ring-dark-secondary bg-dark-secondary-container/20' : ''
       } ${className}`}
     >
-      {/* Mobile (< 1024px) Summary Bar + Collapsible Toggle */}
-      <div className="lg:hidden flex items-center justify-between gap-2 px-2 py-1 min-h-[32px]">
+      {/* Fading Horizontal Gradient Divider (bottom for opponent, top for player) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-dark-outline to-transparent ${
+          isOpponent ? 'bottom-0' : 'top-0'
+        }`}
+      />
+
+      {/* Mobile Summary & Toggle */}
+      <div className="lg:hidden flex items-center justify-between gap-2 px-2 py-1 min-h-[30px]">
         <button
           type="button"
           onClick={() => setManualMobileToggle((prev) => (prev !== null ? !prev : !isMobileExpanded))}
           data-testid={`mana-collapse-toggle-${owner}`}
-          className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-amber-300 cursor-pointer"
+          className="flex items-center gap-1.5 text-[11px] font-arena-mono text-dark-primary cursor-pointer"
         >
-          <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
-          <span className="uppercase font-cinzel text-[9px] text-slate-300">
+          <span className="font-label text-[10px] uppercase text-dark-on-surface-variant">
             {isOpponent ? 'Opp Mana' : 'Mana'}
           </span>
-          <span className="tabular-nums text-amber-300">
+          <span className="tabular-nums">
             {untappedCount}/{totalCount}
           </span>
-          <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
-            {allCivilizations.map((civ) => {
-              const isReady = untappedCivs.has(civ);
-              return (
-                <span
-                  key={civ}
-                  className={isReady ? 'opacity-100' : 'opacity-30 grayscale'}
-                  title={`${civ} (${isReady ? 'Ready' : 'Tapped'})`}
-                >
-                  <CivilizationIcon civilization={civ} className="w-2.5 h-2.5" />
-                </span>
-              );
-            })}
-          </div>
-          {!isOpponent && (
-            <span className="inline-flex items-center text-slate-400 ml-0.5">
-              {isMobileExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </span>
-          )}
+          {isMobileExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {canUndoMana && !isOpponent && (
-            <button
-              type="button"
-              onClick={onUndoMana}
-              title="Undo mana charge"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-300 font-mono text-[9px] font-bold cursor-pointer"
-            >
-              <Undo2 className="w-2.5 h-2.5 text-amber-400" />
-              <span>Undo</span>
-            </button>
-          )}
-          {isOpponent && (
-            <button
-              type="button"
-              onClick={() => setManualMobileToggle((prev) => (prev !== null ? !prev : !isMobileExpanded))}
-              className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
-              aria-label="Toggle opponent mana cards"
-            >
-              {isMobileExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-          )}
-        </div>
+        {canUndoMana && !isOpponent && (
+          <button
+            type="button"
+            onClick={onUndoMana}
+            title="Undo mana charge"
+            className="flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-secondary/50 text-dark-secondary font-arena-mono text-[10px] cursor-pointer"
+          >
+            <Undo2 className="w-3 h-3" />
+            <span>Undo</span>
+          </button>
+        )}
       </div>
 
-      {/* Expandable Cards Strip (Always visible on desktop lg+, collapsible on mobile) */}
+      {/* Mana Cards Row */}
       <div
         className={`${
           isMobileExpanded ? 'flex' : 'hidden lg:flex'
-        } items-center justify-between gap-2 px-2 h-[70px] sm:h-18 md:h-20 border-t border-slate-800/60 lg:border-t-0`}
+        } ${isOpponent ? 'items-start pt-0 pb-1.5' : 'items-end pt-1.5 pb-0'} justify-between gap-2 px-2.5`}
       >
         <m.div
           layoutScroll
@@ -213,178 +193,159 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
               applyDragToggleIfUnvisited(hoveredId);
             }
           }}
-          className="flex items-center gap-1.5 overflow-x-auto py-1 min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`flex ${isOpponent ? 'items-start' : 'items-end'} gap-1.5 sm:gap-2 overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
           {manaZone.map((manaCard) => {
-              const card = manaCard.card;
-              const isPlayer = owner === localSeat;
-              const isSpent = Boolean(manaCard.isSpent);
-              const isSelectedForPay = isPlayerPaymentMode && selectedPaymentSet.has(manaCard.instanceId);
-              const isTapped = isPlayerPaymentMode ? isSpent || isSelectedForPay : manaCard.isTapped;
-              const isLockedSpent = isPlayer && isSpent;
-              const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
+            const card = manaCard.card;
+            const isPlayer = owner === localSeat;
+            const isSpent = Boolean(manaCard.isSpent);
+            const isSelectedForPay = isPlayerPaymentMode && selectedPaymentSet.has(manaCard.instanceId);
+            const isTapped = isPlayerPaymentMode ? isSpent || isSelectedForPay : manaCard.isTapped;
+            const isLockedSpent = isPlayer && isSpent;
+            const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
+            const civBorder = getCivBorderClass(card.civilizations[0]);
 
-              const innerTransformClass = isPlayer
-                ? isSelectedForPay
-                  ? 'border-emerald-400 ring-2 ring-emerald-400/80 shadow-md shadow-emerald-500/30'
-                  : isTapped
-                  ? 'opacity-60 border-slate-600'
-                  : isPlayerPaymentMode
-                  ? 'hover:brightness-110 border-amber-400 shadow-md ring-2 ring-amber-400/60'
-                  : 'hover:brightness-110 border-amber-400/75 shadow-sm ring-1 ring-amber-400/20'
-                : isTapped
-                ? 'opacity-50 border-slate-700'
-                : 'border-slate-700 shadow-xs';
-
-              return (
-                <m.div
-                  key={manaCard.instanceId}
-                  layout="position"
-                  layoutId={`card-${manaCard.instanceId}`}
-                  initial={{ opacity: 0, scale: 0.85 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                  data-mana-id={isPlayer ? manaCard.instanceId : undefined}
-                  data-vfx-id={`mana-${manaCard.instanceId}`}
-                  draggable={false}
-                  onDragStart={(e) => e.preventDefault()}
-                  onMouseEnter={() => onHoverCard?.(card)}
-                  onMouseLeave={() => onHoverCard?.(null)}
-                  onContextMenu={(e) => {
+            return (
+              <m.div
+                key={manaCard.instanceId}
+                layout="position"
+                layoutId={`card-${manaCard.instanceId}`}
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                data-mana-id={isPlayer ? manaCard.instanceId : undefined}
+                data-vfx-id={`mana-${manaCard.instanceId}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${card.name} mana (${card.civilizations.join('/')}), ${
+                  isLockedSpent ? 'spent' : isSelectedForPay ? 'selected for payment' : isTapped ? 'tapped' : 'ready'
+                }`}
+                draggable={false}
+                onDragStart={(e) => e.preventDefault()}
+                onMouseEnter={() => onHoverCard?.(card)}
+                onMouseLeave={() => onHoverCard?.(null)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onInspectCard?.(card);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onInspectCard?.(card);
-                  }}
-                  onPointerDown={(e) => {
                     if (isOpponent || !activeToggleHandler) {
                       onInspectCard?.(card);
-                      return;
-                    }
-                    if (isLockedSpent) {
+                    } else if (isLockedSpent) {
                       activeToggleHandler(manaCard.instanceId, false);
-                      return;
+                    } else {
+                      const nextState = isPlayerPaymentMode ? !isSelectedForPay : !manaCard.isTapped;
+                      activeToggleHandler(manaCard.instanceId, nextState);
                     }
-                    e.preventDefault();
-                    isDraggingRef.current = true;
-                    dragVisitedRef.current = new Set([manaCard.instanceId]);
-                    const nextState = isPlayerPaymentMode ? !isSelectedForPay : !manaCard.isTapped;
-                    targetTapRef.current = nextState;
-                    activeToggleHandler(manaCard.instanceId, nextState);
-                  }}
-                  onPointerEnter={() => {
-                    onHoverCard?.(card);
-                    applyDragToggleIfUnvisited(manaCard.instanceId);
-                  }}
-                  className={`relative shrink-0 ${slotDimensions} flex items-center justify-center ${
-                    isPlayer ? 'touch-none' : ''
-                  } ${isLockedSpent ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                  title={
-                    isPlayer
-                      ? `${card.name} (${card.civilizations.join('/')}) - ${
-                          isLockedSpent
-                            ? 'Spent this turn (Locked until start of turn)'
-                            : isSelectedForPay
-                            ? 'Selected to pay mana (Click or drag to unselect)'
-                            : isPlayerPaymentMode
-                            ? 'Click or drag to tap this mana for payment'
-                            : isTapped
-                            ? 'Staged Mana (Click or drag to untap)'
-                            : 'Ready (Click or drag to tap)'
-                        }`
-                      : `${card.name} (${card.civilizations.join('/')}) - ${
-                          isTapped ? 'Tapped' : 'Ready'
-                        }`
                   }
+                }}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  if (isOpponent || !activeToggleHandler) {
+                    onInspectCard?.(card);
+                    return;
+                  }
+                  if (isLockedSpent) {
+                    activeToggleHandler(manaCard.instanceId, false);
+                    return;
+                  }
+                  e.preventDefault();
+                  isDraggingRef.current = true;
+                  dragVisitedRef.current = new Set([manaCard.instanceId]);
+                  const nextState = isPlayerPaymentMode ? !isSelectedForPay : !manaCard.isTapped;
+                  targetTapRef.current = nextState;
+                  activeToggleHandler(manaCard.instanceId, nextState);
+                }}
+                onPointerEnter={() => {
+                  onHoverCard?.(card);
+                  applyDragToggleIfUnvisited(manaCard.instanceId);
+                }}
+                className={`relative shrink-0 ${slotSizeClass} flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
+                  isTapped ? 'items-center mx-[clamp(4px,0.8dvh,10px)]' : isOpponent ? 'items-start' : 'items-end'
+                } justify-center ${isPlayer ? 'touch-none' : ''} ${
+                  isLockedSpent ? 'cursor-not-allowed' : 'cursor-pointer'
+                }`}
+                title={`${card.name} (${card.civilizations.join('/')}) — ${
+                  isLockedSpent
+                    ? 'Spent this turn'
+                    : isSelectedForPay
+                    ? 'Selected for payment'
+                    : isTapped
+                    ? 'Tapped'
+                    : 'Ready'
+                }`}
+              >
+                <m.div
+                  initial={false}
+                  animate={{
+                    rotate: isTapped ? 90 : 180,
+                    scale: isSelectedForPay ? 0.92 : isTapped ? 0.9 : 1
+                  }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                  className={`relative ${cardSizeClass} overflow-hidden border shadow-sm transition-opacity ${
+                    isTapped
+                      ? isSelectedForPay
+                        ? 'rounded-sm border-2 border-dark-primary opacity-90'
+                        : 'rounded-sm border-dark-outline-variant opacity-50'
+                      : isOpponent
+                      ? `rounded-t-sm border-b-0 ${civBorder}`
+                      : `rounded-b-sm border-t-0 ${civBorder}`
+                  }`}
                 >
-                  {/* Inner Rotating Card Art Frame */}
-                  <m.div
-                    initial={false}
-                    animate={{
-                      rotate: isTapped ? 90 : 180,
-                      scale: isSelectedForPay ? 0.95 : isTapped ? 0.9 : 1
+                  <img
+                    src={imageSrc}
+                    alt={card.name}
+                    draggable={false}
+                    className="w-full h-full object-cover pointer-events-none select-none"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      if (card.imageUrl && target.src !== card.imageUrl) {
+                        target.src = card.imageUrl;
+                      }
                     }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                    className={`relative ${innerCardDimensions} aspect-[491/682] rounded-xs sm:rounded-sm overflow-hidden border transition-colors duration-150 ${innerTransformClass}`}
-                  >
-                    <img
-                      src={imageSrc}
-                      alt={card.name}
-                      draggable={false}
-                      className="w-full h-full object-cover pointer-events-none select-none"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        if (card.imageUrl && target.src !== card.imageUrl) {
-                          target.src = card.imageUrl;
-                        }
-                      }}
-                    />
-                  </m.div>
-
-                  {/* Upright Civilization Corner Pip */}
-                  <div className="absolute top-0.5 left-0.5 p-0.5 rounded bg-slate-950/90 border border-slate-800/80 shadow-xs z-10 pointer-events-none">
-                    <CivilizationIcon civilization={card.civilizations[0]} className="w-2.5 h-2.5" />
-                  </div>
-
-                  {/* Upright Non-Rotated Tap / Lock / Pay Indicator */}
-                  {isPlayer && isTapped && (
-                    <div className="absolute inset-x-0 bottom-0.5 flex items-center justify-center z-20 pointer-events-none">
-                      <span
-                        className={`text-[7.5px] leading-none font-mono font-black px-1 py-0.5 rounded border shadow-sm ${
-                          isSpent
-                            ? 'text-slate-200 bg-slate-900/95 border-slate-500/80'
-                            : isSelectedForPay
-                            ? 'text-emerald-200 bg-emerald-950/95 border-emerald-400/90'
-                            : 'text-amber-200 bg-amber-950/95 border-amber-400/80'
-                        }`}
-                      >
-                        {isSpent ? 'LOCK' : isSelectedForPay ? 'PAY' : 'STAGED'}
-                      </span>
-                    </div>
-                  )}
+                  />
                 </m.div>
-              );
-            })}
+
+                {isPlayer && isTapped && (
+                  <span
+                    className={`absolute bottom-0.5 inset-x-0 mx-auto w-fit px-1 rounded text-[8px] font-arena-mono leading-tight pointer-events-none ${
+                      isSpent
+                        ? 'bg-dark-surface-container-lowest/95 text-dark-on-surface-variant'
+                        : isSelectedForPay
+                        ? 'bg-dark-primary text-dark-on-primary'
+                        : 'bg-dark-secondary-container/90 text-dark-on-secondary-container'
+                    }`}
+                  >
+                    {isSpent ? 'LOCK' : isSelectedForPay ? 'PAY' : 'TAP'}
+                  </span>
+                )}
+              </m.div>
+            );
+          })}
         </m.div>
 
-        {/* Desktop Right Summary & Undo Controls (Hidden on mobile because bar above already displays them) */}
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
+        {/* Right Summary & Undo */}
+        <div className="hidden lg:flex items-center gap-2 self-center shrink-0">
           {canUndoMana && !isOpponent && (
             <button
               type="button"
               onClick={onUndoMana}
-              title="Undo mana charge: return the card charged this turn back to hand"
-              className="flex items-center gap-1 px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 active:scale-95 border border-amber-400/50 text-amber-300 font-mono text-[9.5px] font-bold transition-all cursor-pointer shadow-xs"
+              title="Undo mana charge"
+              className="flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-secondary/50 text-dark-secondary font-arena-mono text-[10px] cursor-pointer"
             >
-              <Undo2 className="w-3 h-3 text-amber-400" />
+              <Undo2 className="w-3 h-3" />
               <span>Undo</span>
             </button>
           )}
-
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-900/90 border border-slate-800/80 text-[10px] font-mono font-bold text-amber-400 shrink-0 shadow-xs">
-            <div className="flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
-              <span className="tabular-nums">
-                {untappedCount}/{totalCount}
-              </span>
-            </div>
-            {allCivilizations.length > 0 && (
-              <div className="flex items-center gap-1 border-l border-slate-800 pl-1.5">
-                {allCivilizations.map((civ) => {
-                  const isReady = untappedCivs.has(civ);
-                  return (
-                    <div
-                      key={civ}
-                      title={`${civ} (${isReady ? 'Ready' : 'Tapped'})`}
-                      className={`rounded-full transition-opacity ${
-                        isReady ? 'opacity-100 drop-shadow-[0_0_3px_rgba(245,158,11,0.5)]' : 'opacity-30 grayscale'
-                      }`}
-                    >
-                      <CivilizationIcon civilization={civ} className="w-2.5 h-2.5" />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <span
+            className={`font-arena-mono text-xs tabular-nums whitespace-nowrap ${
+              isOpponent ? 'text-dark-on-surface-variant' : 'text-dark-primary'
+            }`}
+          >
+            {isOpponent ? `${untappedCount}/${totalCount} Mana` : `${untappedCount}/${totalCount} Ready`}
+          </span>
         </div>
       </div>
     </div>

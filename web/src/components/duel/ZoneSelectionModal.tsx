@@ -355,7 +355,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                         className="w-full"
                         title={opt.label || 'Hidden Card'}
                       >
-                        <div className="absolute inset-x-1 bottom-1.5 z-10 px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-400/35 text-[10px] font-cinzel font-bold text-slate-100 text-center truncate backdrop-blur-xs">
+                        <div className="absolute inset-x-1 bottom-1.5 z-10 px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-400/35 text-[10px] font-cinzel font-bold text-slate-100 text-center truncate backdrop-blur-sm">
                           {opt.label || 'Hidden Card'}
                         </div>
                       </CardBack>

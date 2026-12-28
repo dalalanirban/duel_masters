@@ -1,14 +1,5 @@
 import React from 'react';
-import {
-  Shield,
-  Zap,
-  Moon,
-  Crosshair,
-  Skull,
-  Layers,
-  Sparkles,
-  Swords
-} from 'lucide-react';
+import { Crosshair, Layers, Moon, Shield, Sparkles, Swords } from 'lucide-react';
 import { m } from 'motion/react';
 import type { CreatureInstance, GameState, PlayerId, Phase, PlayerState } from '../../engine/types';
 import type { CardDefinition } from '../../types/card';
@@ -24,8 +15,15 @@ import {
   canCreatureBeAttackedBy,
   isCreatureSummoningSick
 } from '../../engine/combat';
+import { isCreatureUnblockable } from '../../engine/continuous';
 import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
+import { getSurvivorSharedAbilities } from '../../engine/effects';
 import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
+import {
+  AbilityBadgeChip,
+  deriveCardAbilityBadges,
+  getCivDotClass
+} from './AbilityBadges.tsx';
 
 interface BattleZoneViewProps {
   battleZone: CreatureInstance[];
@@ -95,54 +93,53 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
     return (
       <div
         data-vfx-id={`battle-zone-${owner}`}
-        className="w-full h-full flex items-center justify-center select-none shrink-0 pointer-events-none min-h-[3.5rem]"
+        aria-hidden="true"
+        className="w-full flex-1 flex items-center justify-center select-none pointer-events-none min-h-[2.75rem]"
       >
-        <span className="text-[10px] font-cinzel text-slate-600/70 tracking-[0.25em] uppercase">
-          {isOpponent ? '— Opponent Battlefield —' : '— Your Battlefield —'}
+        <span className="font-headline text-[10px] tracking-[0.22em] uppercase text-dark-on-surface-variant/30">
+          {isOpponent ? 'Opponent Battle Zone' : 'Your Battle Zone'}
         </span>
       </div>
     );
   }
 
-  // Dynamic card sizing: generous 104x146px on desktop <=5 creatures, fluidly scaling down at 6+
-  const cardSizeClass =
-    battleZone.length <= 5
-      ? 'w-[64px] h-[90px] sm:w-[88px] sm:h-[124px] lg:w-[104px] lg:h-[146px]'
-      : battleZone.length <= 8
-      ? 'w-[58px] h-[82px] sm:w-[76px] sm:h-[108px] lg:w-[86px] lg:h-[120px]'
-      : 'w-[52px] h-[74px] sm:w-[66px] sm:h-[92px] lg:w-[74px] lg:h-[104px]';
+  // Fluid creature width sized so 2 rows (art 394:333 + ~54px details) always clear each other across 720p-4K
+  const bzCols = Math.max(battleZone.length, 4);
+  const bzCardWidthStyle: React.CSSProperties = {
+    width: `clamp(54px, min(calc((26dvh - 118px) * 1.18), calc(66vw / ${bzCols} - 12px)), 190px)`
+  };
 
   return (
     <m.div
       layoutScroll
       data-vfx-id={`battle-zone-${owner}`}
-      className="w-full flex-1 min-h-0 flex items-center justify-center gap-2.5 sm:gap-3.5 py-2 px-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
+      className="w-full flex-1 min-h-0 flex items-center justify-start sm:justify-center gap-2 sm:gap-3 py-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
     >
-      {/* Floating targeting alert overlay */}
+      {/* Floating targeting alert */}
       {selectedAttackerId && isOpponent && (
-        <div className="absolute top-1 right-2 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/90 border border-red-500/50 text-[9px] font-semibold text-red-300 animate-pulse pointer-events-none shadow-md">
-          <Crosshair className="w-2.5 h-2.5" />
-          <span>Select attack target</span>
+        <div className="absolute top-0.5 right-1 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full bg-dark-error-container/90 border border-dark-error/50 text-[10px] font-label font-semibold text-dark-error animate-pulse pointer-events-none shadow-md">
+          <Crosshair className="w-3 h-3" />
+          <span>Select target</span>
         </div>
       )}
 
       {battleZone.map((creature) => {
-          const card = creature.card;
-          const isTapped = creature.isTapped;
-          const sick = isCreatureSummoningSick(creature, turn, battleZone, gameState, owner);
-          const isAttacker = selectedAttackerId === creature.instanceId || combatAttackerId === creature.instanceId;
-          const isBeatAttacker = Boolean(
-            activeBeatEvent?.type === 'DECLARE_ATTACK' &&
-              activeBeatEvent.source?.instanceId === creature.instanceId
-          );
-          const isBeatBlocker = Boolean(
-            activeBeatEvent?.type === 'BLOCK' &&
-              activeBeatEvent.source?.instanceId === creature.instanceId
-          );
-          const isBeatVictim = Boolean(
-            activeBeatEvent?.type === 'CREATURE_DESTROYED' &&
-              activeBeatEvent.targets?.some((targetRef) => targetRef.instanceId === creature.instanceId)
-          );
+        const card = creature.card;
+        const isTapped = creature.isTapped;
+        const sick = isCreatureSummoningSick(creature, turn, battleZone, gameState, owner);
+        const isAttacker = selectedAttackerId === creature.instanceId || combatAttackerId === creature.instanceId;
+        const isBeatAttacker = Boolean(
+          activeBeatEvent?.type === 'DECLARE_ATTACK' &&
+            activeBeatEvent.source?.instanceId === creature.instanceId
+        );
+        const isBeatBlocker = Boolean(
+          activeBeatEvent?.type === 'BLOCK' &&
+            activeBeatEvent.source?.instanceId === creature.instanceId
+        );
+        const isBeatVictim = Boolean(
+          activeBeatEvent?.type === 'CREATURE_DESTROYED' &&
+            activeBeatEvent.targets?.some((targetRef) => targetRef.instanceId === creature.instanceId)
+        );
         const friendlyState = playerState || ({ battleZone } as PlayerState);
         const oppState = opponentState || ({ battleZone: opponentBattleZone || [] } as PlayerState);
         const oppBZ = opponentBattleZone || oppState.battleZone || [];
@@ -161,6 +158,16 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
         const isBlocker = hasCreatureBlocker(creature, battleZone, oppBZ, friendlyState);
         const isSlayer = hasCreatureSlayer(creature, battleZone, oppBZ, friendlyState);
         const isSpeedAttacker = hasCreatureSpeedAttacker(creature, battleZone, gameState, owner);
+        const isUnblockable = isCreatureUnblockable(
+          creature,
+          { type: 'player' },
+          oppState.manaZone || [],
+          battleZone,
+          oppBZ,
+          friendlyState,
+          oppState,
+          gameState
+        );
         const countStack = (items?: typeof creature.evolvedOn): number =>
           !items || items.length === 0
             ? 0
@@ -263,6 +270,23 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
           (evolutionSelectionMode && !isOpponent && !isBaitCandidate) ||
           (selectedAttackerId && isOpponent && !canBeAttacked);
 
+        const sharedSurvivorPA =
+          card.isSurvivor && playerState
+            ? getSurvivorSharedAbilities(battleZone).powerAttackerBonus
+            : 0;
+        const abilityBadges = deriveCardAbilityBadges({
+          card,
+          isBlocker,
+          isSlayer,
+          isSpeedAttacker,
+          breakerCount,
+          isEvolution,
+          isUnblockable,
+          isMandatoryAttacker,
+          hasTapAbility: availableTapAbilities.length > 0,
+          powerAttackerBonus: Math.max(card.powerAttackerBonus || 0, sharedSurvivorPA)
+        });
+
         const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
 
         const handleClick = (e: React.MouseEvent) => {
@@ -292,225 +316,217 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
           onInspectCard?.(card, creature);
         };
 
+        const frameBorderClass = isBeatAttacker
+          ? 'border-2 border-dark-primary shadow-[0_0_20px_rgba(129,209,240,0.6)] z-20'
+          : isBeatVictim
+          ? 'border-2 border-dark-error brightness-75 z-20'
+          : isBeatBlocker
+          ? 'border-2 border-civ-water shadow-[0_0_18px_rgba(2,132,199,0.7)] z-20'
+          : isAttacker
+          ? 'border-2 border-dark-primary shadow-md z-20'
+          : isBlockerCandidate
+          ? 'border-2 border-dark-primary shadow-md z-20 animate-pulse'
+          : canBeAttacked
+          ? 'border-2 border-dark-error shadow-md z-20 animate-pulse cursor-crosshair'
+          : isActionDisabled
+          ? 'opacity-35 grayscale border border-dark-outline-variant/30 cursor-not-allowed pointer-events-none'
+          : isBaitCandidate
+          ? 'border-2 border-dark-primary shadow-md z-10'
+          : isSelectedSpellTarget
+          ? 'border-2 border-dark-secondary shadow-md z-20'
+          : isSpellTargetCandidate
+          ? 'border-2 border-civ-darkness shadow-md z-20 animate-pulse'
+          : isMandatoryAttacker
+          ? 'border-2 border-dark-error/90 hover:border-dark-primary'
+          : canAttack
+          ? 'border border-dark-primary/80 hover:border-dark-primary shadow-sm'
+          : canTapAbility
+          ? 'border border-civ-darkness/80 hover:border-dark-primary shadow-sm'
+          : isTapped
+          ? 'opacity-60 saturate-50 grayscale-[25%] border border-dashed border-dark-outline hover:border-dark-primary/70'
+          : 'border border-dark-outline-variant/60 hover:border-dark-outline';
+
         return (
           <m.div
             key={creature.instanceId}
             layout="position"
             layoutId={`card-${creature.instanceId}`}
-            initial={{ scale: 1.14, opacity: 0.72 }}
+            initial={{ scale: 1.08, opacity: 0.72 }}
             animate={
               isBeatAttacker
-                ? { scale: 1.07, opacity: 1, y: isOpponent ? 14 : -14 }
+                ? { scale: 1.05, opacity: 1, y: isOpponent ? 12 : -12 }
                 : isBeatBlocker
-                ? { scale: 1.06, opacity: 1, y: isOpponent ? 10 : -10 }
+                ? { scale: 1.04, opacity: 1, y: isOpponent ? 8 : -8 }
                 : isBeatVictim
-                ? { scale: 0.86, opacity: 0.45, y: 0 }
+                ? { scale: 0.88, opacity: 0.45, y: 0 }
                 : { scale: 1, opacity: 1, y: 0 }
             }
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
             data-vfx-id={`bz-${creature.instanceId}`}
-            className={`relative shrink-0 overflow-visible ${cardSizeClass} ${
-              isTapped ? 'mx-3 sm:mx-4 lg:mx-5' : ''
-            } ${isBeatAttacker || isBeatBlocker ? 'z-30' : ''}`}
+            style={bzCardWidthStyle}
+            className={`relative shrink-0 overflow-visible ${
+              isBeatAttacker || isBeatBlocker ? 'z-30' : ''
+            }`}
           >
-            {/* Staggered Evolution Bait Pips underneath top card */}
+            {/* Staggered Evolution Bait Layers */}
             {underlyingCount >= 2 && (
               <div
                 aria-hidden="true"
-                className={`absolute inset-0 -translate-x-1.5 translate-y-1.5 rounded-md border border-cyan-500/60 bg-slate-900 shadow-md ${
-                  isTapped ? 'rotate-90 scale-90' : ''
-                }`}
+                className="absolute inset-0 -translate-x-1.5 translate-y-1.5 rounded-md border border-dark-primary/40 bg-dark-surface-container"
               />
             )}
             {underlyingCount >= 1 && (
               <div
                 aria-hidden="true"
-                className={`absolute inset-0 -translate-x-1 translate-y-1 rounded-md border border-amber-500/70 bg-slate-900 shadow-md ${
-                  isTapped ? 'rotate-90 scale-90' : ''
-                }`}
+                className="absolute inset-0 -translate-x-1 translate-y-1 rounded-md border border-dark-secondary/50 bg-dark-surface-container"
               />
             )}
 
-            {/* Main Creature Card Frame */}
-            <m.div
-              initial={false}
-              animate={{
-                rotate: isTapped ? 90 : 0,
-                scale: isTapped ? 0.9 : 1
-              }}
-              transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+            {/* Main Kaijudo Arena Creature Card */}
+            <div
+              role="button"
+              tabIndex={0}
               onClick={handleClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleClick(e as unknown as React.MouseEvent);
+                }
+              }}
               onMouseEnter={() => onHoverCard?.(card, creature)}
               onMouseLeave={() => onHoverCard?.(null, null)}
-              className={`relative w-full h-full aspect-[491/682] rounded-md overflow-hidden transition-colors duration-150 cursor-pointer shadow-lg group ${
-                isBeatAttacker
-                  ? 'ring-2 ring-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.75)] z-20'
-                  : isBeatVictim
-                  ? 'ring-2 ring-rose-500 brightness-75 z-20'
-                  : isBeatBlocker
-                  ? 'ring-2 ring-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.75)] z-20'
-                  : isAttacker
-                  ? 'ring-2 ring-amber-400 shadow-amber-500/50 z-20 animate-pulse'
-                  : isBlockerCandidate
-                  ? 'ring-2 ring-sky-400 shadow-sky-500/60 z-20 animate-pulse hover:scale-105 hover:brightness-125'
-                  : canBeAttacked
-                  ? 'ring-2 ring-red-500 shadow-red-500/50 z-20 animate-pulse cursor-crosshair hover:brightness-110'
-                  : isActionDisabled
-                  ? 'opacity-35 grayscale border border-slate-800 cursor-not-allowed pointer-events-none'
-                  : isBaitCandidate
-                  ? 'ring-2 ring-cyan-400 shadow-cyan-500/40 z-10 hover:brightness-110'
-                  : isSelectedSpellTarget
-                  ? 'ring-2 ring-amber-400 shadow-amber-500/70 z-20 brightness-110'
-                  : isSpellTargetCandidate
-                  ? 'ring-2 ring-purple-400 shadow-purple-500/50 z-20 animate-pulse hover:brightness-110'
-                  : isMandatoryAttacker
-                  ? 'ring-2 ring-rose-400/90 hover:ring-amber-400 hover:scale-105 shadow-rose-500/30'
-                  : canAttack
-                  ? 'ring-1 ring-emerald-400/90 hover:ring-amber-400 hover:scale-105 shadow-emerald-500/20'
-                  : canTapAbility
-                  ? 'ring-1 ring-violet-400/90 hover:ring-amber-400 hover:scale-105 shadow-violet-500/20'
-                  : isTapped
-                  ? 'opacity-80 border border-slate-700 hover:border-slate-500'
-                  : selectedAttackerId && !isOpponent
-                  ? 'opacity-75 border border-slate-800'
-                  : 'border border-slate-700/80 hover:border-slate-500'
-              }`}
-              title={`${card.name} - Power: ${effectivePower}${isTapped ? ' (Tapped)' : ''}${
+              aria-label={`${card.name}${isTapped ? ', Tapped' : ''}${
+                abilityBadges.length > 0 ? `, ${abilityBadges.map((b) => b.label).join(', ')}` : ''
+              }, ${effectivePower} power`}
+              title={`${card.name} — ${effectivePower} power${isTapped ? ' (Tapped)' : ''}${
+                sick ? ' (Summoning Sickness)' : ''
+              }${
                 availableTapAbilities.length > 0
                   ? ` | $tap: ${availableTapAbilities.map((t) => t.sourceCardName).join(', ')}`
                   : ''
-              }${isMandatoryAttacker ? ' | Must Attack This Turn' : ''}`}
+              }`}
+              className={`relative w-full rounded-md overflow-hidden bg-dark-surface-container-lowest shadow-sm flex flex-col transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer ${
+                isTapped ? '-rotate-2' : ''
+              } ${frameBorderClass}`}
             >
-              <img
-                src={imageSrc}
-                alt={card.name}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  if (card.imageUrl && target.src !== card.imageUrl) {
-                    target.src = card.imageUrl;
-                  }
-                }}
-              />
+              {/* Whole Creature Artwork (exact crop of Duel Masters illustration frame; zero overlays at rest) */}
+              <div className="relative w-full aspect-[394/333] overflow-hidden bg-dark-surface-container shrink-0">
+                <img
+                  src={imageSrc}
+                  alt={card.name}
+                  draggable={false}
+                  style={{
+                    width: '124.53%',
+                    height: 'auto',
+                    maxWidth: 'none',
+                    left: '-18.06%',
+                    top: '-26.64%'
+                  }}
+                  className="absolute pointer-events-none select-none"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    if (card.imageUrl && target.src !== card.imageUrl) {
+                      target.src = card.imageUrl;
+                    }
+                  }}
+                />
 
-              {/* Top-Left: Keyword Micro-Icons (Blocker, Slayer, Speed, Evo Stack) */}
-              <div className="absolute top-1 left-1 flex flex-col gap-0.5 z-10 pointer-events-none">
-                {isBlocker && (
-                  <div className="p-0.5 rounded bg-amber-500/90 text-slate-950 font-bold shadow" title="Blocker">
-                    <Shield className="w-2.5 h-2.5 fill-current" />
+                {/* Transient active targeting overlays only */}
+                {canBeAttacked && (
+                  <div className="absolute inset-0 bg-dark-error-container/75 flex items-center justify-center pointer-events-none">
+                    <Crosshair className="w-6 h-6 text-dark-error animate-pulse" />
                   </div>
                 )}
-                {isSlayer && (
-                  <div className="p-0.5 rounded bg-purple-700/90 text-white font-bold shadow" title="Slayer">
-                    <Skull className="w-2.5 h-2.5" />
+                {isSpellTargetCandidate && (
+                  <div className="absolute inset-0 bg-purple-950/65 flex items-center justify-center pointer-events-none">
+                    <Sparkles className="w-5 h-5 text-purple-200 animate-pulse" />
                   </div>
                 )}
-                {isSpeedAttacker && (
-                  <div className="p-0.5 rounded bg-red-600/90 text-yellow-300 font-bold shadow" title="Speed Attacker">
-                    <Zap className="w-2.5 h-2.5 fill-current" />
-                  </div>
-                )}
-                {isEvolution && (
-                  <div className="px-1 py-[1px] rounded text-[7px] font-black bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel shadow flex items-center gap-0.5">
-                    <Layers className="w-2 h-2" />
-                    {underlyingCount > 0 ? `+${underlyingCount}` : 'EVO'}
-                  </div>
-                )}
-                {isMandatoryAttacker && (
-                  <div
-                    className="px-1 py-[1px] rounded text-[7px] font-black bg-rose-600/95 text-white shadow tracking-tight uppercase"
-                    title="Attacks each turn if able"
-                  >
-                    MUST ATK
+                {isBlockerCandidate && (
+                  <div className="absolute inset-0 bg-dark-primary-container/75 flex items-center justify-center pointer-events-none">
+                    <Shield className="w-5 h-5 text-dark-on-primary-container animate-bounce" />
                   </div>
                 )}
               </div>
 
-              {/* Top-Right: Sickness / Ready / Tapped / Dual Action */}
-              <div className="absolute top-1 right-1 z-10 pointer-events-none">
-                {sick ? (
-                  <div className="p-0.5 rounded bg-slate-950/90 text-indigo-400 font-bold border border-indigo-500/40 shadow flex items-center gap-0.5 text-[7.5px]">
-                    <Moon className="w-2.5 h-2.5" />
-                    <span className="hidden sm:inline">Zzz</span>
+              {/* Details Section Below Artwork — Zero Overlap (Ability Icon-Only Badges + State Chips) */}
+              {(abilityBadges.length > 0 || sick || isTapped || isAttacker || underlyingCount > 0) && (
+                <div className="px-1.5 pt-1 pb-0.5 flex flex-wrap items-center justify-between gap-1 bg-dark-surface-container-lowest border-t border-dark-outline-variant/30">
+                  <div className="flex flex-wrap items-center gap-1 min-w-0">
+                    {abilityBadges.map((badge) => (
+                      <AbilityBadgeChip key={badge.key} badge={badge} variant="icon" />
+                    ))}
                   </div>
-                ) : isAttacker ? (
-                  <div className="px-1.5 py-[1px] rounded bg-amber-500 text-slate-950 text-[7.5px] font-black font-cinzel tracking-wider animate-pulse flex items-center gap-0.5">
-                    <Swords className="w-2.5 h-2.5" />
-                    <span>ATK</span>
-                  </div>
-                ) : canTapAbility && canAttack ? (
-                  <div className="px-1 py-[1px] rounded-full bg-gradient-to-r from-emerald-500/95 to-violet-500/95 text-white text-[7px] font-bold font-mono">
-                    {availableTapAbilities.length > 1 ? `${availableTapAbilities.length}x ` : ''}ATK/$TAP
-                  </div>
-                ) : canTapAbility ? (
-                  <div className="px-1.5 py-[1px] rounded-full bg-violet-500/95 text-white text-[7.5px] font-bold font-mono">
-                    {availableTapAbilities.length > 1 ? `${availableTapAbilities.length}x ` : ''}$TAP
-                  </div>
-                ) : canAttack ? (
-                  <div className="px-1.5 py-[1px] rounded-full bg-emerald-500/95 text-slate-950 text-[7.5px] font-black font-mono">
-                    READY
-                  </div>
-                ) : isTapped ? (
-                  <div className="px-1 py-[1px] rounded bg-amber-950/95 text-amber-300 border border-amber-600/60 shadow text-[7px] font-mono font-bold tracking-wider">
-                    TAPPED
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Target Overlays */}
-              {canBeAttacked && (
-                <div className="absolute inset-0 bg-red-950/70 backdrop-blur-sm flex flex-col items-center justify-center p-1 text-center z-10 pointer-events-none">
-                  <Crosshair className="w-4 h-4 sm:w-5 sm:h-5 text-red-400 animate-spin-slow mb-0.5" />
-                  <span className="text-[8.5px] font-black text-red-200 uppercase tracking-wider font-cinzel">
-                    Attack
-                  </span>
-                </div>
-              )}
-
-              {isSpellTargetCandidate && (
-                <div className="absolute inset-0 bg-purple-950/60 backdrop-blur-sm flex flex-col items-center justify-center p-1 text-center z-10 pointer-events-none">
-                  <Sparkles className="w-4 h-4 text-purple-300 animate-pulse mb-0.5" />
-                  <span className="text-[8px] font-black text-purple-200 uppercase tracking-wider font-cinzel">
-                    Target
-                  </span>
-                </div>
-              )}
-
-              {isBlockerCandidate && (
-                <div className="absolute inset-0 bg-sky-950/70 backdrop-blur-sm flex flex-col items-center justify-center p-1 text-center z-10 pointer-events-none">
-                  <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 animate-bounce mb-0.5" />
-                  <span className="text-[8.5px] font-black text-sky-200 uppercase tracking-wider font-cinzel">
-                    Block
-                  </span>
-                </div>
-              )}
-
-              {/* Separated Two-Tier Telemetry Footer Plate (Name cleanly above Power) */}
-              <div className="absolute bottom-0.5 inset-x-0.5 z-10 flex flex-col gap-0.5 px-1 py-0.5 rounded bg-slate-950/95 border border-slate-700/80 backdrop-blur-sm pointer-events-none">
-                <span className="text-[7.5px] sm:text-[8.5px] text-slate-200 font-medium leading-tight truncate text-center">
-                  {card.name}
-                </span>
-                <div className="flex items-center justify-between gap-1 border-t border-slate-800/80 pt-0.5">
-                  {breakerCount >= 2 ? (
-                    <span className="px-1 rounded bg-rose-500/20 border border-rose-400/50 text-[7px] font-mono font-bold text-rose-300 leading-tight">
-                      {breakerCount}x
-                    </span>
-                  ) : (
-                    <span className="text-[7px] font-mono text-slate-500 leading-tight">PWR</span>
+                  {(underlyingCount > 0 || sick || isAttacker || isTapped) && (
+                    <div className="flex items-center gap-0.5 ml-auto shrink-0">
+                      {underlyingCount > 0 && (
+                        <span
+                          className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-dark-surface-container border border-dark-secondary/60 text-dark-secondary font-arena-mono text-[9px] leading-none"
+                          title={`Evolution stack (+${underlyingCount})`}
+                        >
+                          <Layers className="w-2.5 h-2.5" />+{underlyingCount}
+                        </span>
+                      )}
+                      {sick && (
+                        <span
+                          className="inline-flex items-center justify-center w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-on-surface-variant"
+                          title="Summoning sickness"
+                          aria-label="Summoning sickness"
+                        >
+                          <Moon className="w-3 h-3" />
+                        </span>
+                      )}
+                      {isAttacker && (
+                        <span
+                          className="inline-flex items-center justify-center w-5 h-5 rounded bg-dark-primary text-dark-on-primary shadow"
+                          title="Attacking"
+                          aria-label="Attacking"
+                        >
+                          <Swords className="w-3 h-3" />
+                        </span>
+                      )}
+                      {isTapped && (
+                        <span
+                          className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-dark-secondary-container/95 border border-dark-secondary/80 text-dark-on-secondary-container font-arena-mono text-[8px] font-bold leading-none uppercase"
+                          title="Tapped"
+                        >
+                          Tap
+                        </span>
+                      )}
+                    </div>
                   )}
-                  <span
-                    className={`text-[9px] sm:text-[10.5px] font-mono font-black tabular-nums leading-none ${
-                      powerBoosted ? 'text-emerald-300' : 'text-amber-300'
-                    }`}
-                  >
-                    {effectivePower}
-                  </span>
                 </div>
+              )}
+
+              {/* Bottom Bar: Civilization Pip + Tabular Power */}
+              <div className={`px-2 pb-1 pt-0.5 flex items-center justify-between gap-1 bg-dark-surface-container-lowest ${
+                abilityBadges.length === 0 && !sick && !isTapped && !isAttacker && underlyingCount === 0
+                  ? 'border-t border-dark-outline-variant/30 pt-1'
+                  : ''
+              }`}>
+                <div className="flex items-center gap-1">
+                  {card.civilizations.slice(0, 2).map((civ) => (
+                    <span
+                      key={civ}
+                      className={`w-2 h-2 rounded-full ${getCivDotClass(civ)}`}
+                      title={`${civ} Civilization`}
+                    />
+                  ))}
+                </div>
+                <span
+                  className={`font-arena-mono text-xs tabular-nums ${
+                    isAttacker || powerBoosted
+                      ? 'text-dark-primary font-semibold'
+                      : 'text-dark-on-surface'
+                  }`}
+                >
+                  {effectivePower}
+                </span>
               </div>
-            </m.div>
+            </div>
           </m.div>
         );
-        })}
+      })}
     </m.div>
   );
 };

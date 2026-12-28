@@ -62,15 +62,17 @@ export const HandView: React.FC<HandViewProps> = ({
     setSelectedCardId(null);
   }, [phase, isPlayerTurn]);
 
-  // Opponent Hand: Compact Centered Ornate Card Backs
+  // Opponent Hand: compact right-aligned card backs + mono count matching Stitch
   if (isOpponent) {
     return (
       <div
+        role="region"
         data-vfx-id={`hand-${owner}`}
+        aria-label={`Opponent hand: ${hand.length} cards`}
         title={`Opponent Hand: ${hand.length} cards`}
-        className="h-8 sm:h-10 md:h-11 w-full flex items-center justify-center gap-1 sm:gap-1.5 px-3 py-0.5 shrink-0 select-none"
+        className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 select-none"
       >
-        {hand.map((item, idx) => (
+        {hand.slice(0, 10).map((item, idx) => (
           <m.div
             key={item.instanceId || idx}
             layout="position"
@@ -83,14 +85,19 @@ export const HandView: React.FC<HandViewProps> = ({
             <CardBack
               data-vfx-id={`hand-card-${item.instanceId || idx}`}
               variant="compact"
-              rotate={isOpponent}
-              className="w-5 h-7 sm:w-6 sm:h-[34px] md:w-7 md:h-[38px] rounded-[3px]"
+              rotate={false}
+              className="h-[var(--arena-opp-hand-h,clamp(24px,3.6dvh,44px))] aspect-[5/7] rounded-sm border-dark-outline-variant/60 shadow-sm"
             />
           </m.div>
         ))}
-        {hand.length === 0 && (
-          <span className="text-[10px] font-mono text-slate-600 italic">No cards in opponent hand</span>
+        {hand.length > 10 && (
+          <span className="font-arena-mono text-[10px] text-dark-on-surface-variant">
+            +{hand.length - 10}
+          </span>
         )}
+        <span className="ml-1 font-arena-mono text-[11px] sm:text-xs text-dark-on-surface-variant tabular-nums whitespace-nowrap">
+          {hand.length} Hand
+        </span>
       </div>
     );
   }
@@ -123,7 +130,7 @@ export const HandView: React.FC<HandViewProps> = ({
   const selectedIsCreature = Boolean(selectedItem?.card.type.includes('Creature'));
   const selectedIsSpell = Boolean(selectedItem?.card.type.includes('Spell'));
 
-  // Player Hand: Non-overlapping badges + Desktop hover + Mobile tap-to-select action strip
+  // Player Hand: Clean full 5:7 card images centered in the hand dock
   return (
     <div
       data-vfx-id={`hand-${owner}`}
@@ -132,81 +139,90 @@ export const HandView: React.FC<HandViewProps> = ({
     >
       <m.div
         layoutScroll
-        className="h-[104px] sm:h-[132px] md:h-[146px] w-full relative rounded-lg bg-gradient-to-t from-slate-950 via-slate-900/20 to-transparent px-1 pt-3 sm:pt-4 pb-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="w-full relative pt-2 pb-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {hand.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-center py-3 text-xs text-slate-600 font-mono italic pointer-events-none">
+          <div className="h-[var(--arena-hand-h,clamp(74px,13.4dvh,174px))] flex items-center justify-center text-xs text-dark-on-surface-variant/60 font-arena-mono italic pointer-events-none">
             Hand empty
           </div>
         ) : (
-          <div className="mx-auto flex w-max items-center gap-1.5 sm:gap-2.5 px-1">
+          <div className="mx-auto flex w-max items-end justify-center gap-[clamp(6px,0.7vw,14px)] px-1">
             {hand.map((item) => {
-                const card = item.card;
-                const isCreature = card.type.includes('Creature');
-                const isSpell = card.type.includes('Spell');
-                const effectiveCost = getEffectiveManaCost(card, battleZone, opponentBattleZone);
-                const affordable = canPayManaCost(manaZone, card, battleZone, opponentBattleZone);
-                const canCharge =
-                  !disableActions &&
-                  isPlayerTurn &&
-                  !manaChargedThisTurn &&
-                  phase === 'MANA_CHARGE';
-                const canPlay =
-                  !disableActions &&
-                  isPlayerTurn &&
-                  (phase === 'MAIN' || phase === 'MANA_CHARGE') &&
-                  hasSpellGateMet(card) &&
-                  getSpellCastRestrictionReason(card, battleZone, opponentBattleZone) === null &&
-                  affordable;
+              const card = item.card;
+              const isCreature = card.type.includes('Creature');
+              const isSpell = card.type.includes('Spell');
+              const effectiveCost = getEffectiveManaCost(card, battleZone, opponentBattleZone);
+              const affordable = canPayManaCost(manaZone, card, battleZone, opponentBattleZone);
+              const canCharge =
+                !disableActions &&
+                isPlayerTurn &&
+                !manaChargedThisTurn &&
+                phase === 'MANA_CHARGE';
+              const canPlay =
+                !disableActions &&
+                isPlayerTurn &&
+                (phase === 'MAIN' || phase === 'MANA_CHARGE') &&
+                hasSpellGateMet(card) &&
+                getSpellCastRestrictionReason(card, battleZone, opponentBattleZone) === null &&
+                affordable;
 
-                const isPendingPay = pendingManaCardInstanceId === item.instanceId;
-                const isSelected = selectedCardId === item.instanceId;
-                const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
+              const isPendingPay = pendingManaCardInstanceId === item.instanceId;
+              const isSelected = selectedCardId === item.instanceId;
+              const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
 
-                return (
-                  <m.div
-                    key={item.instanceId}
-                    layout="position"
-                    layoutId={`card-${item.instanceId}`}
-                    initial={{ opacity: 0, y: 12, scale: 0.92 }}
-                    animate={{ opacity: 1, y: isSelected ? -8 : 0, scale: 1 }}
-                    whileHover={{ y: -8 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                    data-vfx-id={`hand-card-${item.instanceId}`}
-                    tabIndex={0}
-                    className={`relative flex flex-col items-center shrink-0 group cursor-pointer z-10 hover:z-30 focus-within:z-30 outline-none ${
-                      isSelected ? 'z-30' : ''
-                    }`}
+              return (
+                <m.div
+                  key={item.instanceId}
+                  layout="position"
+                  layoutId={`card-${item.instanceId}`}
+                  initial={{ opacity: 0, y: 12, scale: 0.92 }}
+                  animate={{ opacity: 1, y: isSelected ? -6 : 0, scale: 1 }}
+                  whileHover={{ y: -6 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  data-vfx-id={`hand-card-${item.instanceId}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${card.name}, cost ${effectiveCost}${canPlay ? ', playable' : canCharge ? ', chargeable as mana' : ''}`}
+                  className={`relative flex flex-col items-center shrink-0 group cursor-pointer z-10 hover:z-30 focus-within:z-30 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
+                    isSelected ? 'z-30' : ''
+                  }`}
                   onMouseEnter={() => onHoverCard?.(card)}
                   onMouseLeave={() => onHoverCard?.(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedCardId((prev) => (prev === item.instanceId ? null : item.instanceId));
+                      onInspectCard?.(card);
+                    }
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedCardId((prev) => (prev === item.instanceId ? null : item.instanceId));
                     onInspectCard?.(card);
                   }}
                 >
-                  {/* Floating Reduced-Cost Pill Above Card Edge (never covers printed art title/cost) */}
+                  {/* Reduced-cost indicator inside top-left corner so it never clips */}
                   {effectiveCost < card.manaCost && (
                     <div
-                      className="absolute -top-2 right-1 px-1 py-[1px] rounded bg-emerald-950/95 border border-emerald-400/80 text-emerald-300 font-mono font-black text-[7.5px] shadow-md z-30 pointer-events-none"
+                      className="absolute top-1 left-1 px-1 py-0.5 rounded bg-dark-surface-container-lowest/95 border border-dark-primary text-dark-primary font-arena-mono text-[8px] leading-none shadow z-30 pointer-events-none"
                       title={`Reduced cost ${effectiveCost} (base ${card.manaCost})`}
                     >
                       Cost {effectiveCost}
                     </div>
                   )}
 
-                  {/* Card Artwork Container */}
+                  {/* Full 5:7 Card Frame scaled fluidly to viewport height (zero permanent digital text clutter) */}
                   <div
-                    className={`relative w-[62px] h-[86px] sm:w-[80px] sm:h-[112px] md:w-[88px] md:h-[122px] aspect-[491/682] rounded-md overflow-hidden shadow-md border transition-all duration-150 ${
+                    className={`relative h-[var(--arena-hand-h,clamp(74px,13.4dvh,174px))] aspect-[5/7] rounded-md overflow-hidden shadow-sm transition-colors duration-150 ${
                       isPendingPay
-                        ? 'border-amber-400 ring-2 ring-amber-400 shadow-amber-500/40 animate-pulse'
+                        ? 'border-2 border-dark-secondary shadow-md animate-pulse'
                         : isSelected
-                        ? 'border-sky-400 ring-2 ring-sky-400/80 shadow-sky-500/30'
+                        ? 'border-2 border-dark-primary shadow-md'
                         : canPlay
-                        ? 'border-emerald-400 ring-1 ring-emerald-400/90 shadow-emerald-500/30'
+                        ? 'border-2 border-dark-primary/80 hover:border-dark-primary shadow-md'
                         : canCharge
-                        ? 'border-amber-500/60 shadow-amber-500/10'
-                        : 'border-slate-800 opacity-90'
+                        ? 'border border-dark-secondary/70 hover:border-dark-secondary'
+                        : 'border border-dark-outline-variant/60 opacity-90'
                     }`}
                   >
                     <img
@@ -221,24 +237,16 @@ export const HandView: React.FC<HandViewProps> = ({
                       }}
                     />
 
-                    {/* Unambiguous Semantic Action Pill (Anchored bottom-left above action tray; clear of printed top title/mana) */}
-                    {isPendingPay ? (
-                      <div className="absolute bottom-1 left-1 px-1 py-[1px] rounded bg-amber-400 text-slate-950 font-black text-[7px] font-mono tracking-tight shadow z-10 pointer-events-none">
-                        {paymentProgressLabel ? `PAYING ${paymentProgressLabel}` : 'PAYING'}
+                    {/* Paying progress pill when manual mana selection is active */}
+                    {isPendingPay && (
+                      <div className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-dark-secondary text-dark-on-secondary font-arena-mono font-semibold text-[8px] shadow z-10 pointer-events-none">
+                        {paymentProgressLabel ? `PAY ${paymentProgressLabel}` : 'PAYING'}
                       </div>
-                    ) : canPlay ? (
-                      <div className="hidden sm:inline-block absolute bottom-1 left-1 px-1 py-[1px] rounded bg-emerald-500 text-slate-950 font-black text-[7px] font-cinzel tracking-wider shadow z-10 pointer-events-none group-hover:opacity-0">
-                        PLAY
-                      </div>
-                    ) : canCharge ? (
-                      <div className="hidden sm:inline-block absolute bottom-1 left-1 px-1 py-[1px] rounded bg-amber-500/95 text-slate-950 font-black text-[7px] font-cinzel tracking-wider shadow z-10 pointer-events-none group-hover:opacity-0">
-                        CHARGE (+1)
-                      </div>
-                    ) : null}
+                    )}
 
-                    {/* Desktop Hover / Keyboard Focus Quick Action Overlay */}
+                    {/* Desktop Hover / Keyboard Focus Quick Actions */}
                     {(canPlay || canCharge) && (
-                      <div className="hidden lg:flex absolute inset-x-0 bottom-0 p-1 sm:p-1.5 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent flex-col gap-1 items-stretch justify-end opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150 z-20">
+                      <div className="hidden lg:flex absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-dark-surface-container-lowest via-dark-surface-container-lowest/95 to-transparent flex-col gap-1 items-stretch justify-end opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150 z-20">
                         {canPlay && (
                           <button
                             type="button"
@@ -247,7 +255,7 @@ export const HandView: React.FC<HandViewProps> = ({
                               if (isCreature) onSummonCreature?.(item.instanceId);
                               else if (isSpell) onCastSpell?.(item.instanceId);
                             }}
-                            className="w-full flex items-center justify-center gap-1 py-1 px-1.5 rounded bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-cinzel font-black text-[9px] sm:text-[10px] shadow-md transition-transform cursor-pointer"
+                            className="w-full flex items-center justify-center gap-1 py-1 px-1.5 rounded bg-dark-primary text-dark-on-primary font-label font-semibold text-[10px] shadow transition-opacity hover:opacity-90 cursor-pointer"
                             title={isCreature ? `Summon ${card.name}` : `Cast ${card.name}`}
                           >
                             {isCreature ? <Swords className="w-3 h-3" /> : <Wand2 className="w-3 h-3" />}
@@ -262,7 +270,7 @@ export const HandView: React.FC<HandViewProps> = ({
                               e.stopPropagation();
                               onChargeMana?.(item.instanceId);
                             }}
-                            className="w-full flex items-center justify-center gap-1 py-0.5 sm:py-1 px-1.5 rounded bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-cinzel font-bold text-[8.5px] sm:text-[9px] shadow-md transition-transform cursor-pointer"
+                            className="w-full flex items-center justify-center gap-1 py-1 px-1.5 rounded bg-dark-secondary text-dark-on-secondary font-label font-semibold text-[10px] shadow transition-opacity hover:opacity-90 cursor-pointer"
                             title={`Charge ${card.name} into Mana Zone`}
                           >
                             <Sparkles className="w-3 h-3" />
@@ -279,7 +287,7 @@ export const HandView: React.FC<HandViewProps> = ({
         )}
       </m.div>
 
-      {/* Tap-to-Select Persistent Action Bar (Essential for Mobile/Touch; also helpful on Desktop when clicked) */}
+      {/* Mobile / Touch Tap-to-Select Action Bar */}
       <AnimatePresence>
         {selectedItem && (selectedCanPlay || selectedCanCharge) && (
           <m.div
@@ -290,57 +298,57 @@ export const HandView: React.FC<HandViewProps> = ({
             transition={{ duration: 0.14 }}
             data-testid="hand-selected-action-bar"
             onClick={(e) => e.stopPropagation()}
-            className="lg:hidden w-full max-w-md mx-auto px-2 py-1 rounded-lg bg-slate-900/95 border border-sky-500/45 shadow-lg flex items-center justify-between gap-1.5 text-[10px] z-30"
+            className="lg:hidden w-full max-w-md mx-auto px-2.5 py-1.5 rounded-md bg-dark-surface-container-low border border-dark-primary/50 shadow-lg flex items-center justify-between gap-2 text-xs z-30"
           >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-cinzel font-bold text-slate-100 truncate">
-              {selectedItem.card.name}
-            </span>
-            <span className="font-mono text-[9px] px-1 rounded bg-slate-800 text-amber-300 shrink-0 tabular-nums">
-              {getEffectiveManaCost(selectedItem.card, battleZone, opponentBattleZone)}
-            </span>
-          </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-title font-semibold text-dark-on-surface truncate">
+                {selectedItem.card.name}
+              </span>
+              <span className="font-arena-mono text-[10px] px-1.5 py-0.5 rounded bg-dark-surface-container text-dark-secondary shrink-0 tabular-nums">
+                {getEffectiveManaCost(selectedItem.card, battleZone, opponentBattleZone)}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {selectedCanPlay && (
+            <div className="flex items-center gap-1 shrink-0">
+              {selectedCanPlay && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedIsCreature) onSummonCreature?.(selectedItem.instanceId);
+                    else if (selectedIsSpell) onCastSpell?.(selectedItem.instanceId);
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-dark-primary text-dark-on-primary font-label font-semibold text-[11px] cursor-pointer"
+                >
+                  {selectedIsCreature ? <Swords className="w-3 h-3" /> : <Wand2 className="w-3 h-3" />}
+                  <span>{selectedIsCreature ? 'Summon' : 'Cast'}</span>
+                </button>
+              )}
+
+              {selectedCanCharge && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChargeMana?.(selectedItem.instanceId);
+                    setSelectedCardId(null);
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-dark-secondary text-dark-on-secondary font-label font-semibold text-[11px] cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>+1 Mana</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => {
-                  if (selectedIsCreature) onSummonCreature?.(selectedItem.instanceId);
-                  else if (selectedIsSpell) onCastSpell?.(selectedItem.instanceId);
-                }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-cinzel font-black text-[9.5px] cursor-pointer"
+                onClick={() => onInspectCard?.(selectedItem.card)}
+                className="p-1.5 rounded bg-dark-surface-container text-dark-primary border border-dark-outline-variant/60 cursor-pointer"
+                title="Inspect Card"
+                aria-label="Inspect Card"
               >
-                {selectedIsCreature ? <Swords className="w-3 h-3" /> : <Wand2 className="w-3 h-3" />}
-                <span>{selectedIsCreature ? 'Summon' : 'Cast'}</span>
+                <Eye className="w-3.5 h-3.5" />
               </button>
-            )}
-
-            {selectedCanCharge && (
-              <button
-                type="button"
-                onClick={() => {
-                  onChargeMana?.(selectedItem.instanceId);
-                  setSelectedCardId(null);
-                }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-cinzel font-bold text-[9.5px] cursor-pointer"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>+1 Mana</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onInspectCard?.(selectedItem.card)}
-              className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer"
-              title="Inspect Card"
-              aria-label="Inspect Card"
-            >
-              <Eye className="w-3 h-3" />
-            </button>
-          </div>
-        </m.div>
+            </div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

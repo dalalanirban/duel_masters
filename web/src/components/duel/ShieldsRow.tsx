@@ -82,17 +82,19 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
     : null;
 
   return (
-    <div className={`relative flex items-center justify-between gap-1 sm:gap-2 w-full select-none shrink-0 ${className}`}>
+    <div
+      className={`relative grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-3 w-full select-none shrink-0 ${className}`}
+    >
       {/* Strike alert overlay */}
       {canTargetShields && isOpponent && (
-        <div className="absolute -top-2 right-14 z-20 px-2 py-0.5 rounded-full bg-red-950/90 border border-red-500/60 text-[9px] font-mono font-semibold text-red-300 animate-pulse pointer-events-none flex items-center gap-1 shadow-md shadow-red-950/50">
-          <Crosshair className="w-2.5 h-2.5" />
+        <div className="absolute -top-2 right-24 z-20 px-2 py-0.5 rounded-full bg-dark-error-container/90 border border-dark-error/60 text-[10px] font-arena-mono font-semibold text-dark-error animate-pulse pointer-events-none flex items-center gap-1 shadow-md">
+          <Crosshair className="w-3 h-3" />
           <span>STRIKE TARGET</span>
         </div>
       )}
 
-      {/* 1. LEFT FLANK: GRAVEYARD PILE (Parallel flank occupying shield + mana block) */}
-      <div className="shrink-0 flex items-stretch">
+      {/* 1. LEFT FLANK: GRAVEYARD (Fluid 5:7 stack scaled to screen height) */}
+      <div className="flex flex-col items-center gap-0.5 shrink-0">
         <button
           type="button"
           data-vfx-id={`gy-${owner}`}
@@ -101,15 +103,20 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
             if (topGraveyardCard) onHoverCard?.(topGraveyardCard);
           }}
           onMouseLeave={() => onHoverCard?.(null)}
+          aria-label={`${isOpponent ? "Opponent's" : 'Your'} Graveyard, ${graveyard.length} cards. Click to view`}
           title={`Graveyard (${graveyard.length} cards) - Click to view`}
-          className="relative w-11 sm:w-15 md:w-[68px] aspect-[491/682] min-h-[3.5rem] sm:min-h-[6.5rem] rounded-md border border-slate-800 hover:border-purple-500/60 bg-slate-950/90 overflow-hidden cursor-pointer shadow-sm transition-all duration-150 hover:scale-105 shrink-0 flex flex-col items-center justify-between p-1 group"
+          className={`relative ${
+            isOpponent
+              ? 'h-[var(--arena-opp-pile-h,clamp(62px,10.6dvh,134px))]'
+              : 'h-[var(--arena-player-pile-h,clamp(66px,11.4dvh,144px))]'
+          } aspect-[5/7] rounded-md bg-dark-surface-container border border-dark-outline-variant/50 hover:border-civ-darkness/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary overflow-hidden cursor-pointer shadow-sm transition-transform duration-150 hover:scale-105 flex flex-col items-center justify-center gap-1 group`}
         >
           {topGraveyardImg ? (
             <>
               <img
                 src={topGraveyardImg}
                 alt={topGraveyardCard?.name || 'Graveyard Top Card'}
-                className="w-full flex-1 min-h-0 object-cover rounded-xs opacity-80 group-hover:opacity-100 transition-opacity"
+                className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:opacity-55 transition-opacity"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   if (topGraveyardCard?.imageUrl && target.src !== topGraveyardCard.imageUrl) {
@@ -117,23 +124,29 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
                   }
                 }}
               />
-              <div className="w-full mt-0.5 bg-slate-950/95 px-1 py-0.5 rounded flex items-center justify-between text-purple-300 font-mono text-[8px] sm:text-[9px] border border-purple-500/30">
-                <Skull className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400" />
-                <span className="tabular-nums font-bold">{graveyard.length}</span>
+              <div className="relative z-10 flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded bg-dark-surface-container-lowest/75">
+                <Skull className="w-5 h-5 text-dark-on-surface-variant" aria-hidden="true" />
+                <span className="font-arena-mono text-xs sm:text-sm text-dark-on-surface tabular-nums">
+                  {graveyard.length}
+                </span>
               </div>
             </>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-600 group-hover:text-purple-400">
-              <Skull className="w-4 h-4 sm:w-5 sm:h-5 opacity-60" />
-              <span className="text-[8px] sm:text-[9px] font-mono mt-0.5 font-semibold tabular-nums">0</span>
-              <span className="hidden sm:inline text-[7.5px] font-cinzel text-slate-600 uppercase tracking-widest mt-0.5">GRAVE</span>
-            </div>
+            <>
+              <Skull className="w-5 h-5 sm:w-6 sm:h-6 text-dark-on-surface-variant" aria-hidden="true" />
+              <span className="font-arena-mono text-xs sm:text-sm text-dark-on-surface tabular-nums">
+                0
+              </span>
+            </>
           )}
         </button>
+        <span className="font-label text-[clamp(9px,0.75vw,12px)] font-semibold text-dark-on-surface-variant whitespace-nowrap leading-tight">
+          Graveyard
+        </span>
       </div>
 
-      {/* 2. CENTER: SHIELDS + MANA ROWS */}
-      <div className="flex-1 min-w-0 flex flex-col gap-1 justify-center">
+      {/* 2. CENTER: MANA + SHIELDS */}
+      <div className="min-w-0 flex flex-col gap-1.5 sm:gap-2 justify-center">
         {isOpponent ? (
           <>
             {manaZone && (
@@ -161,7 +174,6 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
               onSelectShield={onSelectShield}
               onHoverCard={onHoverCard}
               onInspectCard={onInspectCard}
-              compact={true}
             />
           </>
         ) : (
@@ -179,7 +191,6 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
               onSelectShield={onSelectShield}
               onHoverCard={onHoverCard}
               onInspectCard={onInspectCard}
-              compact={true}
             />
             {manaZone && (
               <ManaZoneView
@@ -203,20 +214,17 @@ export const ShieldsRow: React.FC<ShieldsRowProps> = ({
         )}
       </div>
 
-      {/* 3. RIGHT FLANK: DECK PILE (Ornate CardBack + Count) */}
+      {/* 3. RIGHT FLANK: DECK PILE */}
       {showDeck && deck ? (
-        <div className="shrink-0 flex items-stretch">
-          <DeckPile
-            deck={deck}
-            owner={owner}
-            localSeat={localSeat}
-            className="min-h-[3.5rem] sm:min-h-[6.5rem]"
-          />
-        </div>
+        <DeckPile deck={deck} owner={owner} localSeat={localSeat} />
       ) : (
         <div
           aria-hidden="true"
-          className="relative w-11 sm:w-15 md:w-[68px] aspect-[491/682] h-full shrink-0 opacity-0 pointer-events-none select-none"
+          className={`${
+            isOpponent
+              ? 'h-[var(--arena-opp-pile-h,clamp(62px,10.6dvh,134px))]'
+              : 'h-[var(--arena-player-pile-h,clamp(66px,11.4dvh,144px))]'
+          } aspect-[5/7] shrink-0 opacity-0 pointer-events-none`}
         />
       )}
 

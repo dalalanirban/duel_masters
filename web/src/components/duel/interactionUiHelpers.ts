@@ -17,16 +17,16 @@ const RACE_PICKER_ACTION_KINDS = new Set([
 
 const CIVILIZATIONS_LOWER = new Set(['light', 'water', 'darkness', 'fire', 'nature']);
 
-export const DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS = 'left-0 lg:left-72';
-export const DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS = 'left-0 lg:left-10';
+export const DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS = 'right-0 lg:right-[clamp(260px,22vw,420px)]';
+export const DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS = 'right-0 lg:right-10';
 
 /**
- * Returns fixed overlay positioning classes that leave the desktop left CardInspectorPane
- * (`w-72` expanded, `w-10` collapsed) uncovered, unblurred, and interactive while retrieval
- * or inspection modals are open. On mobile (< 1024px) the overlay spans full width.
+ * Returns fixed overlay positioning classes that leave the desktop right Tactical Command Rail
+ * (`clamp(260px,22vw,420px)` expanded, `w-10` collapsed) uncovered, unblurred, and interactive
+ * while retrieval or inspection modals are open. On mobile (< 1024px) the overlay spans full width.
  */
 export function getInspectorClearOverlayPositionClass(isInspectorCollapsed = false): string {
-  return `fixed inset-y-0 right-0 ${
+  return `fixed inset-y-0 left-0 ${
     isInspectorCollapsed
       ? DESKTOP_INSPECTOR_COLLAPSED_OFFSET_CLASS
       : DESKTOP_INSPECTOR_EXPANDED_OFFSET_CLASS

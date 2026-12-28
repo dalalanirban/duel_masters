@@ -60,7 +60,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           }`}
         >
           {isPlayerWinner ? (
-            <Trophy className="w-10 h-10 animate-bounce-subtle" />
+            <Trophy className="w-10 h-10 animate-bounce" />
           ) : (
             <Skull className="w-10 h-10 animate-pulse" />
           )}
