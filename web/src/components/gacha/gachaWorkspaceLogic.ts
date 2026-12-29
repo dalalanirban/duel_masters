@@ -1,4 +1,5 @@
 import type { GachaProfile } from '../../types/profile';
+import { PRESET_DECK_RECIPES } from '../../data/presetRecipes.ts';
 
 /**
  * Pure decision helpers for GachaWorkspace. Kept side-effect free and
@@ -24,6 +25,23 @@ export const STARTER_DECK_IDS = [
   'preset-hydrooze-control',
   'preset-soul-phoenix-ramp'
 ];
+
+const STARTER_DECK_LABELS: Record<string, string> = Object.fromEntries(
+  PRESET_DECK_RECIPES.map((recipe) => [recipe.id, recipe.name])
+);
+
+/**
+ * Resolves a human-readable deck name for a starter preset id, falling back
+ * to a space-separated title-cased label if an id is not in PRESET_DECK_RECIPES.
+ */
+export function getStarterDeckLabel(deckId: string): string {
+  const known = STARTER_DECK_LABELS[deckId];
+  if (known) return known;
+  return deckId
+    .replace(/^preset-/, '')
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 /**
  * True when the one-time starter prompt should be shown: only before the

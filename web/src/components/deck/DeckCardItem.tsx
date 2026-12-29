@@ -15,11 +15,11 @@ interface Props {
 }
 
 const CIV_BORDER: Record<string, string> = {
-  Light: 'border-l-amber-400 bg-amber-950/15 hover:bg-amber-950/25 border-l-[3px]',
-  Water: 'border-l-sky-400 bg-sky-950/15 hover:bg-sky-950/25 border-l-[3px]',
-  Darkness: 'border-l-purple-500 bg-purple-950/15 hover:bg-purple-950/25 border-l-[3px]',
-  Fire: 'border-l-red-500 bg-red-950/15 hover:bg-red-950/25 border-l-[3px]',
-  Nature: 'border-l-emerald-500 bg-emerald-950/15 hover:bg-emerald-950/25 border-l-[3px]'
+  Light: 'border-l-civ-light bg-civ-light/10 hover:bg-civ-light/20 border-l-[3px]',
+  Water: 'border-l-civ-water bg-civ-water/10 hover:bg-civ-water/20 border-l-[3px]',
+  Darkness: 'border-l-civ-darkness bg-civ-darkness/15 hover:bg-civ-darkness/25 border-l-[3px]',
+  Fire: 'border-l-civ-fire bg-civ-fire/15 hover:bg-civ-fire/25 border-l-[3px]',
+  Nature: 'border-l-civ-nature bg-civ-nature/15 hover:bg-civ-nature/25 border-l-[3px]'
 };
 
 export const DeckCardItem: React.FC<Props> = ({
@@ -42,12 +42,12 @@ export const DeckCardItem: React.FC<Props> = ({
   return (
     <div
       onClick={() => onInspect(card)}
-      className={`group flex items-center justify-between py-1.5 px-2.5 rounded-lg border-y border-r border-slate-800/90 ${borderClass} transition-all cursor-pointer select-none hover:border-slate-700`}
+      className={`group flex items-center justify-between py-1.5 px-2.5 rounded-lg border-y border-r border-dark-outline-variant/80 ${borderClass} transition-all cursor-pointer select-none hover:border-dark-outline/60`}
     >
       {/* Left: Mana orb, Civ Icon, Name & Badges */}
       <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
         {/* Mana Cost Orb */}
-        <div className="flex items-center justify-center w-5 h-5 rounded-full bg-slate-950 border border-slate-700/80 font-cinzel font-bold text-[11px] text-amber-300 shrink-0 shadow-xs">
+        <div className="flex items-center justify-center w-5 h-5 rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant font-arena-mono tabular-nums font-bold text-[11px] text-dark-primary shrink-0 shadow-sm">
           {card.manaCost}
         </div>
 
@@ -55,23 +55,23 @@ export const DeckCardItem: React.FC<Props> = ({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="font-cinzel text-xs font-semibold text-slate-100 truncate group-hover:text-amber-300 transition-colors">
+            <span className="font-display text-xs font-semibold text-dark-on-surface truncate group-hover:text-dark-primary transition-colors">
               {card.name}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+          <div className="flex items-center gap-1.5 text-[10px] font-body text-dark-on-surface-variant">
             <span>{card.type}</span>
             {card.power !== null && (
-              <span className="text-amber-400/90 font-mono font-medium">{card.power}</span>
+              <span className="text-dark-secondary font-arena-mono tabular-nums font-medium">{card.power}</span>
             )}
             {card.isShieldTrigger && (
-              <span className="text-amber-400 font-bold uppercase text-[9px] bg-amber-950/60 border border-amber-500/40 px-1 rounded">
+              <span className="text-amber-300 font-bold uppercase text-[9px] bg-civ-light/15 border border-civ-light/45 px-1 rounded">
                 ST
               </span>
             )}
             {card.isBlocker && (
-              <span className="text-sky-400 font-bold uppercase text-[9px] bg-sky-950/60 border border-sky-500/40 px-1 rounded">
+              <span className="text-sky-300 font-bold uppercase text-[9px] bg-civ-water/15 border border-civ-water/45 px-1 rounded">
                 Blocker
               </span>
             )}
@@ -82,10 +82,10 @@ export const DeckCardItem: React.FC<Props> = ({
       {/* Right: Quantity controls */}
       <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
         <span
-          className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded bg-slate-950/90 border mr-0.5 ${
+          className={`text-xs font-arena-mono tabular-nums font-bold px-1.5 py-0.5 rounded bg-dark-surface-container-lowest border mr-0.5 ${
             isOverLimit
-              ? 'text-red-300 border-red-500/60'
-              : 'text-amber-300 border-slate-700/80'
+              ? 'text-dark-error border-dark-error/60'
+              : 'text-dark-secondary border-dark-outline-variant/80'
           }`}
           title={
             hasMixedPrintings
@@ -99,7 +99,7 @@ export const DeckCardItem: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onDecrement(card)}
-          className="p-1 rounded bg-slate-800/80 hover:bg-slate-700 hover:text-white text-slate-300 transition-colors cursor-pointer"
+          className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-surface-container-highest hover:text-dark-on-surface text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title="Remove 1 copy"
         >
           <Minus className="w-3 h-3" />
@@ -109,7 +109,7 @@ export const DeckCardItem: React.FC<Props> = ({
           type="button"
           onClick={() => onIncrement(card)}
           disabled={effectiveCanonicalCount >= 4 || isAddDisabled}
-          className="p-1 rounded bg-slate-800/80 hover:bg-amber-500 hover:text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed text-slate-300 transition-colors cursor-pointer"
+          className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-primary hover:text-dark-on-primary disabled:opacity-30 disabled:cursor-not-allowed text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title={
             isAddDisabled
               ? 'Card not in your Gacha collection'
@@ -124,7 +124,7 @@ export const DeckCardItem: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onRemoveAll(card)}
-          className="p-1 rounded hover:bg-red-950/60 text-slate-500 hover:text-red-400 transition-colors ml-0.5 cursor-pointer"
+          className="p-1 rounded hover:bg-dark-error-container/35 text-dark-outline hover:text-dark-error transition-colors ml-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title="Remove all copies from deck"
         >
           <Trash2 className="w-3 h-3" />

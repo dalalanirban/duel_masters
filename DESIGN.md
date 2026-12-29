@@ -1,5 +1,5 @@
 ---
-version: "2.0"
+version: "2.1"
 name: kaijudo-arena
 description: >-
   A tactical tabletop TCG battle arena design system built around a dark Obsidian & Brass
@@ -52,7 +52,7 @@ typography:
   font-family-display: "'Mona Sans', Inter, sans-serif"
   font-family-body: "'Commissioner', Inter, sans-serif"
   font-family-mono: "'Fragment Mono', ui-monospace, monospace"
-  # Legacy Explorer/Profile/Store pages retain Cinzel & Inter tokens until migrated.
+  # Applied globally across Arena, Arena modals, Explorer, Deck Builder, Store/Gacha, Match History, PvP Lobby, and Profile/Auth.
 
 layout:
   viewportLock: "100dvh"
@@ -90,7 +90,7 @@ components:
 
 # Duel Masters / Kaijudo Arena Design System
 
-Authoritative visual and layout specification for the **Duel Masters Battle Arena** (`web/src/components/duel/`), derived from the Stitch *Duel Masters Battle Arena* reference (`Kaijudo Arena`) and adapted for fluid screen-proportional desktop and mobile rendering.
+Authoritative visual and layout specification for the **entire Duel Masters web application** (`web/src/` — global shell, Card Explorer & Deck Builder, Store & Gacha, Match History, PvP Lobby, Profile & Auth, Duel Arena modals, and the **Duel Masters Battle Arena**), derived from the Stitch *Duel Masters Battle Arena* reference (`Kaijudo Arena`) and adapted for fluid screen-proportional desktop and mobile rendering.
 
 ## Core Design Tenets
 
@@ -99,4 +99,11 @@ Authoritative visual and layout specification for the **Duel Masters Battle Aren
 3. **Whole-Creature Artwork Without Overlap:** Battle Zone creature tiles display the cropped Duel Masters illustration box (`aspect-[394/333]`) free of title bars, race bars, `illus.` footers, or resting overlay badges. Ability emblems (icon-only), state indicators (`Tap`, `Zz`, `Atk`, `+N`), civilization dots, and tabular power sit cleanly beneath the image.
 4. **Full Scanned Card Fidelity in Inspector:** Hovering or clicking any card updates the right-rail `CardInspectorPane` with the full uncropped card scan, cost orb, power (including live continuous/attacking modifiers), rules text, icon + label ability pills, and contextual play/attack actions.
 5. **Tactile Card-First Proportions:** Hand, Shield, Mana, Graveyard, and Deck slots preserve `5:7` ratios with flush mana docks, fading horizontal gradient dividers (`via-dark-outline`), and unmistakable tapped states.
-6. **Accessible High-Contrast Controls:** Keyboard access (`Enter`/`Space`, roving `tabIndex` + arrow keys on rail tabs), `focus-visible` rings, non-nested landmarks, and `>= 4.5:1` contrast (e.g. `text-dark-on-error` on `bg-dark-error`).
+6. **Accessible High-Contrast Controls:** Keyboard access (`Enter`/`Space`, `Escape` dismissal on `CardModal` and `TestDrawModal`, roving `tabIndex` + arrow keys on rail tabs), `focus-visible` rings, non-nested landmarks, and `>= 4.5:1` contrast (e.g. `text-dark-on-error` on `bg-dark-error`).
+
+## App-Wide Rollout Patterns (v2.1)
+
+- **Global Shell (`index.html`, `index.css`, `App.tsx`, `ChunkErrorBoundary.tsx`):** Obsidian canvas, `Mona Sans` / `Commissioner` / `Fragment Mono` defaults, custom Obsidian scrollbars, and responsive `AppHeader` (`Active Deck` pill shown at `2xl:` to prevent clipping at `1280×720`).
+- **Portaled Modals & Stacking:** Modals launched from sticky containers (e.g. `TestDrawModal` inside `DeckPanel`) must portal to `document.body` so headers and grids never occlude them.
+- **Unclipped Data Labels:** Store starter-pack rows stack single-column with mono set-code badges (`DM-01`–`DM-12`) beside full untruncated set names; starter deck buttons resolve canonical names via `getStarterDeckLabel()` (`PRESET_DECK_RECIPES`); `CardInspectorPane` stacks the `AI Deck` label and `RANDOM` badge above a full-width `<select>`; `ArenaHeader` labels `preset-*` decks and `STANDARD` mode sessions as `Standard Format • Best of 1`.
+- **Semantic Preservations:** Five-civilization colors (`civ-light`, `civ-water`, `civ-darkness`, `civ-fire`, `civ-nature`), deck-legality emerald indicators, match win/loss/online badges, and favourite rose icons remain intentionally preserved alongside Obsidian & Brass chrome.

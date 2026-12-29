@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { CardDefinition, DeckItem } from '../../types/card';
 import { DuelCard } from '../card/DuelCard';
 import { X, RefreshCw, Plus, Shield, Eye } from 'lucide-react';
@@ -50,7 +51,19 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
     }
   }, [isOpen, dealNewGame]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const toggleShield = (index: number) => {
     setShields(prev =>
@@ -68,31 +81,31 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
 
   const totalCardsInDeck = items.reduce((acc, curr) => acc + curr.count, 0);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="relative flex flex-col max-w-5xl w-full max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl shadow-black overflow-y-auto"
+        className="relative flex flex-col max-w-5xl w-full max-h-[90vh] bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl overflow-y-auto custom-scrollbar"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+        <div className="flex items-center justify-between border-b border-dark-outline-variant/70 pb-4 mb-4">
           <div>
-            <h3 className="text-xl font-cinzel font-bold text-white flex items-center gap-2">
-              <Shield className="w-5 h-5 text-amber-400" />
+            <h3 className="text-xl font-display font-bold text-dark-on-surface flex items-center gap-2 tracking-tight">
+              <Shield className="w-5 h-5 text-dark-secondary" />
               Opening Hand & Shield Test Simulator
             </h3>
-            <p className="text-xs text-slate-400">
-              Simulates real duel start: 5 face-down Shields, 5 Starting Hand cards ({remainingDeck.length} remaining in deck).
+            <p className="text-xs font-body text-dark-on-surface-variant">
+              Simulates real duel start: 5 face-down Shields, 5 Starting Hand cards (<span className="font-arena-mono tabular-nums">{remainingDeck.length}</span> remaining in deck).
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={dealNewGame}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/70 text-xs font-body font-semibold text-dark-on-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Re-deal / Shuffle
             </button>
@@ -100,14 +113,16 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
             <button
               onClick={drawCard}
               disabled={remainingDeck.length === 0}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors disabled:opacity-40"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-dark-primary hover:brightness-110 text-dark-on-primary text-xs font-body font-bold transition-all disabled:opacity-40 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
-              <Plus className="w-3.5 h-3.5" /> Turn {turnCount} Draw
+              <Plus className="w-3.5 h-3.5" /> Turn <span className="font-arena-mono tabular-nums">{turnCount}</span> Draw
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+              aria-label="Close test draw simulator"
+              className="p-1.5 rounded-full bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <X className="w-5 h-5" />
             </button>
@@ -115,18 +130,18 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
         </div>
 
         {totalCardsInDeck < 40 && (
-          <div className="p-3 mb-4 rounded-lg bg-amber-950/40 border border-amber-600/40 text-xs text-amber-300">
-            Note: Your active deck has {totalCardsInDeck} cards (40 cards required for official rules). Test results may vary.
+          <div className="p-3 mb-4 rounded-lg bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-body text-dark-on-secondary-container">
+            Note: Your active deck has <span className="font-arena-mono tabular-nums">{totalCardsInDeck}</span> cards (40 cards required for official rules). Test results may vary.
           </div>
         )}
 
         {/* 1. Shield Zone (5 cards) */}
         <div className="mb-6">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <h4 className="text-xs font-body font-bold uppercase tracking-wider text-dark-secondary flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" /> Shield Zone (5 Shields)
             </h4>
-            <span className="text-[11px] text-slate-400">Click a shield to peek/break</span>
+            <span className="text-[11px] font-body text-dark-on-surface-variant">Click a shield to peek/break</span>
           </div>
 
           <div className="grid grid-cols-5 gap-3">
@@ -141,14 +156,14 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
                     <DuelCard card={s.card} compact={true} />
                   </div>
                 ) : (
-                  <div className="w-full h-44 rounded-xl border-2 border-amber-500/50 bg-gradient-to-br from-amber-950/60 via-slate-950 to-amber-900/40 shadow-lg flex flex-col items-center justify-center p-3 text-center transition-transform hover:scale-105">
-                    <div className="w-10 h-10 rounded-full border border-amber-400/60 bg-amber-500/10 flex items-center justify-center mb-2 shadow-[0_0_10px_rgba(245,158,11,0.3)]">
-                      <Shield className="w-5 h-5 text-amber-400" />
+                  <div className="w-full h-44 rounded-xl border-2 border-dark-secondary/50 bg-gradient-to-br from-dark-secondary-container/40 via-dark-surface-container-lowest to-dark-secondary-container/20 shadow-lg flex flex-col items-center justify-center p-3 text-center transition-transform hover:scale-105">
+                    <div className="w-10 h-10 rounded-full border border-dark-secondary/60 bg-dark-secondary-container/25 flex items-center justify-center mb-2">
+                      <Shield className="w-5 h-5 text-dark-secondary" />
                     </div>
-                    <span className="font-cinzel font-bold text-xs text-amber-200">
-                      Shield #{index + 1}
+                    <span className="font-display font-bold text-xs text-dark-on-secondary-container">
+                      Shield #<span className="font-arena-mono tabular-nums">{index + 1}</span>
                     </span>
-                    <span className="text-[10px] text-slate-400 mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="text-[10px] font-body text-dark-on-surface-variant mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Eye className="w-3 h-3" /> Click to peek
                     </span>
                   </div>
@@ -161,10 +176,10 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
         {/* 2. Hand (5+ cards) */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-sky-400">
-              Player Hand ({hand.length} Cards)
+            <h4 className="text-xs font-body font-bold uppercase tracking-wider text-dark-primary">
+              Player Hand (<span className="font-arena-mono tabular-nums">{hand.length}</span> Cards)
             </h4>
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="text-[11px] text-dark-on-surface-variant font-arena-mono tabular-nums">
               Mana costs: {hand.map(c => c.manaCost).sort((a,b)=>a-b).join(', ')}
             </span>
           </div>
@@ -178,6 +193,7 @@ export const TestDrawModal: React.FC<Props> = ({ items, isOpen, onClose }) => {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

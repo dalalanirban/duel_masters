@@ -72,16 +72,16 @@ export const DeckPanel: React.FC<Props> = ({
   const fillPercentage = Math.min(100, Math.round((totalCards / 40) * 100));
 
   return (
-    <div className="flex flex-col h-full bg-slate-900/95 border border-slate-800/90 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-md">
+    <div className="flex flex-col h-full bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl overflow-hidden">
       {/* Top Deck Header */}
-      <div className="p-3.5 border-b border-slate-800/80 bg-slate-950/40 space-y-2.5">
+      <div className="p-3.5 border-b border-dark-outline-variant/70 bg-dark-surface-container-lowest/60 space-y-2.5">
         {/* Row 1: Deck Name Input */}
         <div className="flex items-center justify-between gap-2">
           <input
             type="text"
             value={deckName}
             onChange={e => onRename(e.target.value)}
-            className="w-full bg-transparent font-cinzel font-bold text-base text-white border-b border-transparent hover:border-slate-700/80 focus:border-amber-400/80 focus:outline-none transition-colors px-1 py-0.5 tracking-wide"
+            className="w-full bg-transparent font-display font-bold text-base text-dark-on-surface border-b border-transparent hover:border-dark-outline-variant focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/50 rounded-sm transition-colors px-1 py-0.5 tracking-tight"
             placeholder="Deck Name..."
           />
         </div>
@@ -98,7 +98,7 @@ export const DeckPanel: React.FC<Props> = ({
                 onLoadDeck(val);
               }
             }}
-            className="flex-1 min-w-0 text-xs bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-slate-200 hover:text-white cursor-pointer focus:outline-none focus:border-amber-400 transition-colors truncate"
+            className="flex-1 min-w-0 text-xs font-body bg-dark-surface-container-lowest border border-dark-outline-variant rounded-xl px-2.5 py-1.5 text-dark-on-surface hover:border-dark-outline/60 cursor-pointer focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-colors truncate"
           >
             <option value="__NEW__">+ New Blank Deck</option>
             {!isSaved && !isPreset && (
@@ -130,7 +130,7 @@ export const DeckPanel: React.FC<Props> = ({
               type="button"
               onClick={() => onDeleteDeck(deckId)}
               title="Delete this saved deck"
-              className="p-1.5 rounded-xl bg-slate-950/90 border border-slate-700/80 text-slate-400 hover:text-red-400 hover:border-red-500/50 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-error hover:border-dark-error/60 hover:bg-dark-error-container/25 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               aria-label="Delete saved deck"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -142,24 +142,24 @@ export const DeckPanel: React.FC<Props> = ({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-cinzel font-extrabold text-amber-400">
+              <span className="text-xl font-arena-mono tabular-nums font-bold text-dark-secondary">
                 {totalCards}
               </span>
-              <span className="text-slate-400 font-mono text-[11px]">/ 40+ Cards</span>
+              <span className="text-dark-on-surface-variant font-arena-mono tabular-nums text-[11px]">/ 40+ Cards</span>
             </div>
 
             <div className="flex items-center gap-1.5">
               {hasCopyViolations ? (
-                <span className="flex items-center gap-1 text-[11px] font-bold text-red-400 bg-red-950/60 border border-red-500/50 px-2.5 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[11px] font-bold text-dark-error bg-dark-error-container/35 border border-dark-error/45 px-2.5 py-0.5 rounded-full">
                   <AlertTriangle className="w-3.5 h-3.5" /> Copy Limit Exceeded
                 </span>
               ) : isLegalDeck && deckStatus === 'legal' ? (
-                <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/50 px-2.5 py-0.5 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.25)]">
+                <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-civ-nature/25 border border-civ-nature/60 px-2.5 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Tournament Legal
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-300/90 bg-amber-950/40 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
-                  Draft ({40 - totalCards} to 40+)
+                <span className="flex items-center gap-1 text-[11px] font-semibold text-dark-secondary bg-dark-secondary-container/25 border border-dark-secondary/45 px-2.5 py-0.5 rounded-full">
+                  Draft (<span className="font-arena-mono tabular-nums">{40 - totalCards}</span> to 40+)
                 </span>
               )}
             </div>
@@ -170,9 +170,9 @@ export const DeckPanel: React.FC<Props> = ({
             <div
               data-testid="deck-copy-limit-warning"
               role="alert"
-              className="rounded-xl bg-red-950/55 border border-red-500/55 px-2.5 py-2 text-[11px] text-red-200 leading-relaxed"
+              className="rounded-xl bg-dark-error-container/35 border border-dark-error/50 px-2.5 py-2 text-[11px] font-body text-dark-on-error-container leading-relaxed"
             >
-              <span className="font-bold text-red-300">Max 4 copies per card name: </span>
+              <span className="font-bold text-dark-error">Max 4 copies per card name: </span>
               {overLimitCards
                 .map(v => `${v.name} (${v.count}/${v.limit} across printings)`)
                 .join(', ')}
@@ -180,14 +180,14 @@ export const DeckPanel: React.FC<Props> = ({
           )}
 
           {/* Clean Progress Meter */}
-          <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+          <div className="w-full h-1.5 bg-dark-surface-container-lowest rounded-full overflow-hidden border border-dark-outline-variant/70">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
                 hasCopyViolations
-                  ? 'bg-red-500'
+                  ? 'bg-dark-error'
                   : isLegalDeck && deckStatus === 'legal'
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                    : 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                    ? 'bg-emerald-400'
+                    : 'bg-dark-secondary'
               }`}
               style={{ width: `${fillPercentage}%` }}
             />
@@ -207,10 +207,10 @@ export const DeckPanel: React.FC<Props> = ({
                 ? 'Save custom deck'
                 : `Save draft deck (${totalCards} cards; 40+ cards required to duel)`
             }
-            className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-bold text-xs transition-all ${
+            className={`w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-body font-bold text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               canSaveDraftOrLegal
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-md shadow-amber-500/20 ring-1 ring-amber-400/60 cursor-pointer'
-                : 'bg-slate-950/60 border border-slate-800 text-slate-500 opacity-60 cursor-not-allowed'
+                ? 'bg-dark-primary hover:brightness-110 text-dark-on-primary shadow-md cursor-pointer'
+                : 'bg-dark-surface-container-lowest border border-dark-outline-variant/60 text-dark-outline opacity-60 cursor-not-allowed'
             }`}
           >
             <Save className="w-3.5 h-3.5" /> {totalCards < 40 && !hasCopyViolations ? 'Save Draft' : 'Save Deck'}
@@ -221,7 +221,7 @@ export const DeckPanel: React.FC<Props> = ({
               type="button"
               onClick={() => setIsTestDrawOpen(true)}
               disabled={totalCards === 0}
-              className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer"
+              className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/80 hover:border-dark-outline/60 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-body font-semibold text-dark-on-surface-variant hover:text-dark-on-surface transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <Play className="w-3 h-3 fill-current" /> Test Draw
             </button>
@@ -230,7 +230,7 @@ export const DeckPanel: React.FC<Props> = ({
               type="button"
               onClick={onExportText}
               disabled={totalCards === 0}
-              className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer"
+              className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/80 hover:border-dark-outline/60 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-body font-semibold text-dark-on-surface-variant hover:text-dark-on-surface transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <Download className="w-3 h-3" /> Export Text
             </button>
@@ -239,24 +239,24 @@ export const DeckPanel: React.FC<Props> = ({
       </div>
 
       {/* Tabs: Cards List vs Stats */}
-      <div className="flex border-b border-slate-800/80 bg-slate-950/50 px-3">
+      <div className="flex border-b border-dark-outline-variant/70 bg-dark-surface-container-lowest/50 px-3">
         <button
           onClick={() => setActiveTab('cards')}
-          className={`flex items-center gap-1.5 py-2 px-3 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 py-2 px-3 text-xs font-body font-bold border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
             activeTab === 'cards'
-              ? 'border-amber-400 text-amber-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-dark-primary text-dark-primary'
+              : 'border-transparent text-dark-on-surface-variant hover:text-dark-on-surface'
           }`}
         >
-          <Layers className="w-3.5 h-3.5" /> Cards ({items.length} unique)
+          <Layers className="w-3.5 h-3.5" /> Cards (<span className="font-arena-mono tabular-nums">{items.length}</span> unique)
         </button>
 
         <button
           onClick={() => setActiveTab('stats')}
-          className={`flex items-center gap-1.5 py-2 px-3 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 py-2 px-3 text-xs font-body font-bold border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
             activeTab === 'stats'
-              ? 'border-amber-400 text-amber-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-dark-primary text-dark-primary'
+              : 'border-transparent text-dark-on-surface-variant hover:text-dark-on-surface'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" /> Stats & Curve
@@ -264,7 +264,7 @@ export const DeckPanel: React.FC<Props> = ({
       </div>
 
       {/* Content Area (Scrollable with min-h-0) */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5">
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-1.5">
         {activeTab === 'cards' ? (
           items.length > 0 ? (
             items.map(({ card, count }) => (
@@ -282,9 +282,9 @@ export const DeckPanel: React.FC<Props> = ({
             ))
           ) : (
             <div className="flex flex-col items-center justify-center h-48 text-center p-4">
-              <Layers className="w-8 h-8 text-slate-600 mb-2" />
-              <p className="text-sm font-semibold text-slate-400">Your deck is empty</p>
-              <p className="text-xs text-slate-500 mt-1 max-w-[200px]">
+              <Layers className="w-8 h-8 text-dark-outline mb-2" />
+              <p className="text-sm font-display font-semibold text-dark-on-surface-variant">Your deck is empty</p>
+              <p className="text-xs font-body text-dark-outline mt-1 max-w-[200px]">
                 Browse the catalog and click "+ Add" on cards, or select a preset deck above.
               </p>
             </div>
@@ -299,13 +299,13 @@ export const DeckPanel: React.FC<Props> = ({
 
       {/* Footer Clear Control */}
       {items.length > 0 && (
-        <div className="p-2 border-t border-slate-800/80 bg-slate-950/50 flex items-center justify-between px-3">
-          <span className="text-[11px] text-slate-500 font-mono">
+        <div className="p-2 border-t border-dark-outline-variant/70 bg-dark-surface-container-lowest/60 flex items-center justify-between px-3">
+          <span className="text-[11px] text-dark-outline font-arena-mono tabular-nums">
             {items.reduce((acc, i) => acc + i.count, 0)} total / {items.length} unique
           </span>
           <button
             onClick={onClear}
-            className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-red-400 transition-colors px-2 py-0.5 rounded hover:bg-slate-900 cursor-pointer"
+            className="flex items-center gap-1 text-[11px] font-body text-dark-on-surface-variant hover:text-dark-error transition-colors px-2 py-0.5 rounded hover:bg-dark-error-container/25 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <RotateCcw className="w-3 h-3" /> Clear Deck
           </button>

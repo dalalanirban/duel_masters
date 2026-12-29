@@ -8,11 +8,11 @@ interface Props {
 }
 
 const CIV_COLORS: Record<Civilization, { bar: string; text: string }> = {
-  Light: { bar: 'bg-amber-400', text: 'text-amber-400' },
-  Water: { bar: 'bg-sky-400', text: 'text-sky-400' },
-  Darkness: { bar: 'bg-purple-400', text: 'text-purple-400' },
-  Fire: { bar: 'bg-red-500', text: 'text-red-400' },
-  Nature: { bar: 'bg-emerald-400', text: 'text-emerald-400' }
+  Light: { bar: 'bg-civ-light', text: 'text-amber-300' },
+  Water: { bar: 'bg-civ-water', text: 'text-sky-300' },
+  Darkness: { bar: 'bg-civ-darkness', text: 'text-violet-300' },
+  Fire: { bar: 'bg-civ-fire', text: 'text-orange-300' },
+  Nature: { bar: 'bg-civ-nature', text: 'text-emerald-300' }
 };
 
 export const CivBreakdown: React.FC<Props> = ({ items }) => {
@@ -40,16 +40,16 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
   const activeCivs = (Object.keys(civCounts) as Civilization[]).filter(c => civCounts[c] > 0);
 
   return (
-    <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-3">
+    <div className="bg-dark-surface-container border border-dark-outline-variant/80 rounded-xl p-3 space-y-3">
       {/* Civilization Ratio Bar */}
       <div>
         <div className="flex items-center justify-between text-xs mb-1.5">
-          <span className="font-bold uppercase tracking-wider text-slate-400">Civilizations</span>
-          <span className="text-slate-400">{activeCivs.length} elements</span>
+          <span className="font-body font-bold uppercase tracking-wider text-dark-on-surface-variant">Civilizations</span>
+          <span className="text-dark-on-surface-variant font-arena-mono tabular-nums">{activeCivs.length} elements</span>
         </div>
 
         {totalCards > 0 ? (
-          <div className="flex h-3 w-full rounded-full overflow-hidden bg-slate-800">
+          <div className="flex h-3 w-full rounded-full overflow-hidden bg-dark-surface-container-lowest border border-dark-outline-variant/60">
             {activeCivs.map(civ => {
               const count = civCounts[civ];
               const pct = (count / totalCards) * 100;
@@ -64,7 +64,7 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
             })}
           </div>
         ) : (
-          <div className="h-3 w-full rounded-full bg-slate-800" />
+          <div className="h-3 w-full rounded-full bg-dark-surface-container-lowest border border-dark-outline-variant/60" />
         )}
 
         {/* Civ Badges List */}
@@ -73,10 +73,10 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
             const count = civCounts[civ];
             const pct = totalCards > 0 ? ((count / totalCards) * 100).toFixed(0) : '0';
             return (
-              <div key={civ} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-700/60">
+              <div key={civ} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-outline-variant/70">
                 <CivilizationIcon civilization={civ} className="w-3.5 h-3.5" />
-                <span className={`font-semibold ${CIV_COLORS[civ].text}`}>{count}</span>
-                <span className="text-[10px] text-slate-400">({pct}%)</span>
+                <span className={`font-arena-mono tabular-nums font-semibold ${CIV_COLORS[civ].text}`}>{count}</span>
+                <span className="text-[10px] font-arena-mono tabular-nums text-dark-on-surface-variant">({pct}%)</span>
               </div>
             );
           })}
@@ -85,8 +85,8 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
 
       {/* Warning if any Civ has < 6 cards (hard to pay mana costs) */}
       {activeCivs.some(c => civCounts[c] > 0 && civCounts[c] < 6) && (
-        <div className="flex items-start gap-1.5 p-2 rounded-lg bg-amber-950/40 border border-amber-600/40 text-[11px] text-amber-200">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-1.5 p-2 rounded-lg bg-dark-secondary-container/25 border border-dark-secondary/45 text-[11px] font-body text-dark-on-secondary-container">
+          <AlertCircle className="w-4 h-4 text-dark-secondary shrink-0 mt-0.5" />
           <span>
             Warning: Civilizations with fewer than 6 cards can cause mana inconsistency in duels.
           </span>
@@ -94,14 +94,14 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
       )}
 
       {/* Shield Trigger Count */}
-      <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/80 border border-slate-800">
+      <div className="flex items-center justify-between p-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/70">
         <div className="flex items-center gap-1.5">
-          <Zap className="w-4 h-4 text-amber-400 fill-amber-400/20" />
-          <span className="text-xs font-semibold text-slate-300">Shield Triggers</span>
+          <Zap className="w-4 h-4 text-dark-secondary fill-dark-secondary/20" />
+          <span className="text-xs font-body font-semibold text-dark-on-surface">Shield Triggers</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-sm font-bold text-amber-400">{triggerCount}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-sm font-arena-mono tabular-nums font-bold text-dark-secondary">{triggerCount}</span>
+          <span className="text-[10px] font-body text-dark-on-surface-variant">
             {triggerCount >= 4 && triggerCount <= 8
               ? '✓ Optimal (4–8)'
               : triggerCount < 4

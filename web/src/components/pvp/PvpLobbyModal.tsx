@@ -145,27 +145,27 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pvp-lobby-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md font-body"
       onClick={activeRoomPayload ? undefined : onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5 text-slate-100"
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl space-y-5 text-dark-on-surface"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-300 shrink-0">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-dark-primary-container/30 border border-dark-primary/45 text-dark-primary shrink-0">
               <Globe className="w-5 h-5" />
             </div>
             <div>
               <h2
                 id="pvp-lobby-title"
-                className="font-cinzel font-extrabold text-lg tracking-wider text-white"
+                className="font-display font-bold text-lg tracking-wider text-dark-on-surface"
               >
                 Online PvP Room
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-dark-on-surface-variant">
                 Server-authoritative 2-player duel over live SSE sync
               </p>
             </div>
@@ -175,7 +175,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close PvP Lobby"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <X className="w-4 h-4" />
           </button>
@@ -185,13 +185,14 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
         {!activeRoomPayload && storedSession && (
           <div
             data-testid="pvp-reconnect-banner"
-            className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-3.5 flex flex-wrap items-center justify-between gap-3"
+            className="rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 p-3.5 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="space-y-0.5 min-w-0">
-              <p className="text-xs font-cinzel font-bold text-amber-200">
-                Active Session Found: Room {storedSession.roomCode}
+              <p className="text-xs font-display font-bold text-dark-on-secondary-container">
+                Active Session Found: Room{' '}
+                <span className="font-arena-mono tabular-nums">{storedSession.roomCode}</span>
               </p>
-              <p className="text-[11px] text-slate-300 truncate">
+              <p className="text-[11px] text-dark-on-surface-variant truncate">
                 Seat: {storedSession.seat === 'player' ? 'Player 1' : 'Player 2'} ({storedSession.displayName})
               </p>
             </div>
@@ -201,7 +202,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 data-testid="pvp-reconnect-btn"
                 disabled={isBusy}
                 onClick={() => void onReconnectStored()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-cinzel font-bold text-xs cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-dark-secondary hover:brightness-110 text-dark-on-secondary font-display font-bold text-xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Reconnect
@@ -209,7 +210,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
               <button
                 type="button"
                 onClick={onDismissStoredSession}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg border border-dark-outline-variant text-xs text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 Dismiss
               </button>
@@ -220,7 +221,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
         {errorMessage && (
           <div
             role="alert"
-            className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-200"
+            className="px-3.5 py-2.5 rounded-xl bg-dark-error-container/35 border border-dark-error/45 text-xs text-dark-error"
           >
             {errorMessage}
           </div>
@@ -232,7 +233,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
             <div>
               <label
                 htmlFor="pvp-display-name"
-                className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1"
+                className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1"
               >
                 Duelist Name
               </label>
@@ -244,20 +245,20 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Enter your display name"
-                className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+                className="w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               />
             </div>
 
             {/* Mode Switch */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60">
               <button
                 type="button"
                 data-testid="pvp-tab-create"
                 onClick={() => setMode('create')}
-                className={`py-2 rounded-lg font-cinzel font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                className={`py-2 rounded-lg font-display font-bold text-xs uppercase tracking-wider transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   mode === 'create'
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    ? 'bg-dark-secondary text-dark-on-secondary shadow-md'
+                    : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
                 Create Room
@@ -266,10 +267,10 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 type="button"
                 data-testid="pvp-tab-join"
                 onClick={() => setMode('join')}
-                className={`py-2 rounded-lg font-cinzel font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                className={`py-2 rounded-lg font-display font-bold text-xs uppercase tracking-wider transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   mode === 'join'
-                    ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    ? 'bg-dark-primary text-dark-on-primary shadow-md'
+                    : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
                 Join by Code
@@ -277,8 +278,8 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
             </div>
 
             {mode === 'create' ? (
-              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
-                <p className="text-xs text-slate-300 leading-relaxed">
+              <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant p-4 space-y-3">
+                <p className="text-xs text-dark-on-surface-variant leading-relaxed">
                   Create a private 6-character room code and share the invite link with your opponent.
                 </p>
                 <button
@@ -286,7 +287,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                   data-testid="pvp-create-room-btn"
                   disabled={isBusy}
                   onClick={() => void onCreateRoom(displayName.trim() || 'Player 1')}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-black text-xs tracking-wider uppercase shadow-md shadow-amber-500/20 hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-dark-secondary text-dark-on-secondary font-display font-bold text-xs tracking-wider uppercase shadow-md hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Swords className="w-4 h-4" />}
                   <span>Create Room</span>
@@ -299,12 +300,12 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                   if (!joinCodeInput.trim() || isBusy) return;
                   void onJoinRoom(joinCodeInput.trim().toUpperCase(), displayName.trim() || 'Player 2');
                 }}
-                className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3"
+                className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant p-4 space-y-3"
               >
                 <div>
                   <label
                     htmlFor="pvp-room-code"
-                    className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1"
+                    className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1"
                   >
                     6-Character Room Code
                   </label>
@@ -316,14 +317,14 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                     placeholder="e.g. K7M9P2"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 font-mono text-base tracking-[0.25em] uppercase text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-500/70"
+                    className="w-full px-3 py-2 rounded-lg bg-dark-surface-container border border-dark-outline-variant font-arena-mono tabular-nums text-base tracking-[0.25em] uppercase text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   />
                 </div>
                 <button
                   type="submit"
                   data-testid="pvp-join-room-btn"
                   disabled={isBusy || joinCodeInput.trim().length < 4}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 text-slate-950 font-cinzel font-black text-xs tracking-wider uppercase shadow-md shadow-sky-500/20 hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold text-xs tracking-wider uppercase shadow-md hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />}
                   <span>Join Room</span>
@@ -335,14 +336,14 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
           /* ================= STAGE B: ROOM WAITING & DECK READY ================= */
           <div className="space-y-4">
             {/* Room Code + Invite Copy + Status */}
-            <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-cinzel uppercase tracking-wider text-slate-400 block">
+                <span className="text-[10px] font-display font-semibold uppercase tracking-wider text-dark-on-surface-variant block">
                   Room Invite Code
                 </span>
                 <span
                   data-testid="pvp-room-code-display"
-                  className="font-mono font-bold text-xl tracking-[0.25em] text-amber-300 tabular-nums"
+                  className="font-arena-mono font-bold text-xl tracking-[0.25em] text-dark-secondary tabular-nums"
                 >
                   {activeRoomPayload.roomCode}
                 </span>
@@ -350,10 +351,10 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-mono border ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-arena-mono border ${
                     connectionStatus === 'connected'
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                      : 'bg-dark-tertiary-container/25 border-dark-tertiary/45 text-dark-tertiary'
                   }`}
                 >
                   {connectionStatus === 'connected' ? (
@@ -367,7 +368,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCopy('code', activeRoomPayload.roomCode)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-xs text-dark-on-surface cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {copiedType === 'code' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>Code</span>
@@ -383,7 +384,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                         : `/?tab=duel&room=${activeRoomPayload.roomCode}`;
                     handleCopy('link', url);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs text-sky-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dark-primary-container/30 hover:bg-dark-primary-container/45 border border-dark-primary/45 text-xs text-dark-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {copiedType === 'link' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>Invite Link</span>
@@ -405,30 +406,30 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                     data-testid={`pvp-seat-${entry.key}`}
                     className={`rounded-xl p-3.5 border ${
                       isYou
-                        ? 'bg-amber-500/5 border-amber-500/40'
-                        : 'bg-slate-950/60 border-slate-800'
+                        ? 'bg-dark-secondary-container/15 border-dark-secondary/45'
+                        : 'bg-dark-surface-container-lowest border-dark-outline-variant'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-[10px] font-cinzel font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[10px] font-display font-bold uppercase tracking-wider text-dark-on-surface-variant">
                         {entry.label} {isYou ? '(You)' : ''}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                           !info?.joined
-                            ? 'bg-slate-800 text-slate-400'
+                            ? 'bg-dark-surface-container-high text-dark-outline'
                             : info.ready
                             ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
+                            : 'bg-dark-tertiary-container/25 text-dark-tertiary border border-dark-tertiary/45'
                         }`}
                       >
                         {!info?.joined ? 'Waiting' : info.ready ? 'Ready' : 'Picking Deck'}
                       </span>
                     </div>
-                    <p className="font-cinzel font-bold text-sm text-white truncate">
+                    <p className="font-display font-bold text-sm text-dark-on-surface truncate">
                       {info?.joined ? info.displayName : 'Waiting for opponent...'}
                     </p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-dark-on-surface-variant truncate mt-0.5">
                       {info?.deckName || (info?.ready ? 'Deck locked' : 'No deck locked')}
                     </p>
                   </div>
@@ -437,23 +438,24 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
             </div>
 
             {/* 40-Card Deck Selector */}
-            <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2.5">
+            <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="pvp-deck-select"
-                  className="text-[10px] font-cinzel font-bold tracking-wider uppercase text-slate-300 flex items-center gap-1.5"
+                  className="text-[10px] font-display font-bold tracking-wider uppercase text-dark-on-surface flex items-center gap-1.5"
                 >
-                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <Shield className="w-3.5 h-3.5 text-dark-secondary" />
                   Select Legal 40-Card Deck
                 </label>
-                <span className="text-[10px] font-mono text-slate-400">
+                <span className="text-[10px] font-arena-mono text-dark-outline tabular-nums">
                   Exact 40 cards · Max 4/name
                 </span>
               </div>
 
               {!isActiveDeckExact40 && (
-                <p className="text-[11px] text-amber-300/90">
-                  Active builder deck &ldquo;{activeDeck.name}&rdquo; ({activeDeckCount} cards) must be
+                <p className="text-[11px] text-dark-tertiary">
+                  Active builder deck &ldquo;{activeDeck.name}&rdquo; (
+                  <span className="font-arena-mono tabular-nums">{activeDeckCount}</span> cards) must be
                   exactly 40 cards for PvP; choose a 40-card deck below.
                 </p>
               )}
@@ -464,7 +466,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 disabled={isLocalReady || isBusy}
                 value={selectedDeck?.id || ''}
                 onChange={(e) => setSelectedDeckId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500 disabled:opacity-50"
+                className="w-full px-3 py-2 rounded-lg bg-dark-surface-container border border-dark-outline-variant text-sm text-dark-on-surface focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70 disabled:opacity-50"
               >
                 {legalDecks.map((deck) => (
                   <option key={deck.id} value={deck.id}>
@@ -477,7 +479,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
               {isStandardLobby(effectiveLobbyConfig) && (
                 <label
                   data-testid="pvp-allow-gacha-toggle"
-                  className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer"
+                  className="flex items-center gap-2 text-[11px] text-dark-on-surface-variant cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -485,7 +487,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                     onChange={(e) =>
                       onToggleAllowGachaDecksInStandard?.(e.target.checked)
                     }
-                    className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40"
+                    className="w-3.5 h-3.5 rounded border-dark-outline-variant bg-dark-surface-container accent-dark-primary text-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   />
                   <span>Allow Gacha decks in this Standard room</span>
                 </label>
@@ -496,7 +498,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                 <p
                   role="alert"
                   data-testid="pvp-eligibility-reason"
-                  className="text-[11px] text-rose-300/90 bg-rose-500/10 border border-rose-500/40 rounded-xl px-3 py-2"
+                  className="text-[11px] text-dark-error bg-dark-error-container/35 border border-dark-error/45 rounded-xl px-3 py-2"
                 >
                   {eligibility.reason}
                 </p>
@@ -508,7 +510,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
               <button
                 type="button"
                 onClick={onLeaveRoom}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-500/40 text-xs font-cinzel font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-dark-error/45 text-xs font-display font-bold uppercase tracking-wider text-dark-error hover:bg-dark-error-container/35 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Leave Room
@@ -520,9 +522,9 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                   data-testid="pvp-unready-btn"
                   disabled={isBusy}
                   onClick={() => void onSetReady(null, false)}
-                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-cinzel font-bold uppercase tracking-wider text-slate-200 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline/60 text-xs font-display font-bold uppercase tracking-wider text-dark-on-surface cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-dark-secondary" />
                   <span>Ready — Click to Change Deck</span>
                 </button>
               ) : (
@@ -531,7 +533,7 @@ export const PvpLobbyModal: React.FC<PvpLobbyModalProps> = ({
                   data-testid="pvp-ready-btn"
                   disabled={isBusy || !selectedDeck || !eligibility.eligible}
                   onClick={() => selectedDeck && void onSetReady(selectedDeck, true)}
-                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-cinzel font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-dark-primary hover:brightness-110 text-dark-on-primary font-display font-bold text-xs uppercase tracking-wider shadow-lg cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Swords className="w-4 h-4" />}
                   <span>Lock Deck &amp; Ready</span>

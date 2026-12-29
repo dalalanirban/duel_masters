@@ -52,30 +52,30 @@ export const AuthPage: React.FC = () => {
   const isLogin = mode === 'login';
 
   return (
-    <div className="min-h-screen w-full bg-[#070b14] flex flex-col items-center justify-center p-4 text-slate-100">
+    <div className="min-h-screen w-full bg-dark-background flex flex-col items-center justify-center p-4 text-dark-on-surface font-body">
       <div className="mb-6 flex flex-col items-center gap-3 text-center">
-        <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-600 text-slate-950 shadow-lg shadow-amber-500/20">
+        <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-dark-secondary text-dark-on-secondary shadow-lg">
           <Swords className="w-8 h-8 fill-current" />
         </div>
         <div>
-          <h1 className="font-cinzel font-extrabold text-2xl tracking-wider text-white">
+          <h1 className="font-display font-bold text-2xl tracking-wider text-dark-on-surface">
             DUEL MASTERS
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-dark-on-surface-variant mt-1">
             {isLogin ? 'Sign in to continue' : 'Create your account'}
           </p>
         </div>
       </div>
 
-      <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl">
-        <div className="mb-5 grid grid-cols-2 gap-1 p-1 bg-slate-800/60 rounded-xl text-sm font-cinzel font-bold tracking-wider uppercase">
+      <div className="w-full max-w-md rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-6 shadow-2xl">
+        <div className="mb-5 grid grid-cols-2 gap-1 p-1 bg-dark-surface-container-lowest border border-dark-outline-variant/60 rounded-xl text-sm font-display font-bold tracking-wider uppercase">
           <button
             type="button"
             onClick={() => switchMode('login')}
-            className={`rounded-lg py-2 transition-all ${
+            className={`rounded-lg py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               isLogin
-                ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-dark-primary text-dark-on-primary shadow-md'
+                : 'text-dark-on-surface-variant hover:text-dark-on-surface'
             }`}
           >
             Sign In
@@ -83,10 +83,10 @@ export const AuthPage: React.FC = () => {
           <button
             type="button"
             onClick={() => switchMode('register')}
-            className={`rounded-lg py-2 transition-all ${
+            className={`rounded-lg py-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               !isLogin
-                ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-dark-primary text-dark-on-primary shadow-md'
+                : 'text-dark-on-surface-variant hover:text-dark-on-surface'
             }`}
           >
             Register
@@ -99,7 +99,7 @@ export const AuthPage: React.FC = () => {
           ) : (
           <>
           <div>
-            <label htmlFor="auth-username" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+            <label htmlFor="auth-username" className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
               Username
             </label>
             <input
@@ -110,12 +110,12 @@ export const AuthPage: React.FC = () => {
               required
               autoComplete="username"
               placeholder="3–32 letters, numbers, underscores"
-              className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+              className="w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+            <label htmlFor="auth-password" className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
               Password
             </label>
             <input
@@ -126,14 +126,14 @@ export const AuthPage: React.FC = () => {
               required
               minLength={isLogin ? undefined : 8}
               autoComplete={isLogin ? 'current-password' : 'new-password'}
-              className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+              className="w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             />
           </div>
 
           {!isLogin && (
             <>
               <div>
-                <label htmlFor="auth-display-name" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+                <label htmlFor="auth-display-name" className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
                   Display name (optional)
                 </label>
                 <input
@@ -143,13 +143,13 @@ export const AuthPage: React.FC = () => {
                   onChange={(event) => setDisplayName(event.target.value)}
                   maxLength={32}
                   placeholder="Defaults to your username"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+                  className="w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 />
               </div>
 
               <div>
-                <label htmlFor="auth-email" className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
-                  Email <span className="text-rose-400">*</span>
+                <label htmlFor="auth-email" className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
+                  Email <span className="text-dark-error">*</span>
                 </label>
                 <input
                   id="auth-email"
@@ -159,12 +159,12 @@ export const AuthPage: React.FC = () => {
                   required
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+                  className="w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 />
               </div>
 
               <div>
-                <p className="block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+                <p className="block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
                   Avatar
                 </p>
                 <div className="grid grid-cols-4 gap-2">
@@ -175,18 +175,18 @@ export const AuthPage: React.FC = () => {
                       onClick={() => setAvatarId(preset.id)}
                       title={preset.label}
                       aria-pressed={avatarId === preset.id}
-                      className={`flex flex-col items-center gap-1 p-2 rounded-xl border transition-all ${
+                      className={`flex flex-col items-center gap-1 p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                         avatarId === preset.id
-                          ? 'border-amber-500/70 bg-amber-500/10'
-                          : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                          ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
+                          : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
                       }`}
                     >
                       <div className="flex items-center justify-center">
                         <AvatarBadge avatarId={preset.id} size="md" />
                       </div>
                       <span
-                        className={`text-[10px] font-cinzel tracking-wider uppercase ${
-                          avatarId === preset.id ? 'text-amber-300' : 'text-slate-400'
+                        className={`text-[10px] font-display font-semibold tracking-wider uppercase ${
+                          avatarId === preset.id ? 'text-dark-secondary' : 'text-dark-on-surface-variant'
                         }`}
                       >
                         {preset.label}
@@ -199,7 +199,7 @@ export const AuthPage: React.FC = () => {
           )}
 
           {error && (
-            <p className="text-xs text-rose-400" role="alert">
+            <p className="text-xs text-dark-error" role="alert">
               {error}
             </p>
           )}
@@ -207,20 +207,20 @@ export const AuthPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-black tracking-wider uppercase text-sm shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             {submitting ? 'Please wait…' : isLogin ? 'Sign In' : 'Register'}
           </button>
           </>
           )}
 
-        <div className="mt-4 text-center text-xs text-slate-400">
+        <div className="mt-4 text-center text-xs text-dark-on-surface-variant">
           {isLogin ? 'New to Duel Masters?' : mode === 'register' ? 'Already have an account?' : 'Remembered your password?'}{' '}
           {mode === 'forgot' ? (
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+              className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
             >
               Back to sign in
             </button>
@@ -229,14 +229,14 @@ export const AuthPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+                className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
               >
                 Create an account
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
-                className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+                className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
               >
                 Forgot Password?
               </button>
@@ -245,7 +245,7 @@ export const AuthPage: React.FC = () => {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+              className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
             >
               Sign in
             </button>

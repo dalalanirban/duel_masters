@@ -77,12 +77,12 @@ export const RaceFilterSelect: React.FC<Props> = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`h-9 pl-3 ${selectedRace ? 'pr-12' : 'pr-8'} text-xs bg-slate-950/90 border rounded-xl text-slate-200 hover:border-slate-600 focus:outline-none transition-colors relative flex items-center justify-between cursor-pointer font-medium min-w-[150px] max-w-[210px] ${
+        className={`h-9 pl-3 ${selectedRace ? 'pr-12' : 'pr-8'} text-xs font-body bg-dark-surface-container-lowest border rounded-xl text-dark-on-surface hover:border-dark-outline/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-colors relative flex items-center justify-between cursor-pointer font-medium min-w-[150px] max-w-[210px] ${
           selectedRace
-            ? 'border-amber-500/60 text-amber-300 font-semibold'
+            ? 'border-dark-primary/65 text-dark-primary font-semibold'
             : isOpen
-              ? 'border-amber-400/80 ring-1 ring-amber-400/30'
-              : 'border-slate-700/80'
+              ? 'border-dark-primary ring-1 ring-dark-primary/40'
+              : 'border-dark-outline-variant'
         }`}
         title={selectedRace ? `Filter: ${selectedRace}` : 'Filter cards by race'}
         aria-haspopup="listbox"
@@ -96,15 +96,15 @@ export const RaceFilterSelect: React.FC<Props> = ({
           {selectedRace && (
             <span
               onClick={handleClear}
-              className="p-0.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition-colors cursor-pointer"
+              className="p-0.5 rounded-full hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-primary transition-colors cursor-pointer"
               title="Clear race filter"
             >
               <X className="w-3.5 h-3.5" />
             </span>
           )}
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 pointer-events-none transition-transform duration-200 ${
-              isOpen ? 'rotate-180 text-amber-400' : ''
+            className={`w-3.5 h-3.5 text-dark-on-surface-variant pointer-events-none transition-transform duration-200 ${
+              isOpen ? 'rotate-180 text-dark-primary' : ''
             }`}
           />
         </div>
@@ -112,24 +112,24 @@ export const RaceFilterSelect: React.FC<Props> = ({
 
       {/* Searchable Dropdown Popover */}
       {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 w-64 bg-slate-950 border border-slate-700 rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.85)] z-50 overflow-hidden ring-1 ring-amber-500/20 backdrop-blur-md animate-fade-in">
+        <div className="absolute left-0 top-full mt-1.5 w-64 bg-dark-surface-container border border-dark-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden ring-1 ring-dark-primary/20 animate-fade-in">
           {/* Search Input Box */}
-          <div className="p-2 border-b border-slate-800/80 bg-slate-900/60">
+          <div className="p-2 border-b border-dark-outline-variant/70 bg-dark-surface-container-low">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-dark-on-surface-variant" />
               <input
                 ref={inputRef}
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search 60+ races..."
-                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-950 border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-xs font-body text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -140,21 +140,21 @@ export const RaceFilterSelect: React.FC<Props> = ({
           {/* Races Options List */}
           <div
             role="listbox"
-            className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 scrollbar-thin scrollbar-thumb-slate-700"
+            className="max-h-60 overflow-y-auto p-1.5 space-y-0.5 custom-scrollbar"
           >
             {/* "All Races" option */}
             {(!searchQuery || 'all races'.includes(searchQuery.toLowerCase())) && (
               <button
                 type="button"
                 onClick={() => handleSelect(undefined)}
-                className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors text-left cursor-pointer ${
+                className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-body flex items-center justify-between transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   !selectedRace
-                    ? 'bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30'
-                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    ? 'bg-dark-primary-container/30 text-dark-on-primary-container font-bold border border-dark-primary/45'
+                    : 'text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
                 }`}
               >
-                <span>All Races ({races.length})</span>
-                {!selectedRace && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                <span>All Races (<span className="font-arena-mono tabular-nums">{races.length}</span>)</span>
+                {!selectedRace && <Check className="w-3.5 h-3.5 text-dark-primary" />}
               </button>
             )}
 
@@ -167,20 +167,20 @@ export const RaceFilterSelect: React.FC<Props> = ({
                     key={race}
                     type="button"
                     onClick={() => handleSelect(race)}
-                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors text-left cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-body flex items-center justify-between transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                       isSelected
-                        ? 'bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30'
-                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                        ? 'bg-dark-primary-container/30 text-dark-on-primary-container font-bold border border-dark-primary/45'
+                        : 'text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface'
                     }`}
                   >
                     <span className="truncate">{race}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-1" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-dark-primary shrink-0 ml-1" />}
                   </button>
                 );
               })
             ) : (
-              <div className="py-4 text-center text-xs text-slate-500">
-                No races matching "<span className="text-slate-400">{searchQuery}</span>"
+              <div className="py-4 text-center text-xs font-body text-dark-outline">
+                No races matching "<span className="text-dark-on-surface-variant">{searchQuery}</span>"
               </div>
             )}
           </div>

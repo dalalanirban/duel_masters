@@ -64,26 +64,26 @@ export const RankingsPanel: React.FC = () => {
 
   return (
     <>
-      <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+      <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5 font-body">
       <div className="flex items-center gap-3 mb-4">
-        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
           <Trophy className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+          <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
             Rankings
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">Top duelists by wins and win rate.</p>
+          <p className="text-xs text-dark-on-surface-variant mt-0.5">Top duelists by wins and win rate.</p>
         </div>
       </div>
 
       {error ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
-          <p className="text-sm text-rose-200">{error}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-dark-error-container/35 border border-dark-error/45">
+          <p className="text-sm text-dark-error">{error}</p>
           <button
             type="button"
             onClick={() => setReloadKey((key) => key + 1)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold uppercase tracking-wider text-rose-200 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Retry
           </button>
@@ -93,24 +93,24 @@ export const RankingsPanel: React.FC = () => {
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700/40"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
             >
-              <div className="h-7 w-7 rounded-full bg-slate-700/60" />
+              <div className="h-7 w-7 rounded-full bg-dark-surface-container-high" />
               <div className="flex-1 space-y-1.5">
-                <div className="h-3 w-32 rounded bg-slate-700/60" />
-                <div className="h-2.5 w-20 rounded bg-slate-700/40" />
+                <div className="h-3 w-32 rounded bg-dark-surface-container-high" />
+                <div className="h-2.5 w-20 rounded bg-dark-surface-container" />
               </div>
-              <div className="h-3 w-24 rounded bg-slate-700/50" />
+              <div className="h-3 w-24 rounded bg-dark-surface-container-high" />
             </div>
           ))}
         </div>
       ) : !rankings || rankings.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-          <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-800/60 border border-slate-700/50 text-slate-500">
+          <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-dark-surface-container border border-dark-outline-variant/60 text-dark-outline">
             <Trophy className="w-7 h-7" />
           </div>
-          <p className="font-cinzel font-bold text-sm text-slate-300">No ranked duelists yet.</p>
-          <p className="text-xs text-slate-500">
+          <p className="font-display font-bold text-sm text-dark-on-surface-variant">No ranked duelists yet.</p>
+          <p className="text-xs text-dark-outline">
             Win duels with a registered account to take the top spot.
           </p>
         </div>
@@ -119,7 +119,7 @@ export const RankingsPanel: React.FC = () => {
           {rankings.map((entry) => (
             <li
               key={entry.username}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700/40 hover:border-amber-500/30 transition-colors cursor-pointer"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 hover:border-dark-secondary/45 hover:bg-dark-surface-container-high/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               onClick={() => void handleViewPlayer(entry)}
               role="button"
               tabIndex={0}
@@ -133,28 +133,28 @@ export const RankingsPanel: React.FC = () => {
               title="View profile"
             >
               <span
-                className={`w-7 shrink-0 text-center font-cinzel font-bold text-sm tabular-nums ${
-                  entry.rank <= 3 ? 'text-amber-400' : 'text-slate-500'
+                className={`w-7 shrink-0 text-center font-arena-mono font-bold text-sm tabular-nums ${
+                  entry.rank <= 3 ? 'text-dark-secondary' : 'text-dark-outline'
                 }`}
               >
                 {entry.rank}
               </span>
               <AvatarBadge avatarId={entry.avatarId} size="sm" />
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-sm text-white truncate">{entry.displayName}</p>
-                <p className="text-xs text-slate-400 truncate">@{entry.username}</p>
+                <p className="font-medium text-sm text-dark-on-surface truncate">{entry.displayName}</p>
+                <p className="text-xs text-dark-on-surface-variant truncate">@{entry.username}</p>
               </div>
-              <div className="flex items-center gap-3 shrink-0 text-xs tabular-nums">
-                <span className="text-slate-400">
+              <div className="flex items-center gap-3 shrink-0 text-xs font-arena-mono tabular-nums">
+                <span className="text-dark-on-surface-variant">
                   {entry.games}
-                  <span className="hidden sm:inline"> games</span>
+                  <span className="hidden sm:inline font-body"> games</span>
                 </span>
                 <span>
                   <span className="text-emerald-300 font-bold">{entry.wins}W</span>
-                  <span className="text-slate-600"> – </span>
-                  <span className="text-rose-300 font-bold">{entry.losses}L</span>
+                  <span className="text-dark-outline/60"> – </span>
+                  <span className="text-dark-error font-bold">{entry.losses}L</span>
                 </span>
-                <span className="w-14 text-right font-cinzel font-bold text-amber-300">
+                <span className="w-14 text-right font-bold text-dark-secondary">
                   {formatWinRate(entry.winRate)}
                 </span>
               </div>
@@ -165,7 +165,7 @@ export const RankingsPanel: React.FC = () => {
     </div>
     {showProfile && (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md"
         onClick={() => setShowProfile(false)}
         role="presentation"
       >
@@ -177,25 +177,25 @@ export const RankingsPanel: React.FC = () => {
           className="w-full max-w-md"
         >
           {viewingLoading ? (
-            <div className="w-full max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl flex items-center justify-center">
+            <div className="w-full max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl flex items-center justify-center">
               <div className="space-y-3 w-full">
-                <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 mx-auto">
+                <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary mx-auto">
                   <User className="w-8 h-8 animate-pulse" />
                 </div>
-                <p className="text-center text-sm text-slate-400">Loading profile…</p>
+                <p className="text-center text-sm text-dark-on-surface-variant font-body">Loading profile…</p>
               </div>
             </div>
           ) : viewingError ? (
-            <div className="w-full max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+            <div className="w-full max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl font-body">
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-300">
+                <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-dark-error-container/35 border border-dark-error/45 text-dark-error">
                   <User className="w-7 h-7" />
                 </div>
-                <p className="text-sm text-rose-200">{viewingError}</p>
+                <p className="text-sm text-dark-error">{viewingError}</p>
                 <button
                   type="button"
                   onClick={() => setShowProfile(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-cinzel font-bold uppercase text-slate-300 border border-slate-700/60 hover:text-white hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-display font-bold uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   Close
                 </button>

@@ -53,15 +53,15 @@ export const DuelCard: React.FC<Props> = ({
     >
       {/* Authentic Physical Card Image */}
       <div
-        className={`relative w-full aspect-[491/682] rounded-xl overflow-hidden shadow-lg shadow-black/80 group-hover:shadow-2xl group-hover:shadow-amber-500/20 group-hover:-translate-y-1 transition-all duration-200 bg-slate-950 ${
+        className={`relative w-full aspect-[491/682] rounded-xl overflow-hidden shadow-lg shadow-dark-surface-container-lowest/80 group-hover:shadow-xl group-hover:-translate-y-1 transition-all duration-200 bg-dark-surface-container-lowest ${
           deckCount > 0
-            ? 'ring-1 ring-amber-400/60 shadow-amber-500/10'
+            ? 'ring-1 ring-dark-secondary/70 border border-dark-secondary/50'
             : isMultiCiv
-              ? 'p-[2px] bg-gradient-to-br from-amber-500 via-yellow-400 to-sky-500 shadow-amber-500/10'
-              : 'border border-slate-800/80 group-hover:border-amber-400/70'
+              ? 'p-[2px] bg-gradient-to-br from-civ-light via-civ-nature to-civ-water'
+              : 'border border-dark-outline-variant/80 group-hover:border-dark-primary/70'
         }`}
       >
-        <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-slate-950">
+        <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-dark-surface-container-lowest">
           <img
             src={imageSrc}
             alt={card.name}
@@ -78,7 +78,7 @@ export const DuelCard: React.FC<Props> = ({
           {/* Evolution Badge in Top-Left */}
           {isEvolution && (
             <div
-              className="absolute top-2 left-2 z-10 bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-black text-[10px] tracking-wider px-1.5 py-0.5 rounded shadow-md border border-amber-300 font-cinzel"
+              className="absolute top-2 left-2 z-10 bg-dark-secondary text-dark-on-secondary font-display font-bold text-[10px] tracking-wider px-1.5 py-0.5 rounded shadow-md border border-dark-on-secondary-container/40"
               title="Evolution Creature"
             >
               EVO
@@ -88,12 +88,12 @@ export const DuelCard: React.FC<Props> = ({
           {/* In-Deck Count Overlay Badge in Top-Right */}
           {(deckCount > 0 || hasMixedPrintings) && (
             <div
-              className={`absolute top-2 right-2 z-10 font-cinzel font-black text-xs px-2 py-0.5 rounded shadow-lg backdrop-blur-md ${
+              className={`absolute top-2 right-2 z-10 font-arena-mono tabular-nums font-bold text-xs px-2 py-0.5 rounded shadow-md backdrop-blur-md ${
                 effectiveCanonicalCount > 4
-                  ? 'bg-red-950/90 text-red-300 border border-red-400 shadow-red-500/20'
+                  ? 'bg-dark-error-container/90 text-dark-error border border-dark-error'
                   : isMaxCopies
-                    ? 'bg-amber-950/90 text-amber-300 border border-amber-400 shadow-amber-500/20'
-                    : 'bg-slate-950/90 text-emerald-300 border border-emerald-400/80 shadow-emerald-500/20'
+                    ? 'bg-dark-secondary-container/90 text-dark-on-secondary-container border border-dark-secondary'
+                    : 'bg-dark-surface-container-lowest/90 text-dark-primary border border-dark-primary/80'
               }`}
               title={
                 hasMixedPrintings
@@ -107,7 +107,7 @@ export const DuelCard: React.FC<Props> = ({
 
           {/* Card Set Badge in Bottom-Right */}
           {card.set && (
-            <div className="absolute bottom-2 right-2 z-10 bg-slate-950/90 backdrop-blur-xs border border-slate-800 text-slate-400 font-mono text-[9px] px-1.5 py-0.5 rounded shadow-xs">
+            <div className="absolute bottom-2 right-2 z-10 bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-outline-variant/80 text-dark-on-surface-variant font-arena-mono tabular-nums text-[9px] px-1.5 py-0.5 rounded shadow-sm">
               {card.set}
             </div>
           )}
@@ -123,10 +123,10 @@ export const DuelCard: React.FC<Props> = ({
               type="button"
               disabled
               aria-label={`Max 4 copies of ${card.name} already in deck`}
-              className={`w-full flex items-center justify-center py-1 px-3 rounded-lg font-mono font-bold text-xs border shadow-xs select-none cursor-not-allowed opacity-85 ${
+              className={`w-full flex items-center justify-center py-1 px-3 rounded-lg font-arena-mono tabular-nums font-bold text-xs border shadow-sm select-none cursor-not-allowed opacity-85 ${
                 effectiveCanonicalCount > 4
-                  ? 'bg-red-950/80 border-red-500/50 text-red-300'
-                  : 'bg-slate-900/90 border-amber-500/40 text-amber-300'
+                  ? 'bg-dark-error-container/45 border-dark-error/60 text-dark-error'
+                  : 'bg-dark-surface-container-low border-dark-secondary/45 text-dark-secondary'
               }`}
               title={`0 of this printing, ${effectiveCanonicalCount}/4 copies of ${card.name} in deck`}
             >
@@ -139,7 +139,7 @@ export const DuelCard: React.FC<Props> = ({
               <div className="w-full flex items-center justify-between gap-1.5">
                 {showsOwnedCount && (
                   <span
-                    className="text-[11px] font-mono font-bold text-slate-400 bg-slate-900/60 border border-slate-700/60 px-1.5 py-0.5 rounded shrink-0"
+                    className="text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container-low border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
                     title={`You own ${ownedCount} copies of ${card.name}`}
                   >
                     {ownedCount} owned
@@ -149,9 +149,9 @@ export const DuelCard: React.FC<Props> = ({
                   type="button"
                   onClick={() => onAdd?.(card)}
                   disabled={!canAdd}
-                  className={`w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-semibold text-xs bg-slate-900/70 text-slate-300 border border-slate-800 shadow-xs transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant/80 shadow-sm transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                     canAdd
-                      ? 'hover:bg-amber-500 hover:text-slate-950 hover:border-amber-400/80'
+                      ? 'hover:bg-dark-primary hover:text-dark-on-primary hover:border-dark-primary'
                       : 'opacity-50 cursor-not-allowed'
                   }`}
                 >
@@ -164,17 +164,17 @@ export const DuelCard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onAdd?.(card)}
-                className="w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-semibold text-xs bg-slate-900/70 hover:bg-amber-500 hover:text-slate-950 text-slate-300 border border-slate-800 hover:border-amber-400/80 transition-all shadow-xs cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low hover:bg-dark-primary hover:text-dark-on-primary text-dark-on-surface-variant border border-dark-outline-variant/80 hover:border-dark-primary transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
               </button>
             )
           ) : isMaxCopies ? (
-            /* 2. Reached MAX permitted copies (4 across printings): Sleek amber/red controller */
+            /* 2. Reached MAX permitted copies (4 across printings): Sleek brass/error controller */
             <div
-              className={`flex items-center justify-between w-full bg-slate-900/90 border rounded-lg p-0.5 shadow-xs ${
-                effectiveCanonicalCount > 4 ? 'border-red-500/60' : 'border-amber-500/40'
+              className={`flex items-center justify-between w-full bg-dark-surface-container-low border rounded-lg p-0.5 shadow-sm ${
+                effectiveCanonicalCount > 4 ? 'border-dark-error/60' : 'border-dark-secondary/45'
               }`}
             >
               <button
@@ -183,14 +183,14 @@ export const DuelCard: React.FC<Props> = ({
                   e.stopPropagation();
                   onRemove?.(card);
                 }}
-                className="p-1 rounded bg-slate-800 hover:bg-red-950/80 hover:text-red-300 text-slate-300 transition-colors cursor-pointer"
+                className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 title="Remove 1 copy"
               >
                 <Minus className="w-3 h-3" />
               </button>
               <span
-                className={`font-mono font-bold text-xs px-2 flex-1 text-center select-none ${
-                  effectiveCanonicalCount > 4 ? 'text-red-300' : 'text-amber-300'
+                className={`font-arena-mono tabular-nums font-bold text-xs px-2 flex-1 text-center select-none ${
+                  effectiveCanonicalCount > 4 ? 'text-dark-error' : 'text-dark-secondary'
                 }`}
                 title={
                   hasMixedPrintings
@@ -204,15 +204,15 @@ export const DuelCard: React.FC<Props> = ({
               </span>
             </div>
           ) : (
-            /* 3. Already added (1 to 3 canonical copies): Sleek segmented glass controller */
-            <div className="flex items-center justify-between w-full bg-slate-900/90 border border-emerald-500/40 rounded-lg p-0.5 shadow-xs">
+            /* 3. Already added (1 to 3 canonical copies): Sleek segmented Obsidian controller */
+            <div className="flex items-center justify-between w-full bg-dark-surface-container-low border border-dark-primary/45 rounded-lg p-0.5 shadow-sm">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove?.(card);
                 }}
-                className="p-1 rounded bg-slate-800 hover:bg-red-950/80 hover:text-red-300 text-slate-300 transition-colors cursor-pointer"
+                className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 title="Remove 1 copy"
               >
                 <Minus className="w-3 h-3" />
@@ -220,7 +220,7 @@ export const DuelCard: React.FC<Props> = ({
 
               <span
                 onClick={() => onAdd?.(card)}
-                className="font-mono font-bold text-xs text-emerald-400 hover:text-emerald-300 px-2 flex-1 text-center select-none cursor-pointer transition-colors"
+                className="font-arena-mono tabular-nums font-bold text-xs text-dark-primary hover:text-dark-on-primary-container px-2 flex-1 text-center select-none cursor-pointer transition-colors"
                 title="Click to add copy"
               >
                 {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount} in deck`}
@@ -228,7 +228,7 @@ export const DuelCard: React.FC<Props> = ({
 
               {showsOwnedCount && (
                 <span
-                  className="text-[11px] font-mono font-bold text-slate-400 bg-slate-900/60 border border-slate-700/60 px-1.5 py-0.5 rounded shrink-0"
+                  className="text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
                   title={`You own ${ownedCount} copies of ${card.name}`}
                 >
                   {ownedCount} owned
@@ -242,7 +242,7 @@ export const DuelCard: React.FC<Props> = ({
                   onAdd?.(card);
                 }}
                 disabled={!canAdd}
-                className={`p-1 rounded bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`p-1 rounded bg-dark-primary hover:brightness-110 text-dark-on-primary transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   showsOwnedCount && !canAdd ? 'opacity-40 cursor-not-allowed' : ''
                 }`}
                 title={canAdd ? 'Add another copy' : `Cannot add: you only own ${ownedCount} of ${card.name}`}

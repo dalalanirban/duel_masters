@@ -3,7 +3,7 @@ import { Heart, Trophy, Skull, Flame, TrendingUp } from 'lucide-react';
 import type { Player, PlayerStats } from '../../types/profile.ts';
 import { AvatarBadge } from './AvatarBadge.tsx';
 
-const LABEL_CLASS = 'block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1';
+const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 function formatPercent(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -15,10 +15,10 @@ const StatTile: React.FC<{
   value: string;
   labelClass?: string;
   valueClass?: string;
-}> = ({ label, value, labelClass = 'text-slate-400', valueClass = 'text-white text-xl' }) => (
-  <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
-    <p className={`text-[10px] font-cinzel tracking-wider uppercase ${labelClass}`}>{label}</p>
-    <p className={`font-cinzel font-bold mt-1 tabular-nums truncate ${valueClass}`} title={value}>
+}> = ({ label, value, labelClass = 'text-dark-on-surface-variant', valueClass = 'text-dark-on-surface text-xl' }) => (
+  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+    <p className={`text-[10px] font-display font-semibold tracking-wider uppercase ${labelClass}`}>{label}</p>
+    <p className={`font-arena-mono font-bold mt-1 tabular-nums truncate ${valueClass}`} title={value}>
       {value}
     </p>
   </div>
@@ -41,21 +41,21 @@ export const ReadOnlyProfile: React.FC<{
   }, [player.createdAt]);
 
   return (
-    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl font-body">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-5">
         <div className="flex items-center gap-4 min-w-0">
           <AvatarBadge avatarId={player.avatarId} size="lg" />
           <div className="min-w-0">
-            <h2 className="font-cinzel font-extrabold text-xl tracking-wider text-white truncate">
+            <h2 className="font-display font-bold text-xl tracking-wider text-dark-on-surface truncate">
               {player.displayName}
             </h2>
-            <p className="text-sm text-slate-400 truncate">@{player.username}</p>
-            {player.email !== '' && <p className="text-xs text-slate-500 truncate">{player.email}</p>}
+            <p className="text-sm text-dark-on-surface-variant truncate">@{player.username}</p>
+            {player.email !== '' && <p className="text-xs text-dark-outline truncate">{player.email}</p>}
             {memberYear !== null && (
-              <p className="text-xs text-slate-500 mt-0.5">Duelist since {memberYear}</p>
+              <p className="text-xs text-dark-outline mt-0.5 tabular-nums">Duelist since {memberYear}</p>
             )}
-            <p className="text-[10px] font-cinzel tracking-wider uppercase text-amber-400 mt-1">
+            <p className="text-[10px] font-display font-semibold tracking-wider uppercase text-dark-secondary mt-1">
               Mode: {player.activeMode}
             </p>
           </div>
@@ -64,7 +64,7 @@ export const ReadOnlyProfile: React.FC<{
           type="button"
           onClick={onClose}
           aria-label="Close profile"
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
@@ -84,65 +84,65 @@ export const ReadOnlyProfile: React.FC<{
         <StatTile
           label="Losses"
           value={String(stats.losses)}
-          labelClass="text-rose-400"
-          valueClass="text-rose-300 text-xl"
+          labelClass="text-dark-error"
+          valueClass="text-dark-error text-xl"
         />
         <StatTile
           label="Win Rate"
           value={formatPercent(stats.winRate)}
-          labelClass="text-amber-400"
-          valueClass="text-amber-300 text-xl"
+          labelClass="text-dark-secondary"
+          valueClass="text-dark-secondary text-xl"
         />
         <StatTile
           label="Win Streak"
           value={String(stats.currentStreak)}
-          labelClass="text-orange-400"
-          valueClass="text-orange-300 text-xl"
+          labelClass="text-dark-tertiary"
+          valueClass="text-dark-tertiary text-xl"
         />
         <StatTile
           label="Favorite Civ"
           value={stats.favoriteCivilization ?? '—'}
-          labelClass="text-sky-400"
-          valueClass="text-sky-300 text-base"
+          labelClass="text-dark-primary"
+          valueClass="text-dark-primary text-base font-display"
         />
       </div>
 
       {/* Favourites */}
-      <div className="space-y-3 border-t border-slate-800 pt-4">
+      <div className="space-y-3 border-t border-dark-outline-variant/60 pt-4">
         <div className="flex items-center gap-2">
           <Heart className="w-4 h-4 text-rose-400" />
           <p className={LABEL_CLASS}>Favourite Card</p>
         </div>
-        <p className="text-sm text-slate-300">
-          {stats.favoriteDeck || <span className="text-slate-500">Not set yet</span>}
+        <p className="text-sm text-dark-on-surface-variant">
+          {stats.favoriteDeck || <span className="text-dark-outline">Not set yet</span>}
         </p>
 
         <div className="flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-amber-400" />
+          <Trophy className="w-4 h-4 text-dark-secondary" />
           <p className={LABEL_CLASS}>Match Record</p>
         </div>
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-dark-on-surface-variant">
           {stats.games > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-arena-mono tabular-nums">
               <Trophy className="w-3.5 h-3.5 text-emerald-400" /> {stats.wins}W
-              <Skull className="w-3.5 h-3.5 text-rose-400" /> {stats.losses}L
-              <TrendingUp className="w-3.5 h-3.5 text-orange-400" /> {stats.currentStreak} streak
+              <Skull className="w-3.5 h-3.5 text-dark-error" /> {stats.losses}L
+              <TrendingUp className="w-3.5 h-3.5 text-dark-tertiary" /> {stats.currentStreak} streak
             </span>
           ) : (
-            <span className="text-slate-500">No recorded duels yet</span>
+            <span className="text-dark-outline">No recorded duels yet</span>
           )}
         </p>
 
         <div className="flex items-center gap-2">
-          <Flame className="w-4 h-4 text-sky-400" />
+          <Flame className="w-4 h-4 text-dark-primary" />
           <p className={LABEL_CLASS}>Favorite Civilization</p>
         </div>
-        <p className="text-sm text-slate-300">
-          {stats.favoriteCivilization || <span className="text-slate-500">Not set yet</span>}
+        <p className="text-sm text-dark-on-surface-variant">
+          {stats.favoriteCivilization || <span className="text-dark-outline">Not set yet</span>}
         </p>
       </div>
 
-      <p className="mt-4 text-[10px] font-cinzel tracking-wider uppercase text-slate-500 text-center">
+      <p className="mt-4 text-[10px] font-display font-semibold tracking-wider uppercase text-dark-outline text-center">
         Public profile · read-only
       </p>
     </div>

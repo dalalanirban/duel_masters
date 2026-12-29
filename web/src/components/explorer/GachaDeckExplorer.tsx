@@ -164,8 +164,8 @@ export const GachaDeckExplorer: React.FC<GachaDeckExplorerProps> = ({
       {/* Claimed Starter Deck banner */}
       {claimedStarterDeck && (
         <div className="max-w-[1700px] w-full mx-auto px-4 md:p-6 lg:p-8">
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-3 flex items-center gap-3">
-            <span className="text-xs font-cinzel font-bold text-amber-300">
+          <div className="rounded-2xl border border-dark-secondary/45 bg-dark-secondary-container/20 p-3 flex items-center gap-3">
+            <span className="text-xs font-display font-bold text-dark-secondary">
               Claimed Starter Deck: {claimedStarterDeck.name}
             </span>
           </div>

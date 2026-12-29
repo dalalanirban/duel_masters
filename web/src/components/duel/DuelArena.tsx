@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } fr
 import { Sparkles, Swords, Shield, Zap, X, Eye, Bot, CheckCircle2, Layers, AlertTriangle, RotateCcw, History, Users } from 'lucide-react';
 import { LazyMotion, MotionConfig, domMax, m, AnimatePresence } from 'motion/react';
 import type { Deck, CardDefinition } from '../../types/card';
+import type { ActiveMode } from '../../types/profile';
 import { createLobbyConfig } from '../../types/lobby';
 import type { PlayerId, GameState, GameAction, CreatureInstance } from '../../engine/types';
 import { initializeGame } from '../../engine/state';
@@ -116,6 +117,7 @@ export interface PvpMatchMetadata {
 
 interface DuelArenaProps {
   activeDeck: Deck;
+  activeMode?: ActiveMode;
   savedDecks?: Deck[];
   presetDecks?: Deck[];
   cardMap?: Map<string, CardDefinition>;
@@ -163,6 +165,7 @@ const arenaReducer = (currentState: GameState, action: ArenaAction): GameState =
 
 const DuelArenaCore: React.FC<DuelArenaProps> = ({
   activeDeck,
+  activeMode,
   savedDecks,
   presetDecks,
   cardMap,
@@ -1948,11 +1951,15 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             isPlayerTurn={isPlayerTurn}
             isPvpMode={Boolean(pvpMeta)}
             pvpConnectionStatus={pvpMeta?.connectionStatus}
-            formatLabel={
-              selectedPlayerDeck.mode === 'GACHA'
+            formatLabel={(() => {
+              const displayedDeck = pvpMeta?.localDeck ?? selectedPlayerDeck;
+              const effectiveFormatMode = displayedDeck.id.startsWith('preset-')
+                ? 'STANDARD'
+                : activeMode ?? displayedDeck.mode;
+              return effectiveFormatMode === 'GACHA'
                 ? 'Gacha Format • Best of 1'
-                : 'Standard Format • Best of 1'
-            }
+                : 'Standard Format • Best of 1';
+            })()}
             visualMode={visualMode}
             supportsWebGL2={supportsWebGL2}
             onToggleVisualMode={handleToggleVisualMode}

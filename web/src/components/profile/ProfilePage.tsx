@@ -28,10 +28,10 @@ import { createDeleteAccountFlow } from './deleteAccountFlow.ts';
 
 type ProfileView = 'profile' | 'rankings';
 
-const LABEL_CLASS = 'block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1';
+const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60';
+  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 function formatPercent(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -54,10 +54,10 @@ const ResultChip: React.FC<{ result: 'win' | 'loss' }> = ({ result }) => {
   const isWin = result === 'win';
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-cinzel font-bold tracking-wider uppercase shrink-0 ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-display font-bold tracking-wider uppercase shrink-0 ${
         isWin
           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-          : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+          : 'bg-dark-error-container/35 text-dark-error border border-dark-error/45'
       }`}
     >
       {isWin ? <Trophy className="w-3 h-3" /> : <Skull className="w-3 h-3" />}
@@ -77,13 +77,13 @@ interface StatTileProps {
 const StatTile: React.FC<StatTileProps> = ({
   label,
   value,
-  labelClass = 'text-slate-400',
-  valueClass = 'text-white text-xl'
+  labelClass = 'text-dark-on-surface-variant',
+  valueClass = 'text-dark-on-surface text-xl'
 }) => (
-  <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
-    <p className={`text-[10px] font-cinzel tracking-wider uppercase ${labelClass}`}>{label}</p>
+  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+    <p className={`text-[10px] font-display font-semibold tracking-wider uppercase ${labelClass}`}>{label}</p>
     <p
-      className={`font-cinzel font-bold mt-1 tabular-nums truncate ${valueClass}`}
+      className={`font-arena-mono font-bold mt-1 tabular-nums truncate ${valueClass}`}
       title={value}
     >
       {value}
@@ -93,7 +93,7 @@ const StatTile: React.FC<StatTileProps> = ({
 
 const LoadingView: React.FC = () => (
   <div className="flex items-center justify-center py-24" aria-busy="true">
-    <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+    <Loader2 className="w-8 h-8 text-dark-secondary animate-spin" />
   </div>
 );
 
@@ -323,17 +323,17 @@ export const ProfilePage: React.FC<{
 
   if (status === 'guest') {
     return (
-      <div className="max-w-3xl mx-auto space-y-4">
+      <div className="max-w-3xl mx-auto space-y-4 font-body">
         {/* Hero */}
-        <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-10 text-center space-y-5">
-          <div className="mx-auto flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-10 text-center space-y-5">
+          <div className="mx-auto flex items-center justify-center w-16 h-16 rounded-2xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
             <Swords className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h1 className="font-cinzel font-extrabold text-2xl tracking-wider text-white">
+            <h1 className="font-display font-bold text-2xl tracking-wider text-dark-on-surface">
               Duel Masters Profile
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-dark-on-surface-variant">
               Sign in to track your win/loss record, pick an avatar, and climb the global
               rankings.
             </p>
@@ -341,18 +341,18 @@ export const ProfilePage: React.FC<{
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-sm shadow-md shadow-amber-500/20 hover:brightness-110 transition-all"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <User className="w-4 h-4" /> Sign in / Register
           </button>
         </div>
 
         {/* Local device stats */}
-        <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
-          <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white mb-1">
+        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
+          <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface mb-1">
             Local Stats
           </h2>
-          <p className="text-xs text-amber-300/90 mb-4">
+          <p className="text-xs text-dark-tertiary mb-4">
             Local device stats — sign in to sync across devices.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -366,14 +366,14 @@ export const ProfilePage: React.FC<{
             <StatTile
               label="Losses"
               value={String(localStats.losses)}
-              labelClass="text-rose-400"
-              valueClass="text-rose-300 text-xl"
+              labelClass="text-dark-error"
+              valueClass="text-dark-error text-xl"
             />
             <StatTile
               label="Win Rate"
               value={formatPercent(localStats.winRate)}
-              labelClass="text-amber-400"
-              valueClass="text-amber-300 text-xl"
+              labelClass="text-dark-secondary"
+              valueClass="text-dark-secondary text-xl"
             />
           </div>
         </div>
@@ -384,10 +384,10 @@ export const ProfilePage: React.FC<{
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
+    <div className="max-w-4xl mx-auto space-y-4 font-body">
       {/* Sub-navigation + sign out */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
+        <div className="flex items-center gap-1 p-0.5 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60">
           {(
             [
               { id: 'profile' as ProfileView, label: 'My Profile', icon: User },
@@ -398,10 +398,10 @@ export const ProfilePage: React.FC<{
               key={option.id}
               type="button"
               onClick={() => setView(option.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold tracking-wider uppercase transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-bold tracking-wider uppercase transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                 view === option.id
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+                  ? 'bg-dark-primary text-dark-on-primary shadow-md'
+                  : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
               }`}
             >
               <option.icon className="w-3.5 h-3.5" />
@@ -412,7 +412,7 @@ export const ProfilePage: React.FC<{
         <button
           type="button"
           onClick={logout}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-rose-300 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
           <LogOut className="w-3.5 h-3.5" /> Sign out
         </button>
@@ -423,19 +423,19 @@ export const ProfilePage: React.FC<{
       ) : (
         <>
           {/* Header card: avatar, identity, stats grid, edit form */}
-          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
             <div className="flex items-center gap-4">
               <AvatarBadge avatarId={user.avatarId} size="lg" />
               <div className="min-w-0">
-                <h1 className="font-cinzel font-extrabold text-xl tracking-wider text-white truncate">
+                <h1 className="font-display font-bold text-xl tracking-wider text-dark-on-surface truncate">
                   {user.displayName}
                 </h1>
-                <p className="text-sm text-slate-400 truncate">@{user.username}</p>
+                <p className="text-sm text-dark-on-surface-variant truncate">@{user.username}</p>
                 {user.email !== '' && (
-                  <p className="text-xs text-slate-500 mt-0.5 truncate">{user.email}</p>
+                  <p className="text-xs text-dark-outline mt-0.5 truncate">{user.email}</p>
                 )}
                 {memberYear !== null && (
-                  <p className="text-xs text-slate-500 mt-0.5">Duelist since {memberYear}</p>
+                  <p className="text-xs text-dark-outline mt-0.5 tabular-nums">Duelist since {memberYear}</p>
                 )}
               </div>
             </div>
@@ -452,26 +452,26 @@ export const ProfilePage: React.FC<{
                 <StatTile
                   label="Losses"
                   value={String(stats.losses)}
-                  labelClass="text-rose-400"
-                  valueClass="text-rose-300 text-xl"
+                  labelClass="text-dark-error"
+                  valueClass="text-dark-error text-xl"
                 />
                 <StatTile
                   label="Win Rate"
                   value={formatPercent(stats.winRate)}
-                  labelClass="text-amber-400"
-                  valueClass="text-amber-300 text-xl"
+                  labelClass="text-dark-secondary"
+                  valueClass="text-dark-secondary text-xl"
                 />
                 <StatTile
                   label="Win streak"
                   value={String(stats.currentStreak)}
-                  labelClass="text-orange-400"
-                  valueClass="text-orange-300 text-xl"
+                  labelClass="text-dark-tertiary"
+                  valueClass="text-dark-tertiary text-xl"
                 />
                 <StatTile
                   label="Favorite Civilization"
                   value={stats.favoriteCivilization ?? '—'}
-                  labelClass="text-sky-400"
-                  valueClass="text-sky-300 text-base"
+                  labelClass="text-dark-primary"
+                  valueClass="text-dark-primary text-base font-display"
                 />
               </div>
             ) : (
@@ -479,14 +479,14 @@ export const ProfilePage: React.FC<{
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-[74px] rounded-xl bg-slate-800/50 border border-slate-700/50"
+                    className="h-[74px] rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
                   />
                 ))}
               </div>
             )}
 
             {/* Edit profile: inline form or toggle button */}
-            <div className="mt-5 border-t border-slate-800 pt-4">
+            <div className="mt-5 border-t border-dark-outline-variant/60 pt-4">
               {editing ? (
                 <div className="space-y-4">
                   <div>
@@ -526,10 +526,10 @@ export const ProfilePage: React.FC<{
                           onClick={() => setEditAvatar(preset.id)}
                           title={preset.label}
                           aria-pressed={editAvatar === preset.id}
-                          className={`flex items-center justify-center p-2 rounded-xl border transition-all ${
+                          className={`flex items-center justify-center p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                             editAvatar === preset.id
-                              ? 'border-amber-500/70 bg-amber-500/10'
-                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                              ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
+                              : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
                           }`}
                         >
                           <AvatarBadge avatarId={preset.id} size="sm" />
@@ -539,7 +539,7 @@ export const ProfilePage: React.FC<{
                   </div>
                   <div>
                     <p className={LABEL_CLASS}>Deck Mode</p>
-                    <p className="text-xs text-slate-500 mb-2">
+                    <p className="text-xs text-dark-outline mb-2">
                       Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -552,22 +552,22 @@ export const ProfilePage: React.FC<{
                           type="button"
                           onClick={() => setActiveModeState(option.id)}
                           aria-pressed={editActiveMode === option.id}
-                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all ${
+                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                             editActiveMode === option.id
-                              ? 'border-amber-500/70 bg-amber-500/10'
-                              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                              ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
+                              : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
                           }`}
                         >
-                          <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                          <span className="text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface">
                             {option.label}
                           </span>
-                          <span className="text-[10px] text-slate-400">{option.desc}</span>
+                          <span className="text-[10px] text-dark-on-surface-variant">{option.desc}</span>
                         </button>
                       ))}
                     </div>
                   </div>
-                  <div className="border-t border-slate-800 pt-4 space-y-3">
-                    <p className="text-[10px] font-cinzel tracking-wider text-slate-400 uppercase">
+                  <div className="border-t border-dark-outline-variant/60 pt-4 space-y-3">
+                    <p className="text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase">
                       Change password
                     </p>
                     <div>
@@ -608,7 +608,7 @@ export const ProfilePage: React.FC<{
                     </div>
                   </div>
                   {editError && (
-                    <p className="text-xs text-rose-400" role="alert">
+                    <p className="text-xs text-dark-error" role="alert">
                       {editError}
                     </p>
                   )}
@@ -617,7 +617,7 @@ export const ProfilePage: React.FC<{
                       type="button"
                       onClick={() => void handleSaveProfile()}
                       disabled={savingProfile}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-xs shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-4 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       {savingProfile ? 'Saving…' : 'Save'}
                     </button>
@@ -625,7 +625,7 @@ export const ProfilePage: React.FC<{
                       type="button"
                       onClick={cancelEditing}
                       disabled={savingProfile}
-                      className="px-4 py-2 rounded-xl text-xs font-cinzel font-bold tracking-wider uppercase text-slate-300 border border-slate-700/60 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
+                      className="px-4 py-2 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       Cancel
                     </button>
@@ -635,7 +635,7 @@ export const ProfilePage: React.FC<{
                 <button
                   type="button"
                   onClick={startEditing}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-amber-300 border border-amber-500/40 hover:bg-amber-500/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Edit profile
                 </button>
@@ -646,23 +646,23 @@ export const ProfilePage: React.FC<{
           {/* Standalone Deck Mode switcher (issue #89): visible after login,
               shows the active mode and toggles GACHA <-> STANDARD, persisting
               to the server and updating the display in place. */}
-          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
             <div className="flex items-center justify-between gap-3 mb-2">
               <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
                   <Cpu className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                  <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                     Deck Mode
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Active mode: <span className="font-cinzel font-bold text-amber-300">{user.activeMode}</span>
+                  <p className="text-xs text-dark-on-surface-variant mt-0.5">
+                    Active mode: <span className="font-display font-bold text-dark-secondary">{user.activeMode}</span>
                   </p>
                 </div>
               </div>
             </div>
-            <p className="text-xs text-slate-500 -mt-3 mb-4 px-1">
+            <p className="text-xs text-dark-outline mb-4 px-1">
               Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
             </p>
             <div className="grid grid-cols-2 gap-3">
@@ -676,31 +676,31 @@ export const ProfilePage: React.FC<{
                   aria-pressed={user.activeMode === option.id}
                   onClick={() => void handleSwitchMode(option.id)}
                   disabled={switchingMode}
-                  className={`flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left transition-all ${
+                  className={`flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                     user.activeMode === option.id
-                      ? 'border-amber-500/70 bg-amber-500/10'
-                      : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+                      ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
+                      : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
                   } disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
-                  <span className="text-xs font-cinzel font-bold tracking-wider uppercase text-white">
+                  <span className="text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface">
                     {option.label}
                   </span>
-                  <span className="text-[10px] text-slate-400">{option.desc}</span>
+                  <span className="text-[10px] text-dark-on-surface-variant">{option.desc}</span>
                 </button>
               ))}
             </div>
             {modeError && (
-              <p className="mt-3 text-xs text-rose-400" role="alert">
+              <p className="mt-3 text-xs text-dark-error" role="alert">
                 {modeError}
               </p>
             )}
           </div>
 
           {/* Favourites */}
-          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
             <div className="flex items-center gap-2 mb-4">
               <Heart className="w-5 h-5 text-rose-400" />
-              <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+              <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                 Favourites
               </h2>
             </div>
@@ -710,8 +710,8 @@ export const ProfilePage: React.FC<{
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className={LABEL_CLASS}>Favourite Card</p>
-                  <p className="text-sm text-white">
-                    {favCard || <span className="text-slate-500">Not set yet</span>}
+                  <p className="text-sm text-dark-on-surface">
+                    {favCard || <span className="text-dark-outline">Not set yet</span>}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -727,7 +727,7 @@ export const ProfilePage: React.FC<{
                     type="button"
                     onClick={() => void saveFavouriteCard()}
                     disabled={savingFavCard}
-                    className="shrink-0 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-xs shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="shrink-0 px-3 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
                     {savingFavCard ? 'Saving…' : 'Save'}
                   </button>
@@ -735,39 +735,39 @@ export const ProfilePage: React.FC<{
               </div>
 
               {/* Favourite Deck — auto */}
-              <div className="rounded-xl bg-slate-800/40 border border-slate-800/60 p-3">
+              <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3">
                 <p className={LABEL_CLASS}>Favourite Deck</p>
-                <p className="text-sm text-slate-300">
-                  {stats?.favoriteDeck || <span className="text-slate-500">Not set yet</span>}
+                <p className="text-sm text-dark-on-surface-variant">
+                  {stats?.favoriteDeck || <span className="text-dark-outline">Not set yet</span>}
                 </p>
               </div>
 
               {/* Favourite Civilization — auto */}
-              <div className="rounded-xl bg-slate-800/40 border border-slate-800/60 p-3">
+              <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3">
                 <p className={LABEL_CLASS}>Favourite Civilization</p>
-                <p className="text-sm text-slate-300">
-                  {stats?.favoriteCivilization || <span className="text-slate-500">Not set yet</span>}
+                <p className="text-sm text-dark-on-surface-variant">
+                  {stats?.favoriteCivilization || <span className="text-dark-outline">Not set yet</span>}
                 </p>
               </div>
             </div>
 
             {favCardError && (
-              <p className="mt-3 text-xs text-rose-400" role="alert">
+              <p className="mt-3 text-xs text-dark-error" role="alert">
                 {favCardError}
               </p>
             )}
           </div>
-          <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
                   <History className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                  <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                     Server Duels History
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-dark-on-surface-variant mt-0.5">
                     Duels synced from your account.
                   </p>
                 </div>
@@ -779,7 +779,7 @@ export const ProfilePage: React.FC<{
                   title={historyCollapsed ? 'Expand history' : 'Collapse history'}
                   aria-label={historyCollapsed ? 'Expand history' : 'Collapse history'}
                   aria-expanded={!historyCollapsed}
-                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors"
+                  className="p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {historyCollapsed ? (
                     <ChevronDown className="w-4 h-4" />
@@ -793,7 +793,7 @@ export const ProfilePage: React.FC<{
                   disabled={matchesLoading}
                   title="Refresh"
                   aria-label="Refresh duel history"
-                  className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-colors disabled:opacity-40"
+                  className="p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -803,12 +803,12 @@ export const ProfilePage: React.FC<{
             {!historyCollapsed && (
               <div>
                 {matchesError ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
-                <p className="text-sm text-rose-200">{matchesError}</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-dark-error-container/35 border border-dark-error/45">
+                <p className="text-sm text-dark-error">{matchesError}</p>
                 <button
                   type="button"
                   onClick={() => setMatchesReloadKey((key) => key + 1)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold uppercase tracking-wider text-rose-200 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Retry
                 </button>
@@ -818,7 +818,7 @@ export const ProfilePage: React.FC<{
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-16 rounded-xl bg-slate-800/40 border border-slate-700/40"
+                    className="h-16 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
                   />
                 ))}
               </div>
@@ -827,16 +827,16 @@ export const ProfilePage: React.FC<{
                 {serverMatches.map((match) => (
                   <li
                     key={match.id}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700/40"
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
                   >
                     <ResultChip result={match.result} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-slate-300 truncate">
-                        <span className="font-medium text-white">{match.playerDeckName}</span>
-                        <span className="text-slate-500"> vs </span>
+                      <p className="text-sm text-dark-on-surface-variant truncate">
+                        <span className="font-medium text-dark-on-surface">{match.playerDeckName}</span>
+                        <span className="text-dark-outline"> vs </span>
                         {match.opponentDeckName}
                       </p>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs font-arena-mono text-dark-outline mt-0.5 tabular-nums">
                         {match.turns} turns · {formatServerDate(match.createdAt)}
                       </p>
                     </div>
@@ -845,7 +845,7 @@ export const ProfilePage: React.FC<{
                       onClick={() => onRematch?.(match.opponentDeckName)}
                       aria-label={`Rematch against ${match.opponentDeckName}`}
                       title="Rematch"
-                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-cinzel font-bold uppercase tracking-wider text-rose-300 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       <RotateCcw className="w-3.5 h-3.5" /> Rematch
                     </button>
@@ -855,7 +855,7 @@ export const ProfilePage: React.FC<{
                       disabled={deletingMatchId === match.id}
                       aria-label={`Delete duel against ${match.opponentDeckName}`}
                       title="Delete"
-                      className="shrink-0 p-2 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition-colors disabled:opacity-40"
+                      className="shrink-0 p-2 rounded-lg text-dark-outline hover:text-dark-error hover:bg-dark-error-container/35 border border-transparent hover:border-dark-error/45 transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -864,13 +864,13 @@ export const ProfilePage: React.FC<{
               </ul>
             ) : (
               <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-                <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-800/60 border border-slate-700/50 text-slate-500">
+                <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-dark-surface-container border border-dark-outline-variant/60 text-dark-outline">
                   <Swords className="w-7 h-7" />
                 </div>
-                <p className="font-cinzel font-bold text-sm text-slate-300">
+                <p className="font-display font-bold text-sm text-dark-on-surface-variant">
                   No duels recorded yet.
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-dark-outline">
                   Play a duel in the Battle Arena — results sync here automatically.
                 </p>
               </div>
@@ -883,16 +883,16 @@ export const ProfilePage: React.FC<{
                authed branch. The password prompt reuses AuthModal styling; on
                success the flow flips to 'confirmed' (brief "Account deleted"),
                the auth hook clears the session, and the guest hero renders. */}
-           <div className="rounded-2xl bg-slate-900/60 border border-rose-500/30 p-5">
+           <div className="rounded-2xl bg-dark-surface-container-low border border-dark-error/45 p-5">
              <div className="flex items-center gap-3 mb-1">
-               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300">
+               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-error-container/35 border border-dark-error/45 text-dark-error">
                  <Trash2 className="w-5 h-5" />
                </div>
                <div>
-                 <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+                 <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                    Danger Zone
                  </h2>
-                 <p className="text-xs text-slate-400 mt-0.5">
+                 <p className="text-xs text-dark-on-surface-variant mt-0.5">
                    Permanently delete your account, all decks, gacha collection, and duel history.
                  </p>
                </div>
@@ -903,16 +903,16 @@ export const ProfilePage: React.FC<{
                  <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
                    <Swords className="w-6 h-6" />
                  </div>
-                 <p className="font-cinzel font-bold text-sm text-white">
+                 <p className="font-display font-bold text-sm text-dark-on-surface">
                    Account deleted
                  </p>
-                 <p className="text-xs text-slate-400">
+                 <p className="text-xs text-dark-on-surface-variant">
                    Your session has been cleared.
                  </p>
                </div>
              ) : (
                <div className="space-y-3">
-                 <p className="text-xs text-slate-400">
+                 <p className="text-xs text-dark-on-surface-variant">
                    Enter your password to confirm. This action cannot be undone.
                  </p>
                  <button
@@ -921,13 +921,13 @@ export const ProfilePage: React.FC<{
                      setDeletePassword('');
                      deleteFlow.open();
                    }}
-                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-cinzel font-bold uppercase tracking-wider text-rose-200 border border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                  >
                    <Trash2 className="w-3.5 h-3.5" /> Delete Account
                  </button>
 
                  {deleteFlow.state === 'error' && (
-                   <p className="text-xs text-rose-400" role="alert">
+                   <p className="text-xs text-dark-error" role="alert">
                      {deleteFlow.error}
                    </p>
                  )}
@@ -939,7 +939,7 @@ export const ProfilePage: React.FC<{
                while the flow is in the 'prompt' state. */}
             {(deleteFlow.state === 'prompt' || deleteFlow.state === 'deleting' || deleteFlow.state === 'error') && (
              <div
-               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md"
                onClick={handleDeleteCancel}
                role="presentation"
              >
@@ -948,17 +948,17 @@ export const ProfilePage: React.FC<{
                  aria-modal="true"
                  aria-labelledby="delete-account-modal-title"
                  onClick={(event) => event.stopPropagation()}
-                 className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl"
+                 className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl"
                >
                  <div className="flex items-start justify-between gap-4 mb-5">
                    <div>
                      <h2
                        id="delete-account-modal-title"
-                       className="font-cinzel font-extrabold text-lg tracking-wider text-white"
+                       className="font-display font-bold text-lg tracking-wider text-dark-on-surface"
                      >
                        Delete Account
                      </h2>
-                     <p className="text-xs text-slate-400 mt-0.5">
+                     <p className="text-xs text-dark-on-surface-variant mt-0.5">
                        Enter your password to confirm.
                      </p>
                    </div>
@@ -966,7 +966,7 @@ export const ProfilePage: React.FC<{
                      type="button"
                      onClick={handleDeleteCancel}
                      aria-label="Close"
-                     className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                     className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                    >
                      <X className="w-4 h-4" />
                    </button>
@@ -996,7 +996,7 @@ export const ProfilePage: React.FC<{
                    </div>
 
                    {deleteFlow.state === 'error' && (
-                     <p className="text-xs text-rose-400" role="alert">
+                     <p className="text-xs text-dark-error" role="alert">
                        {deleteFlow.error}
                      </p>
                    )}
@@ -1005,14 +1005,14 @@ export const ProfilePage: React.FC<{
                      <button
                        type="submit"
                        disabled={deleteFlow.state === 'deleting'}
-                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white font-cinzel font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-dark-error text-dark-on-error font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                      >
                        {deleteFlow.state === 'deleting' ? 'Deleting…' : 'Confirm Delete'}
                      </button>
                      <button
                        type="button"
                        onClick={handleDeleteCancel}
-                       className="px-4 py-2.5 rounded-xl text-xs font-cinzel font-bold tracking-wider uppercase text-slate-300 border border-slate-700/60 hover:text-white hover:bg-slate-800 transition-colors"
+                       className="px-4 py-2.5 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                      >
                        Cancel
                      </button>

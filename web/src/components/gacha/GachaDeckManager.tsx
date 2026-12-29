@@ -6,7 +6,7 @@ import { DeckPanel } from '../deck/DeckPanel';
 import { Sparkles } from 'lucide-react';
 
 const LABEL_CLASS =
-  'block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1';
+  'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 interface Props {
   profile: GachaProfile | null;
@@ -33,14 +33,15 @@ export const GachaDeckManager: React.FC<Props> = ({ collection }) => {
   const renderPanel = (
     title: string,
     subtitle: string,
-    builder: ReturnType<typeof useModeAwareDeckBuilder>
+    builder: ReturnType<typeof useModeAwareDeckBuilder>,
+    accentClass: string
   ) => (
-    <section className="flex flex-col min-w-0 flex-1">
+    <section className="flex flex-col min-w-0 flex-1 font-body">
       <div className="flex items-center gap-2 mb-2">
-        <Sparkles className="w-4 h-4 text-amber-400" />
+        <Sparkles className={`w-4 h-4 ${accentClass}`} />
         <div>
-          <h3 className="font-cinzel font-bold text-sm text-white">{title}</h3>
-          <p className="text-[11px] text-slate-500">{subtitle}</p>
+          <h3 className="font-display font-bold text-sm text-dark-on-surface">{title}</h3>
+          <p className="text-[11px] text-dark-outline tabular-nums">{subtitle}</p>
         </div>
       </div>
       <DeckPanel
@@ -73,12 +74,14 @@ export const GachaDeckManager: React.FC<Props> = ({ collection }) => {
       {renderPanel(
         'Gacha Decks',
         `Owned: ${Object.keys(ownedCards).filter((id) => ownedCards[id] > 0).length} cards — adds gated to your collection`,
-        gacha
+        gacha,
+        'text-dark-secondary'
       )}
       {renderPanel(
         'Standard Decks',
         'Full catalogue — add any card',
-        standard
+        standard,
+        'text-dark-primary'
       )}
     </div>
   );
