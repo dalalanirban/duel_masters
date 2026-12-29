@@ -9,10 +9,10 @@ interface ForgotPasswordViewProps {
   onDone: () => void;
 }
 
-const LABEL_CLASS = 'block text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1';
+const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60';
+  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 /**
  * Three-stage forgot-password flow: email → user id + OTP → new password.
@@ -84,7 +84,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
       {stage === 'email' && (
         <div>
           <label htmlFor="forgot-email" className={LABEL_CLASS}>
-            Email <span className="text-rose-400">*</span>
+            Email <span className="text-dark-error">*</span>
           </label>
           <input
             id="forgot-email"
@@ -127,7 +127,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
               onChange={(event) => setOtp(event.target.value)}
               required
               placeholder="6-digit code"
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} font-arena-mono tracking-wider tabular-nums`}
             />
           </div>
         </>
@@ -152,7 +152,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
       )}
 
       {error && (
-        <p className="text-xs text-rose-400" role="alert">
+        <p className="text-xs text-dark-error" role="alert">
           {error}
         </p>
       )}
@@ -161,16 +161,16 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
         type="button"
         onClick={handleSubmit}
         disabled={submitting}
-        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 font-cinzel font-bold tracking-wider uppercase text-sm shadow-md shadow-amber-500/20 hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
       >
         {submitLabel}
       </button>
 
-      <p className="mt-4 text-center text-xs text-slate-400">
+      <p className="mt-4 text-center text-xs text-dark-on-surface-variant">
         <button
           type="button"
           onClick={startOver}
-          className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+          className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
         >
           Start over
         </button>

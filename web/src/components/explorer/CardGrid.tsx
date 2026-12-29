@@ -32,15 +32,15 @@ export const CardGrid: React.FC<Props> = ({
 }) => {
   if (cards.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 px-4 bg-slate-900/50 border border-slate-800 rounded-2xl text-center">
-        <SearchX className="w-12 h-12 text-slate-600 mb-3" />
-        <h3 className="text-lg font-cinzel font-bold text-slate-300">No cards matched your filters</h3>
-        <p className="text-xs text-slate-500 mt-1 max-w-sm">
+      <div className="flex flex-col items-center justify-center py-20 px-4 bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl text-center">
+        <SearchX className="w-12 h-12 text-dark-outline mb-3" />
+        <h3 className="text-lg font-display font-bold text-dark-on-surface">No cards matched your filters</h3>
+        <p className="text-xs font-body text-dark-on-surface-variant mt-1 max-w-sm">
           Try clearing some filter criteria, searching for different keywords, or resetting the search.
         </p>
         <button
           onClick={onResetFilters}
-          className="mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors shadow-lg shadow-amber-500/20"
+          className="mt-4 px-4 py-2 rounded-xl bg-dark-primary hover:brightness-110 text-dark-on-primary text-xs font-body font-bold transition-all shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
           Reset All Filters
         </button>

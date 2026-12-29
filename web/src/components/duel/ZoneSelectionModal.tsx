@@ -25,12 +25,12 @@ interface ZoneSelectionModalProps {
 }
 
 const ZONE_LABELS: Record<ZoneKind, { label: string; badgeClass: string }> = {
-  battleZone: { label: 'Battle Zone', badgeClass: 'bg-red-900/70 text-red-200 border-red-500/40' },
-  hand: { label: 'Hand', badgeClass: 'bg-sky-900/70 text-sky-200 border-sky-500/40' },
-  manaZone: { label: 'Mana Zone', badgeClass: 'bg-emerald-900/70 text-emerald-200 border-emerald-500/40' },
-  shields: { label: 'Shields', badgeClass: 'bg-amber-900/70 text-amber-200 border-amber-500/40' },
-  graveyard: { label: 'Graveyard', badgeClass: 'bg-purple-900/70 text-purple-200 border-purple-500/40' },
-  deck: { label: 'Deck', badgeClass: 'bg-indigo-900/70 text-indigo-200 border-indigo-500/40' }
+  battleZone: { label: 'Battle Zone', badgeClass: 'bg-civ-fire/25 text-dark-on-surface border-civ-fire/60' },
+  hand: { label: 'Hand', badgeClass: 'bg-civ-water/25 text-dark-on-surface border-civ-water/60' },
+  manaZone: { label: 'Mana Zone', badgeClass: 'bg-civ-nature/25 text-dark-on-surface border-civ-nature/60' },
+  shields: { label: 'Shields', badgeClass: 'bg-dark-secondary-container/30 text-dark-on-secondary-container border-dark-secondary/50' },
+  graveyard: { label: 'Graveyard', badgeClass: 'bg-civ-darkness/25 text-dark-on-surface border-civ-darkness/60' },
+  deck: { label: 'Deck', badgeClass: 'bg-dark-primary-container/30 text-dark-on-primary-container border-dark-primary/50' }
 };
 
 export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
@@ -90,13 +90,13 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
           type="button"
           data-testid="peek-restore-pill"
           onClick={() => setIsPeeking(false)}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/95 hover:bg-slate-900 border-2 border-amber-400/75 text-amber-100 shadow-2xl backdrop-blur-md text-xs font-cinzel font-bold whitespace-nowrap cursor-pointer transition-transform active:scale-95"
+          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-dark-surface-container-lowest/95 hover:bg-dark-surface-container-low border border-dark-secondary/70 text-dark-on-surface shadow-2xl backdrop-blur-md text-xs font-display font-bold whitespace-nowrap cursor-pointer transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
-          <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <Layers className="w-3.5 h-3.5 text-dark-secondary shrink-0" />
           <span className="truncate max-w-[220px] sm:max-w-xs">
             {interaction.sourceCardName} Selection &mdash; Restore
           </span>
-          <Maximize2 className="w-3 h-3 text-sky-300 shrink-0" />
+          <Maximize2 className="w-3 h-3 text-dark-primary shrink-0" />
         </button>
       </div>
     );
@@ -150,35 +150,35 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3`}
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center bg-dark-surface-container-lowest/80 backdrop-blur-md p-3`}
       onClick={(e) => e.stopPropagation()}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-amber-500/40 shadow-2xl shadow-amber-950/50 overflow-hidden flex flex-col max-h-[85vh]"
+        className="w-full max-w-2xl rounded-2xl bg-dark-surface-container-low border border-dark-secondary/45 shadow-2xl shadow-black/70 overflow-hidden flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800/80 bg-slate-900/90 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-dark-outline-variant/60 bg-dark-surface-container flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-lg bg-amber-500/15 border border-amber-400/30 shrink-0">
-              <Layers className="w-4 h-4 text-amber-400" />
+            <div className="p-2 rounded-lg bg-dark-secondary-container/25 border border-dark-secondary/45 shrink-0">
+              <Layers className="w-4 h-4 text-dark-secondary" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-cinzel font-bold text-sm sm:text-base text-amber-300 tracking-wide truncate">
+              <h3 className="font-display font-bold text-sm sm:text-base text-dark-secondary tracking-wide truncate">
                 {interaction.sourceCardName}
               </h3>
-              <p className="text-xs text-slate-300 mt-0.5">{interaction.prompt}</p>
+              <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">{interaction.prompt}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             {!isRaceMode && (
               <div className="text-right">
-                <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-800 border border-slate-700 text-amber-300">
+                <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-arena-mono tabular-nums font-bold bg-dark-surface-container-lowest border border-dark-outline-variant text-dark-secondary">
                   {selectedIds.length} / {interaction.maxSelections}
                 </span>
                 {interaction.minSelections > 0 && (
-                  <div className="text-[10px] text-slate-400 mt-0.5">
+                  <div className="text-[10px] font-arena-mono tabular-nums text-dark-on-surface-variant mt-0.5">
                     Min: {interaction.minSelections}
                   </div>
                 )}
@@ -189,7 +189,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
               data-testid="peek-board-button"
               onClick={() => setIsPeeking(true)}
               title="Minimize modal to inspect the battlefield (Esc)"
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-sky-300 hover:text-white text-[11px] font-cinzel font-bold transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-primary hover:text-dark-on-surface text-[11px] font-display font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <Eye className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Peek Board</span>
@@ -202,7 +202,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
           {validation.errorBanner && (
             <div
               data-testid="zone-selection-error"
-              className="mb-3 px-3 py-2 rounded-lg bg-red-950/70 border border-red-500/50 text-red-200 text-xs font-semibold"
+              className="mb-3 px-3 py-2 rounded-lg bg-dark-error-container/35 border border-dark-error/45 text-dark-error font-body text-xs font-semibold"
             >
               {validation.errorBanner}
             </div>
@@ -210,7 +210,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
           {!validation.errorBanner && validation.infoHint && (
             <div
               data-testid="zone-selection-hint"
-              className="mb-3 px-3 py-2 rounded-lg bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-medium"
+              className="mb-3 px-3 py-2 rounded-lg bg-dark-primary-container/30 border border-dark-primary/45 text-dark-on-primary-container font-body text-xs font-medium"
             >
               {validation.infoHint}
             </div>
@@ -220,13 +220,13 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
             <div className="space-y-3">
               {(interaction.raceOptions?.length ?? 0) > 8 && (
                 <div className="relative max-w-xs">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-dark-outline absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={raceSearch}
                     onChange={(e) => setRaceSearch(e.target.value)}
                     placeholder="Filter options..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-xs font-body text-dark-on-surface placeholder-dark-outline focus:outline-none focus:border-dark-primary focus-visible:ring-2 focus-visible:ring-dark-primary/40"
                   />
                 </div>
               )}
@@ -247,10 +247,10 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                       key={race}
                       type="button"
                       onClick={() => setSelectedRace(race)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-body font-medium border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                         active
-                          ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold shadow-lg shadow-amber-500/20'
-                          : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
+                          ? 'bg-dark-primary text-dark-on-primary border-dark-primary font-bold shadow-lg'
+                          : 'bg-dark-surface-container-high text-dark-on-surface border-dark-outline-variant hover:border-dark-primary/60 hover:bg-dark-surface-container-highest'
                       }`}
                     >
                       {isCiv && <CivilizationIcon civilization={civName} className="w-3.5 h-3.5 shrink-0" />}
@@ -261,23 +261,23 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
               </div>
             </div>
           ) : interaction.options.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-10 text-center text-sm font-body text-dark-on-surface-variant">
               No eligible cards available in the target zone.
             </div>
           ) : (
             <div className="space-y-2.5">
               {requireSharedRace && (interaction.raceOptions?.length ?? 0) > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-slate-800/80">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-dark-outline-variant/60">
+                  <span className="text-[10px] font-body font-semibold uppercase tracking-wider text-dark-outline mr-1">
                     Filter Race:
                   </span>
                   <button
                     type="button"
                     onClick={() => setRaceFilter(null)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-body font-semibold border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                       raceFilter === null
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/60'
-                        : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700'
+                        ? 'bg-dark-secondary-container/30 text-dark-secondary border-dark-secondary/60'
+                        : 'bg-dark-surface-container-high text-dark-on-surface-variant border-dark-outline-variant hover:bg-dark-surface-container-highest hover:text-dark-on-surface'
                     }`}
                   >
                     All Races
@@ -301,10 +301,10 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                             })
                           );
                         }}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-body font-semibold border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                           active
-                            ? 'bg-amber-500 text-slate-950 border-amber-300'
-                            : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                            ? 'bg-dark-secondary text-dark-on-secondary border-dark-secondary'
+                            : 'bg-dark-surface-container-high text-dark-on-surface-variant border-dark-outline-variant hover:bg-dark-surface-container-highest hover:text-dark-on-surface'
                         }`}
                       >
                         {race}
@@ -334,17 +334,17 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                     onClick={() => toggleOption(opt.instanceId)}
                     className={`relative rounded-xl border p-2 cursor-pointer transition-all select-none flex flex-col gap-1.5 ${
                       isSelected
-                        ? 'bg-amber-950/40 border-amber-400 ring-2 ring-amber-400/60 shadow-lg shadow-amber-500/20 scale-[1.01]'
-                        : 'bg-slate-900/90 border-slate-800 hover:border-slate-600 hover:bg-slate-800/70'
+                        ? 'bg-dark-primary-container/25 border-dark-primary ring-2 ring-dark-primary/60 shadow-lg scale-[1.01]'
+                        : 'bg-dark-surface-container-lowest border-dark-outline-variant/70 hover:border-dark-outline/70 hover:bg-dark-surface-container'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border ${zoneMeta.badgeClass}`}
+                        className={`text-[9px] font-arena-mono uppercase px-1.5 py-0.5 rounded border ${zoneMeta.badgeClass}`}
                       >
                         {zoneMeta.label}
                       </span>
-                      <span className="text-[9px] font-mono uppercase text-slate-400">
+                      <span className="text-[9px] font-arena-mono uppercase text-dark-on-surface-variant">
                         {opt.owner === localSeat ? 'Yours' : 'Opp'}
                       </span>
                     </div>
@@ -355,12 +355,12 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                         className="w-full"
                         title={opt.label || 'Hidden Card'}
                       >
-                        <div className="absolute inset-x-1 bottom-1.5 z-10 px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-400/35 text-[10px] font-cinzel font-bold text-slate-100 text-center truncate backdrop-blur-sm">
+                        <div className="absolute inset-x-1 bottom-1.5 z-10 px-1.5 py-0.5 rounded bg-dark-surface-container-lowest/85 border border-dark-primary/40 text-[10px] font-display font-bold text-dark-on-surface text-center truncate backdrop-blur-sm">
                           {opt.label || 'Hidden Card'}
                         </div>
                       </CardBack>
                     ) : (
-                      <div className="relative aspect-[5/7] w-full rounded-lg overflow-hidden bg-slate-950 border border-slate-800">
+                      <div className="relative aspect-[5/7] w-full rounded-lg overflow-hidden bg-dark-surface-container-lowest border border-dark-outline-variant/60">
                         {imgSrc ? (
                           <img
                             src={imgSrc}
@@ -368,12 +368,12 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                             className={`w-full h-full object-cover ${opt.isTapped ? 'opacity-75' : ''}`}
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center p-1 text-center text-[10px] text-slate-300">
+                          <div className="w-full h-full flex items-center justify-center p-1 text-center text-[10px] font-body text-dark-on-surface-variant">
                             {opt.card.name}
                           </div>
                         )}
                         {opt.isTapped && (
-                          <span className="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-slate-950/85 border border-slate-600 text-[9px] font-mono font-bold text-amber-300">
+                          <span className="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-dark-surface-container-lowest/85 border border-dark-secondary/50 text-[9px] font-arena-mono font-bold text-dark-secondary">
                             TAPPED
                           </span>
                         )}
@@ -386,7 +386,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                             }}
                             title="Inspect card"
                             aria-label={`Inspect ${opt.card.name}`}
-                            className="absolute bottom-1 right-1 p-1 rounded bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer"
+                            className="absolute bottom-1 right-1 p-1 rounded bg-dark-surface-container-lowest/85 hover:bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                           >
                             <Eye className="w-3 h-3" />
                           </button>
@@ -395,19 +395,19 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                     )}
 
                     {!opt.isHidden && (
-                      <div className="text-[11px] font-semibold text-slate-100 leading-tight truncate">
+                      <div className="text-[11px] font-body font-semibold text-dark-on-surface leading-tight truncate">
                         {opt.card.name}
                       </div>
                     )}
                     {!opt.isHidden && (
-                      <div className="text-[10px] font-mono text-slate-400">
+                      <div className="text-[10px] font-arena-mono tabular-nums text-dark-on-surface-variant">
                         {(opt.effectivePower ?? opt.card.power) !== null &&
                         (opt.effectivePower ?? opt.card.power) !== undefined
                           ? `${opt.effectivePower ?? opt.card.power} Power \u2022 `
                           : ''}
                         {opt.card.manaCost} Mana
                         {requireSharedRace && extractOptionRaces(opt.card).length > 0 && (
-                          <div className="text-[9px] text-amber-300/80 truncate mt-0.5 font-sans">
+                          <div className="text-[9px] text-dark-secondary truncate mt-0.5 font-body">
                             {extractOptionRaces(opt.card).join(' / ')}
                           </div>
                         )}
@@ -417,7 +417,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
                     {isSelected && (() => {
                       const badgeText = getOptionBadgeText(interaction.actionKind, selectedIdx);
                       return (
-                        <div className="absolute -top-2 -right-2 px-1.5 min-w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-md whitespace-nowrap">
+                        <div className="absolute -top-2 -right-2 px-1.5 min-w-6 h-6 rounded-full bg-dark-secondary text-dark-on-secondary font-arena-mono tabular-nums font-bold text-xs flex items-center justify-center shadow-md whitespace-nowrap">
                           {badgeText !== null ? badgeText : <Check className="w-3.5 h-3.5" />}
                         </div>
                       );
@@ -431,12 +431,12 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-800/80 bg-slate-900/90 flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 border-t border-dark-outline-variant/60 bg-dark-surface-container flex items-center justify-end gap-2.5">
           {!isRaceMode && interaction.minSelections === 0 && (
             <button
               type="button"
               onClick={() => handleConfirmSelection([], undefined)}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-body font-semibold bg-dark-surface-container-high hover:bg-dark-surface-container-highest text-dark-on-surface border border-dark-outline-variant flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <X className="w-3.5 h-3.5" />
               Skip / None
@@ -447,7 +447,7 @@ export const ZoneSelectionModal: React.FC<ZoneSelectionModalProps> = ({
             type="button"
             disabled={!canConfirm}
             onClick={() => handleConfirmSelection(selectedIds, isRaceMode ? selectedRace : undefined)}
-            className="px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:pointer-events-none text-slate-950 flex items-center gap-1.5 shadow-lg shadow-amber-500/20"
+            className="px-5 py-2 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-dark-primary hover:bg-dark-primary/90 disabled:opacity-40 disabled:pointer-events-none text-dark-on-primary flex items-center gap-1.5 shadow-lg cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Confirm Selection

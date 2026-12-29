@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computePullCounts,
+  getStarterDeckLabel,
   isPackOpenDisabled,
   isStarterPromptVisible,
   computeRemainingDailyPacks,
@@ -60,6 +61,13 @@ describe('gachaWorkspaceLogic', () => {
       { cardId: 'DM-01-001', quantity: 1 },
       { cardId: 'DM-01-002', quantity: 3 }
     ]);
+  });
+
+  it('maps starter deck ids to their canonical display names', () => {
+    assert.equal(getStarterDeckLabel('preset-shobu-beatdown'), "Shobu's Fire/Nature Beatdown");
+    assert.equal(getStarterDeckLabel('preset-hakuoh-stall'), "Hakuoh's Light/Water Guardian Stall");
+    assert.equal(getStarterDeckLabel('preset-soul-phoenix-ramp'), 'Soul Phoenix Fire/Nature Ramp');
+    assert.equal(getStarterDeckLabel('preset-custom-alpha'), 'Custom Alpha');
   });
 
   it('treats a missing pulls array as empty', () => {

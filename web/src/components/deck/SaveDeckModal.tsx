@@ -66,27 +66,27 @@ export const SaveDeckModal: React.FC<Props> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-deck-title"
-        className="relative flex flex-col max-w-md w-full bg-slate-900 border border-slate-700/80 rounded-2xl p-6 shadow-2xl shadow-black"
+        className="relative flex flex-col max-w-md w-full bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+        <div className="flex items-center justify-between border-b border-dark-outline-variant/70 pb-4 mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <div className="w-8 h-8 rounded-lg bg-dark-secondary-container/25 border border-dark-secondary/45 flex items-center justify-center text-dark-secondary">
               <Save className="w-4 h-4" />
             </div>
             <div>
-              <h3 id="save-deck-title" className="text-lg font-cinzel font-bold text-white tracking-wide">
+              <h3 id="save-deck-title" className="text-lg font-display font-bold text-dark-on-surface tracking-tight">
                 Save Custom Deck
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-body text-dark-on-surface-variant">
                 Save your deck build to local browser storage
               </p>
             </div>
@@ -95,7 +95,7 @@ export const SaveDeckModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-full bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -104,22 +104,22 @@ export const SaveDeckModal: React.FC<Props> = ({
 
         {/* Status Badge */}
         {hasCopyViolations ? (
-          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-red-950/45 border border-red-500/45 text-red-200 text-xs font-semibold">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-dark-error-container/35 border border-dark-error/45 text-dark-on-error-container text-xs font-body font-semibold">
+            <AlertTriangle className="w-4 h-4 text-dark-error shrink-0" />
             <span>
               Exceeds 4 copies per canonical card name &mdash; trim duplicates before saving.
             </span>
           </div>
         ) : isLegalSize ? (
-          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{totalCards} Cards (40+ Legal) - Ready to save</span>
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-civ-nature/20 border border-civ-nature/50 text-emerald-300 text-xs font-body font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span><span className="font-arena-mono tabular-nums">{totalCards}</span> Cards (40+ Legal) - Ready to save</span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-950/40 border border-amber-600/40 text-amber-300 text-xs font-semibold">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-on-secondary-container text-xs font-body font-semibold">
+            <AlertTriangle className="w-4 h-4 text-dark-secondary shrink-0" />
             <span>
-              {totalCards} Cards (Draft Deck) - Saving draft allowed ({40 - totalCards} more card{40 - totalCards === 1 ? '' : 's'} needed for 40+ duel legality)
+              <span className="font-arena-mono tabular-nums">{totalCards}</span> Cards (Draft Deck) - Saving draft allowed (<span className="font-arena-mono tabular-nums">{40 - totalCards}</span> more card{40 - totalCards === 1 ? '' : 's'} needed for 40+ duel legality)
             </span>
           </div>
         )}
@@ -129,7 +129,7 @@ export const SaveDeckModal: React.FC<Props> = ({
           <div>
             <label
               htmlFor="save-deck-name-input"
-              className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5"
+              className="block text-xs font-body font-bold uppercase tracking-wider text-dark-on-surface-variant mb-1.5"
             >
               Deck Name
             </label>
@@ -143,14 +143,14 @@ export const SaveDeckModal: React.FC<Props> = ({
               onFocus={e => e.target.select()}
               placeholder="Enter deck name..."
               maxLength={60}
-              className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border text-sm text-white placeholder-slate-500 focus:outline-none transition-colors ${
+              className={`w-full px-3.5 py-2.5 rounded-xl bg-dark-surface-container-lowest border text-sm font-body text-dark-on-surface placeholder:text-dark-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-colors ${
                 !isNameValid
-                  ? 'border-red-500/70 focus:border-red-400'
-                  : 'border-slate-700 focus:border-amber-400'
+                  ? 'border-dark-error/70 focus:border-dark-error'
+                  : 'border-dark-outline-variant focus:border-dark-primary'
               }`}
             />
             {!isNameValid && (
-              <p className="text-xs text-red-400 flex items-center gap-1 mt-1.5 font-medium">
+              <p className="text-xs font-body text-dark-error flex items-center gap-1 mt-1.5 font-medium">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 Deck name cannot be empty
               </p>
@@ -158,11 +158,11 @@ export const SaveDeckModal: React.FC<Props> = ({
           </div>
 
           {/* Action Buttons in Footer */}
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-dark-outline-variant/70 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant/70 text-dark-on-surface-variant hover:text-dark-on-surface text-xs font-body font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               Cancel
             </button>
@@ -170,7 +170,7 @@ export const SaveDeckModal: React.FC<Props> = ({
             <button
               type="submit"
               disabled={!canSave}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-bold hover:brightness-110 shadow-lg shadow-amber-500/20 text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-dark-primary hover:brightness-110 text-dark-on-primary font-body font-bold shadow-md text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <Save className="w-3.5 h-3.5" />
               {isDraft ? 'Save Draft' : 'Save Deck'}

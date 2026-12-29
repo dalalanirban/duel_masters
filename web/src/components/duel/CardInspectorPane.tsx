@@ -210,11 +210,18 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-dark-surface-container border border-dark-outline-variant/40 text-xs">
-              <Bot className="w-3.5 h-3.5 text-dark-primary shrink-0" />
-              <span className="font-label text-[11px] font-semibold text-dark-on-surface-variant shrink-0">
-                AI Deck
-              </span>
+            <div className="flex flex-col gap-1.5 px-2 py-1.5 rounded-md bg-dark-surface-container border border-dark-outline-variant/40 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-label text-[11px] font-semibold text-dark-on-surface-variant">
+                  <Bot className="w-3.5 h-3.5 text-dark-primary shrink-0" />
+                  AI Deck
+                </span>
+                {isRandomOpponentDeck && (
+                  <span className="px-1.5 py-0.5 rounded bg-dark-secondary-container/25 border border-dark-secondary/40 font-arena-mono text-[9px] uppercase tracking-wider text-dark-secondary leading-none">
+                    Random
+                  </span>
+                )}
+              </div>
               <select
                 value={
                   isRandomOpponentDeck
@@ -228,10 +235,10 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                     ? `Random (${opponentDeck?.name || 'Auto'})`
                     : opponentDeck?.name
                 }
-                className="flex-1 w-0 min-w-0 bg-dark-surface-container-lowest text-dark-on-surface border border-dark-outline-variant/60 rounded pl-2 pr-6 py-0.5 text-[11px] font-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer truncate"
+                className="w-full min-w-0 bg-dark-surface-container-lowest text-dark-on-surface border border-dark-outline-variant/60 rounded pl-2 pr-5 py-1 text-[10.5px] font-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <option value={RANDOM_AI_DECK_OPTION_VALUE}>
-                  Random: {opponentDeck?.name || 'Auto'}
+                  Auto: {opponentDeck?.name || 'Random'}
                 </option>
                 {availableOpponentDecks.map((d) => (
                   <option key={d.id} value={d.id}>

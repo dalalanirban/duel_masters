@@ -46,20 +46,20 @@ export class ChunkErrorBoundary extends React.Component<
         <div
           className={
             this.props.fullViewport
-              ? 'h-[100dvh] w-full flex items-center justify-center p-6 bg-[#070b14] text-slate-100'
-              : 'min-h-[55vh] w-full flex items-center justify-center p-6 text-slate-100'
+              ? 'h-[100dvh] w-full flex items-center justify-center p-6 bg-dark-background text-dark-on-surface font-body'
+              : 'min-h-[55vh] w-full flex items-center justify-center p-6 text-dark-on-surface font-body'
           }
           role="alert"
         >
-          <div className="max-w-md w-full rounded-2xl bg-slate-900/90 border border-red-500/40 p-6 text-center shadow-2xl space-y-4">
-            <div className="mx-auto w-11 h-11 rounded-xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400">
+          <div className="max-w-md w-full rounded-xl bg-dark-surface-container border border-dark-error/45 p-6 text-center shadow-2xl space-y-4">
+            <div className="mx-auto w-11 h-11 rounded-lg bg-dark-error-container/50 border border-dark-error/40 flex items-center justify-center text-dark-error">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h2 className="font-cinzel font-bold text-base text-white">
+              <h2 className="font-display font-bold text-base text-dark-on-surface">
                 Failed to load {this.props.label}
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-dark-on-surface-variant leading-relaxed">
                 A network interruption prevented this view chunk from loading cleanly.
               </p>
             </div>
@@ -67,7 +67,7 @@ export class ChunkErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={this.handleRetry}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-dark-primary hover:brightness-110 text-dark-on-primary font-display font-semibold text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Retry
               </button>
@@ -75,7 +75,7 @@ export class ChunkErrorBoundary extends React.Component<
                 <button
                   type="button"
                   onClick={this.handleReload}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant text-dark-on-surface font-medium text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   Reload App
                 </button>

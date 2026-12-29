@@ -7,7 +7,7 @@
 - **Arena Design System (`DESIGN.md` — Kaijudo Arena)**:
   - Surfaces: Obsidian `#101416` canvas, `#0B0F11` lowest, `#181C1E` / `#1C2022` / `#272B2C` layered mats, `#3F484C` / `#899297` borders.
   - Accents: Luminous teal primary (`#81D1F0`), burnished brass secondary (`#FFB68E`), muted civilization gem tokens (`civ-light`, `civ-water`, `civ-darkness`, `civ-fire`, `civ-nature`).
-  - Typography: `Mona Sans` (headers/titles), `Commissioner` (body/labels), `Fragment Mono` (tabular stats/timers). *(Explorer/Profile/Store pages currently retain legacy Cinzel/Inter tokens.)*
+  - Typography: `Mona Sans` (headers/titles via `font-display`), `Commissioner` (body/labels via `font-body`), `Fragment Mono` (tabular stats/timers/counts via `font-arena-mono tabular-nums`). Applied globally across the entire web UI (shell, Explorer, Deck Builder, Store/Gacha, Match History, PvP Lobby, Profile/Auth, Arena, and all Arena modals); semantic 5-civilization colors (`civ-*`) and win/loss status accents remain preserved.
 - **Game UI/UX Architecture (`game-ui-ux`, `card-game`)**:
   - Card-first visual hierarchy, authentic TCG zones, event-driven HUD updates, keyboard/mouse focus, and Tailwind v3.4-valid utilities only (no `backdrop-blur-xs`, `saturate-75`, `shadow-xs`, etc.).
 - **Web Interface Guidelines (`web-design-guidelines`)**:

@@ -21,21 +21,21 @@ export interface GraveyardModalProps {
 }
 
 const getCivBorderColor = (civs: Civilization[]): string => {
-  if (!civs || civs.length === 0) return 'border-slate-700';
-  if (civs.length > 1) return 'border-amber-400/80';
+  if (!civs || civs.length === 0) return 'border-dark-outline-variant';
+  if (civs.length > 1) return 'border-dark-secondary/80 hover:border-dark-secondary';
   switch (civs[0]) {
     case 'Light':
-      return 'border-amber-400/70 hover:border-amber-300';
+      return 'border-civ-light/70 hover:border-civ-light';
     case 'Water':
-      return 'border-sky-400/70 hover:border-sky-300';
+      return 'border-civ-water/70 hover:border-civ-water';
     case 'Darkness':
-      return 'border-purple-400/70 hover:border-purple-300';
+      return 'border-civ-darkness/70 hover:border-civ-darkness';
     case 'Fire':
-      return 'border-red-400/70 hover:border-red-300';
+      return 'border-civ-fire/70 hover:border-civ-fire';
     case 'Nature':
-      return 'border-emerald-400/70 hover:border-emerald-300';
+      return 'border-civ-nature/70 hover:border-civ-nature';
     default:
-      return 'border-slate-700 hover:border-slate-500';
+      return 'border-dark-outline-variant hover:border-dark-outline';
   }
 };
 
@@ -88,27 +88,27 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
   return (
     <div
       data-modal="graveyard"
-      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in`}
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center p-3 sm:p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md animate-fade-in`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
     >
       <div
-        className="bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl shadow-2xl shadow-black/80 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden text-slate-100"
+        className="bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl shadow-black/80 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden text-dark-on-surface"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-800 bg-slate-950/60">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-dark-outline-variant/60 bg-dark-surface-container">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-950/60 border border-purple-500/40 flex items-center justify-center text-purple-400 shadow-inner">
+            <div className="w-8 h-8 rounded-lg bg-civ-darkness/25 border border-civ-darkness/55 flex items-center justify-center text-dark-on-surface shadow-inner">
               <Skull className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-cinzel font-bold text-white flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-display font-bold text-dark-on-surface flex items-center gap-2">
                 <span>{modalTitle}</span>
               </h2>
-              <p className="text-[11px] text-slate-400 font-mono">
+              <p className="text-[11px] text-dark-on-surface-variant font-body">
                 Destroyed creatures and cast spells sent to the graveyard
               </p>
             </div>
@@ -117,7 +117,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent hover:border-slate-700 transition-colors"
+            className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             title="Close Graveyard"
             aria-label="Close"
           >
@@ -128,14 +128,14 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
         {/* Modal Body: Cards Grid */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
           {cards.length === 0 ? (
-            <div className="py-16 flex flex-col items-center justify-center text-center text-slate-500">
-              <div className="w-16 h-16 rounded-full bg-slate-800/50 border border-slate-700/60 flex items-center justify-center mb-3 text-slate-600">
+            <div className="py-16 flex flex-col items-center justify-center text-center text-dark-outline">
+              <div className="w-16 h-16 rounded-full bg-dark-surface-container border border-dark-outline-variant/60 flex items-center justify-center mb-3 text-dark-outline">
                 <Skull className="w-8 h-8" />
               </div>
-              <h3 className="font-cinzel font-bold text-slate-400 text-sm sm:text-base">
+              <h3 className="font-display font-bold text-dark-on-surface-variant text-sm sm:text-base">
                 Graveyard is Empty
               </h3>
-              <p className="text-xs text-slate-500 font-mono mt-1 max-w-xs">
+              <p className="text-xs text-dark-outline font-body mt-1 max-w-xs">
                 No cards have been discarded, destroyed, or cast into this graveyard yet.
               </p>
             </div>
@@ -163,14 +163,14 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
                       }
                       onInspectCard?.(card);
                     }}
-                    className={`group relative rounded-xl border-2 bg-slate-950 overflow-hidden cursor-pointer transition-all duration-200 hover:scale-[1.03] hover:shadow-xl hover:shadow-black/60 flex flex-col ${borderStyle} ${
+                    className={`group relative rounded-xl border-2 bg-dark-surface-container-lowest overflow-hidden cursor-pointer transition-all duration-200 hover:scale-[1.03] hover:shadow-xl hover:shadow-black/60 flex flex-col ${borderStyle} ${
                       isSelected
-                        ? 'ring-2 ring-amber-400 border-amber-400 shadow-lg shadow-amber-500/20'
+                        ? 'ring-2 ring-dark-primary border-dark-primary shadow-lg'
                         : ''
                     }`}
                   >
                     {/* Card Image Aspect Container (approx 2.5:3.5) */}
-                    <div className="relative aspect-[5/7] w-full bg-slate-900 overflow-hidden">
+                    <div className="relative aspect-[5/7] w-full bg-dark-surface-container overflow-hidden">
                       <img
                         src={imageSrc}
                         alt={card.name}
@@ -186,13 +186,13 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
                       {/* Top Overlay Badges */}
                       <div className="absolute top-1.5 inset-x-1.5 flex items-center justify-between pointer-events-none">
                         {/* Mana Cost */}
-                        <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/85 backdrop-blur-sm border border-amber-400/40 text-amber-300 font-cinzel font-black text-xs shadow-md">
-                          <Sparkles className="w-2.5 h-2.5 text-amber-400" />
+                        <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-secondary/50 text-dark-secondary font-arena-mono tabular-nums font-bold text-xs shadow-md">
+                          <Sparkles className="w-2.5 h-2.5 text-dark-secondary" />
                           <span>{card.manaCost}</span>
                         </div>
 
                         {/* Civ Icons */}
-                        <div className="flex items-center gap-1 px-1 py-0.5 rounded-full bg-slate-950/85 backdrop-blur-sm border border-slate-700 shadow-md">
+                        <div className="flex items-center gap-1 px-1 py-0.5 rounded-full bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-outline-variant shadow-md">
                           {card.civilizations.map((civ) => (
                             <CivilizationIcon
                               key={civ}
@@ -205,7 +205,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
 
                       {/* Shield Trigger Indicator */}
                       {card.isShieldTrigger && (
-                        <div className="absolute top-8 left-1.5 px-1 py-0.5 rounded bg-amber-500/90 text-slate-950 font-bold text-[9px] flex items-center gap-0.5 shadow-md">
+                        <div className="absolute top-8 left-1.5 px-1 py-0.5 rounded bg-dark-secondary text-dark-on-secondary font-arena-mono font-bold text-[9px] flex items-center gap-0.5 shadow-md">
                           <Shield className="w-2.5 h-2.5 fill-current" />
                           <span>ST</span>
                         </div>
@@ -213,8 +213,8 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
 
                       {/* Selected Checkmark Badge */}
                       {isSelected && (
-                        <div className="absolute inset-0 bg-amber-500/20 backdrop-blur-[1px] flex items-center justify-center">
-                          <div className="w-9 h-9 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg font-bold">
+                        <div className="absolute inset-0 bg-dark-primary/20 backdrop-blur-[1px] flex items-center justify-center">
+                          <div className="w-9 h-9 rounded-full bg-dark-primary text-dark-on-primary flex items-center justify-center shadow-lg font-bold">
                             <Check className="w-5 h-5 stroke-[3]" />
                           </div>
                         </div>
@@ -222,31 +222,31 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
 
                       {/* Power Badge if creature */}
                       {card.power !== null && (
-                        <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/90 backdrop-blur-sm border border-slate-700 text-yellow-300 font-mono font-black text-[11px] flex items-center gap-1 shadow-md">
-                          <Zap className="w-2.5 h-2.5 text-yellow-400 fill-current" />
+                        <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-tertiary/50 text-dark-tertiary font-arena-mono tabular-nums font-bold text-[11px] flex items-center gap-1 shadow-md">
+                          <Zap className="w-2.5 h-2.5 text-dark-tertiary fill-current" />
                           <span>{card.power.toLocaleString()}</span>
                         </div>
                       )}
                     </div>
 
                     {/* Bottom Info Strip */}
-                    <div className="p-2 bg-gradient-to-t from-slate-950 via-slate-900 to-slate-900/95 border-t border-slate-800 flex flex-col justify-between flex-1">
+                    <div className="p-2 bg-dark-surface-container-low border-t border-dark-outline-variant/60 flex flex-col justify-between flex-1">
                       <div>
-                        <div className="font-cinzel font-bold text-xs text-white truncate group-hover:text-amber-300 transition-colors" title={card.name}>
+                        <div className="font-display font-bold text-xs text-dark-on-surface truncate group-hover:text-dark-secondary transition-colors" title={card.name}>
                           {card.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                        <div className="text-[10px] text-dark-on-surface-variant font-body truncate mt-0.5">
                           {card.type}
                           {card.races && card.races.length > 0 && ` • ${card.races.join('/')}`}
                         </div>
                       </div>
 
                       {/* Action Prompt */}
-                      <div className="mt-1.5 pt-1 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                        <span className="text-amber-400/80 group-hover:text-amber-300 transition-colors">
+                      <div className="mt-1.5 pt-1 border-t border-dark-outline-variant/50 flex items-center justify-between text-[10px] text-dark-outline font-body">
+                        <span className="text-dark-secondary/90 group-hover:text-dark-secondary transition-colors">
                           {isSelectable ? 'Click to select' : 'Click to inspect'}
                         </span>
-                        <span>#{idx + 1}</span>
+                        <span className="font-arena-mono tabular-nums text-dark-outline">#{idx + 1}</span>
                       </div>
                     </div>
                   </div>
@@ -257,16 +257,16 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-slate-800 bg-slate-950/80 text-xs">
-          <div className="text-slate-400 font-mono flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400 inline-block animate-pulse" />
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-dark-outline-variant/60 bg-dark-surface-container text-xs">
+          <div className="text-dark-on-surface-variant font-body flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-dark-secondary inline-block animate-pulse" />
             <span>Hover card to preview in right pane inspector. Click to view or select.</span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-colors border border-slate-700"
+            className="px-4 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest text-dark-on-surface font-body font-semibold text-xs transition-colors border border-dark-outline-variant cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             Close
           </button>

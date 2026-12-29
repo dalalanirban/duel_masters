@@ -41,10 +41,10 @@ const ResultBadge: React.FC<{ result: MatchRecord['result'] }> = ({ result }) =>
   const isWin = result === 'win';
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-cinzel font-bold tracking-wider uppercase ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-display font-bold tracking-wider uppercase ${
         isWin
           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-          : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+          : 'bg-dark-error-container/35 text-dark-error border border-dark-error/45'
       }`}
     >
       {isWin ? (
@@ -91,19 +91,19 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
 
   return (
     <>
-      <div className="relative flex flex-col h-full min-h-0">
+      <div className="relative flex flex-col h-full min-h-0 font-body">
       {/* Header + tally */}
-      <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-5 mb-4 shrink-0">
+      <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5 mb-4 shrink-0">
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300">
+            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
               <History className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="font-cinzel font-extrabold text-lg tracking-wider text-white">
+              <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                 Match History
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-dark-on-surface-variant mt-0.5">
                 Your recorded Duel Battle Arena results.
               </p>
             </div>
@@ -111,27 +111,27 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
-            <p className="text-[10px] font-cinzel tracking-wider text-slate-400 uppercase">
+          <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+            <p className="text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase">
               Played
             </p>
-            <p className="font-cinzel font-bold text-xl text-white mt-1 tabular-nums">
+            <p className="font-arena-mono font-bold text-xl text-dark-on-surface mt-1 tabular-nums">
               {stats.total}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
-            <p className="text-[10px] font-cinzel tracking-wider text-emerald-400 uppercase">
+          <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+            <p className="text-[10px] font-display font-semibold tracking-wider text-emerald-400 uppercase">
               Wins
             </p>
-            <p className="font-cinzel font-bold text-xl text-emerald-300 mt-1 tabular-nums">
+            <p className="font-arena-mono font-bold text-xl text-emerald-300 mt-1 tabular-nums">
               {stats.wins}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-3 text-center">
-            <p className="text-[10px] font-cinzel tracking-wider text-rose-400 uppercase">
+          <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+            <p className="text-[10px] font-display font-semibold tracking-wider text-dark-error uppercase">
               Losses
             </p>
-            <p className="font-cinzel font-bold text-xl text-rose-300 mt-1 tabular-nums">
+            <p className="font-arena-mono font-bold text-xl text-dark-error mt-1 tabular-nums">
               {stats.losses}
             </p>
           </div>
@@ -139,19 +139,19 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
       </div>
 
       {/* Filter bar */}
-      <div className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-3 mb-4 shrink-0">
+      <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-3 mb-4 shrink-0">
         <div className="flex flex-wrap items-center gap-3">
           {/* Result toggle */}
-          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
+          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60">
             {(['all', 'win', 'loss'] as ResultFilter[]).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setResultFilter(option)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold tracking-wider uppercase transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-display font-bold tracking-wider uppercase transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   resultFilter === option
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-600 text-slate-950 shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-700/60'
+                    ? 'bg-dark-primary text-dark-on-primary shadow-md'
+                    : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
                 }`}
               >
                 {option === 'all' ? 'All' : option === 'win' ? 'Wins' : 'Losses'}
@@ -161,7 +161,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
 
           {/* Deck filter */}
           <div className="relative flex-1 min-w-[180px]">
-            <label className="flex items-center gap-1.5 text-[10px] font-cinzel tracking-wider text-slate-400 uppercase mb-1">
+            <label className="flex items-center gap-1.5 text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1">
               <Filter className="w-3 h-3" /> Filter by your deck
             </label>
             <input
@@ -169,10 +169,10 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
               value={deckFilter}
               onChange={(e) => setDeckFilter(e.target.value)}
               placeholder="Search deck name…"
-              className="w-full px-3 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/60 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/60"
+              className="w-full px-3 py-1.5 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             />
             {deckFilter.length > 0 && activeDeckOptions.length > 0 && (
-              <ul className="absolute top-full left-0 right-0 z-10 mt-1 max-h-40 overflow-auto rounded-lg bg-slate-800 border border-slate-700 shadow-xl">
+              <ul className="absolute top-full left-0 right-0 z-10 mt-1 max-h-40 overflow-auto custom-scrollbar rounded-lg bg-dark-surface-container-high border border-dark-outline-variant shadow-xl">
                 {activeDeckOptions.map((deck) => (
                   <li key={deck}>
                     <button
@@ -180,7 +180,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
                       onClick={() => {
                         setDeckFilter(deck);
                       }}
-                      className="w-full px-3 py-1.5 text-left text-sm text-slate-200 hover:bg-amber-500/20 hover:text-white border-b border-slate-700/50 last:border-0"
+                      className="w-full px-3 py-1.5 text-left text-sm text-dark-on-surface hover:bg-dark-primary-container/30 hover:text-dark-on-primary-container border-b border-dark-outline-variant/60 last:border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dark-primary/70"
                     >
                       {deck}
                     </button>
@@ -194,7 +194,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
             <button
               type="button"
               onClick={clearFilters}
-              className="px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-display font-bold text-dark-on-surface-variant hover:text-dark-on-surface bg-dark-surface-container-high hover:bg-dark-surface-container-highest border border-dark-outline-variant transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               Clear filters
             </button>
@@ -203,30 +203,30 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
       </div>
 
       {/* Body: list or empty state */}
-      <div className="flex-1 min-h-0 overflow-auto pr-1 -mr-1">
+      <div className="flex-1 min-h-0 overflow-auto custom-scrollbar pr-1 -mr-1">
         {stats.total === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
-            <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-800/60 border border-slate-700/50 text-slate-500">
+            <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-dark-surface-container border border-dark-outline-variant/60 text-dark-outline">
               <Swords className="w-7 h-7" />
             </div>
             <div className="space-y-1">
-              <p className="font-cinzel font-bold text-sm text-slate-300">
+              <p className="font-display font-bold text-sm text-dark-on-surface-variant">
                 No matches yet
               </p>
-              <p className="text-xs text-slate-500 max-w-xs">
+              <p className="text-xs text-dark-outline max-w-xs">
                 Finish a duel in the Battle Arena and your result will appear here.
               </p>
             </div>
           </div>
         ) : displayed.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center gap-2">
-            <p className="font-cinzel font-bold text-sm text-slate-300">
+            <p className="font-display font-bold text-sm text-dark-on-surface-variant">
               No matches match your filters
             </p>
             <button
               type="button"
               onClick={clearFilters}
-              className="px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold text-amber-300 hover:bg-amber-500/15 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-display font-bold text-dark-primary hover:bg-dark-primary-container/30 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               Reset filters
             </button>
@@ -236,34 +236,34 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
             {displayed.map((match) => (
               <li
                 key={match.id}
-                className="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-4 hover:border-slate-700/80 transition-colors"
+                className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 hover:border-dark-outline/60 transition-colors"
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <ResultBadge result={match.result} />
-                    <span className="text-[10px] text-slate-500 tabular-nums">
+                    <span className="text-[10px] font-arena-mono text-dark-outline tabular-nums">
                       {formatMatchDate(match.timestamp)}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 mb-3">
-                  <div className="flex-1 min-w-0 rounded-lg bg-slate-800/50 border border-slate-700/50 px-3 py-2">
-                    <p className="text-[9px] font-cinzel tracking-wider text-slate-500 uppercase truncate">
+                  <div className="flex-1 min-w-0 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/60 px-3 py-2">
+                    <p className="text-[9px] font-display font-semibold tracking-wider text-dark-outline uppercase truncate">
                       Your Deck
                     </p>
-                    <p className="text-sm font-semibold text-white truncate">
+                    <p className="text-sm font-semibold text-dark-on-surface truncate">
                       {match.playerDeckName}
                     </p>
                   </div>
-                  <div className="shrink-0 text-xs font-cinzel font-bold text-slate-500">
+                  <div className="shrink-0 text-xs font-display font-bold text-dark-outline">
                     VS
                   </div>
-                  <div className="flex-1 min-w-0 rounded-lg bg-slate-800/50 border border-slate-700/50 px-3 py-2">
-                    <p className="text-[9px] font-cinzel tracking-wider text-slate-500 uppercase truncate">
+                  <div className="flex-1 min-w-0 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/60 px-3 py-2">
+                    <p className="text-[9px] font-display font-semibold tracking-wider text-dark-outline uppercase truncate">
                       Opponent
                     </p>
-                    <p className="text-sm font-semibold text-slate-200 truncate">
+                    <p className="text-sm font-semibold text-dark-on-surface-variant truncate">
                       {match.opponentDeckName}
                     </p>
                   </div>
@@ -271,31 +271,31 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-500">Turns</span>
-                    <span className="font-mono text-slate-200 tabular-nums">
+                    <span className="text-dark-outline">Turns</span>
+                    <span className="font-arena-mono text-dark-on-surface tabular-nums">
                       {match.turns}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-500">Your Shields</span>
-                    <span className="font-mono text-emerald-300 tabular-nums">
+                    <span className="text-dark-outline">Your Shields</span>
+                    <span className="font-arena-mono text-emerald-300 tabular-nums">
                       {match.playerShieldsLeft}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-500">Opp. Shields</span>
-                    <span className="font-mono text-rose-300 tabular-nums">
+                    <span className="text-dark-outline">Opp. Shields</span>
+                    <span className="font-arena-mono text-dark-error tabular-nums">
                       {match.opponentShieldsLeft}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-800/70">
+                <div className="flex items-center gap-2 pt-2 border-t border-dark-outline-variant/60">
                   {match.log && match.log.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setViewingMatch(match)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-sky-500/15 border border-slate-700/60 hover:border-sky-500/30 text-slate-300 hover:text-sky-300 text-xs font-cinzel font-bold transition-all"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-primary-container/30 border border-dark-outline-variant hover:border-dark-primary/45 text-dark-on-surface-variant hover:text-dark-primary text-xs font-display font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       <ScrollText className="w-3.5 h-3.5" /> View Log
                     </button>
@@ -303,14 +303,14 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({ onRematch }) => {
                   <button
                     type="button"
                     onClick={() => onRematch(match.opponentDeckName)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-cinzel font-bold transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-dark-secondary-container/25 hover:bg-dark-secondary-container/40 border border-dark-secondary/45 text-dark-secondary text-xs font-display font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Rematch
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteMatch(match.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-rose-500/15 border border-slate-700/60 hover:border-rose-500/30 text-slate-300 hover:text-rose-300 text-xs font-cinzel font-bold transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-error-container/35 border border-dark-outline-variant hover:border-dark-error/45 text-dark-on-surface-variant hover:text-dark-error text-xs font-display font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Delete
                   </button>
