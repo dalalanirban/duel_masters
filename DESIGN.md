@@ -1,5 +1,5 @@
 ---
-version: "2.1"
+version: "2.2"
 name: kaijudo-arena
 description: >-
   A tactical tabletop TCG battle arena design system built around a dark Obsidian & Brass
@@ -81,7 +81,7 @@ components:
     artworkCrop: "aspect-[394/333] projecting 14.5%..94.8% × 13.0%..61.8% of 491×682 Duel Masters card scans"
     imageOverlays: "None at rest (transient targeting crosshairs only)"
     widthFormula: "clamp(54px, min(calc((26dvh - 118px) * 1.18), calc(66vw / max(count, 4) - 12px)), 190px)"
-    detailsBelowArt: "Icon-only Duel Masters ability emblems + state chips (Tap, Zz, Atk, +N) + civilization dot + tabular power"
+    detailsBelowArt: "Fluid clamp(14px,1.9dvh,18px) official wiki/custom Duel Masters ability emblems, dynamic civ-colored *B breaker chips, state chips (Tap, zZz, Atk, +N), civilization dot, and tabular power"
   inspectorPane:
     artworkDisplay: "flex-1 object-contain full card scan (scales fluidly within rail height)"
     abilityBadges: "Icon + label pills (AbilityBadgeChip variant='pill')"
@@ -107,3 +107,9 @@ Authoritative visual and layout specification for the **entire Duel Masters web 
 - **Portaled Modals & Stacking:** Modals launched from sticky containers (e.g. `TestDrawModal` inside `DeckPanel`) must portal to `document.body` so headers and grids never occlude them.
 - **Unclipped Data Labels:** Store starter-pack rows stack single-column with mono set-code badges (`DM-01`–`DM-12`) beside full untruncated set names; starter deck buttons resolve canonical names via `getStarterDeckLabel()` (`PRESET_DECK_RECIPES`); `CardInspectorPane` stacks the `AI Deck` label and `RANDOM` badge above a full-width `<select>`; `ArenaHeader` labels `preset-*` decks and `STANDARD` mode sessions as `Standard Format • Best of 1`.
 - **Semantic Preservations:** Five-civilization colors (`civ-light`, `civ-water`, `civ-darkness`, `civ-fire`, `civ-nature`), deck-legality emerald indicators, match win/loss/online badges, and favourite rose icons remain intentionally preserved alongside Obsidian & Brass chrome.
+
+## Official Ability Emblems & Dynamic Breaker Chips (v2.2)
+
+- **Reusable Asset Library (`web/public/icons/abilities/`):** Normalized `96×96` RGBA PNGs for official Duel Masters wiki symbols (`blocker`, `shield_trigger`, `tap_ability`, `survivor` with `#F8FAFC` disc behind cutout, CSS `mask-image`-tinted `silent_skill` / `turbo_rush` / `wave_striker` / `evolution`, and all 5 civilization crests `civ_fire` / `civ_light` / `civ_water` / `civ_darkness` recolored darkish purple / single-motif `civ_nature`), plus `mandatory_attacker.png` (Blood Angels Armorial) and standalone custom SVGs (`slayer.svg` unfilled single-stroke 5-point star outline; `sleep_zz.svg` `28×28` stacked rising `zZz`). Full provenance lives in `web/public/icons/abilities/README.md`.
+- **Strikethrough Overlays & Dynamic Breakers:** `unblockable` overlays a diagonal top-left → bottom-right red slash (`#EF4444` with `#0B0F11` halo) on `blocker.png`; `<civ> stealth` overlays the same slash on `civ_<civ>.png`. *Duel Masters PLAY'S* breaker PNGs are replaced by dynamic civilization-colored `*B` badges (`2B`, `3B`, `4B`, `5B`, ...) backed by real-time `getCreatureBreakerCount(...)` (including Crew Breaker and attack-threshold power bonuses) with `min-w` growth for double-digit counts.
+- **Proportion & Noise Reduction:** Battle Zone ability and state chips share a fluid `clamp(14px, 1.9dvh, 18px)` box scaled to creature cutout width (`~9.5–17%` across `720p–1080p`); redundant `power_attacker`, `speed_attacker`, `charger`, `mana_1`, and `draw_1` badges are removed.

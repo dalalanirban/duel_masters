@@ -6,7 +6,6 @@ import {
   getCreatureBreakerCount,
   hasCreatureBlocker,
   hasCreatureSlayer,
-  hasCreatureSpeedAttacker,
   isCreatureUnblockable
 } from '../../engine/continuous';
 import { getAvailableTapAbilities } from '../../engine/tapAbilities';
@@ -84,7 +83,6 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
   const sharedPowerAttackerBonus = survivorAbilities ? survivorAbilities.powerAttackerBonus : 0;
   const hasSharedBlocker = Boolean(survivorAbilities?.hasBlocker);
   const hasSharedSlayer = Boolean(survivorAbilities?.hasSlayer);
-  const hasSharedSpeedAttacker = Boolean(survivorAbilities?.hasSpeedAttacker);
   const hasSharedUnblockable = Boolean(survivorAbilities?.isUnblockable);
   const sharedBreakerCount = survivorAbilities?.minBreakerCount || 1;
   const effectivePABonus = inspectedCard
@@ -99,9 +97,6 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
     : false;
   const liveSlayer = inspectedCreature
     ? hasCreatureSlayer(inspectedCreature, friendlyBZ, oppBZ, boardOwner)
-    : false;
-  const liveSpeedAttacker = inspectedCreature
-    ? hasCreatureSpeedAttacker(inspectedCreature, friendlyBZ, gameState, inspectedCreature.owner)
     : false;
   const liveBreakerCount = inspectedCreature
     ? getCreatureBreakerCount(inspectedCreature, friendlyBZ, oppBZ, gameState, inspectedCreature.owner, false)
@@ -150,13 +145,13 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
         card: inspectedCard,
         isBlocker: inspectedCard.isBlocker || hasSharedBlocker || liveBlocker,
         isSlayer: inspectedCard.isSlayer || hasSharedSlayer || liveSlayer,
-        isSpeedAttacker: inspectedCard.isSpeedAttacker || hasSharedSpeedAttacker || liveSpeedAttacker,
-        breakerCount: Math.max(inspectedCard.breakerCount || 1, sharedBreakerCount, liveBreakerCount),
+        breakerCount: inspectedCreature
+          ? Math.max(sharedBreakerCount, liveBreakerCount)
+          : Math.max(inspectedCard.breakerCount || 1, sharedBreakerCount),
         isEvolution,
         isUnblockable: hasSharedUnblockable || liveUnblockable,
         isMandatoryAttacker: liveMandatoryAttacker,
-        hasTapAbility: liveTapAbilities.length > 0,
-        powerAttackerBonus: effectivePABonus
+        hasTapAbility: liveTapAbilities.length > 0
       })
     : [];
 
@@ -348,16 +343,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
           {badges.length > 0 && (
             <div className="shrink-0 flex flex-wrap items-center gap-1.5 pt-0.5">
               {badges.map((badge) => (
-                <AbilityBadgeChip
-                  key={badge.key}
-                  badge={badge}
-                  variant="pill"
-                  labelOverride={
-                    badge.key === 'power_attacker' && effectivePABonus > 0
-                      ? `Power Attacker +${effectivePABonus}`
-                      : undefined
-                  }
-                />
+                <AbilityBadgeChip key={badge.key} badge={badge} variant="pill" />
               ))}
             </div>
           )}
