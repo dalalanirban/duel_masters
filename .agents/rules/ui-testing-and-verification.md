@@ -29,6 +29,6 @@ No UI feature may be declared done without:
   - Verify monotonic scaling and zero vertical/horizontal overflow (`playmat` non-scrolling, `handBottom <= H`, `endTurnBottom <= H`, Battle Zone row gap `> 0`) at `1280×720`, `1440×900`, and `1920×1080`.
 - [ ] **Whole-Creature Battle Zone Artwork & Zero Overlap**:
   - Crop `491×682` Duel Masters card scans to the illustration frame (`aspect-[394/333]`, `14.5%..94.8%` × `13.0%..61.8%`) with zero card titles, race bars, or `illus.` text.
-  - Keep ALL ability emblems (icon-only, no extra text), state chips (`Tap`, `Zz`, `Atk`, `+N`), civilization dots, and tabular power cleanly **below** the artwork. Only transient combat targeting crosshairs overlay the art.
+  - Keep ALL ability emblems (icon-only fluid `clamp(14px,1.9dvh,18px)` chips sourced from `web/public/icons/abilities/` + dynamic civ-colored `*B` breaker chips, no extra text), state chips (`Tap`, `zZz` via `sleep_zz.svg`, `Atk`, `+N`), civilization dots, and tabular power cleanly **below** the artwork. Only transient combat targeting crosshairs overlay the art.
 - [ ] **Live Visual Verification Gate**:
   - Verify live in the browser: initial turn/coin toss, card hover/click inspection with action buttons, mana charge & right-click non-toggle guard, Battle Zone creature cards with both rows populated, and rail collapse/expand.

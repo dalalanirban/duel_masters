@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none">
+  <!-- Small bottom-left z -->
+  <path
+    d="M2.0 20.6H6.2L2.2 24.8H6.4"
+    stroke="#93C5FD"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Medium center z -->
+  <path
+    d="M8.6 12.2H13.6L8.8 17.2H13.8"
+    stroke="#BAE6FD"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Large top-right Z -->
+  <path
+    d="M16.4 2.2H24.0L16.6 9.4H24.2"
+    stroke="#E0F2FE"
+    stroke-width="2.1"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

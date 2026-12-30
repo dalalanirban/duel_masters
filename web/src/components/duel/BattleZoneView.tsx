@@ -1,5 +1,5 @@
 import React from 'react';
-import { Crosshair, Layers, Moon, Shield, Sparkles, Swords } from 'lucide-react';
+import { Crosshair, Layers, Shield, Sparkles, Swords } from 'lucide-react';
 import { m } from 'motion/react';
 import type { CreatureInstance, GameState, PlayerId, Phase, PlayerState } from '../../engine/types';
 import type { CardDefinition } from '../../types/card';
@@ -9,7 +9,6 @@ import {
   getCreatureBreakerCount,
   hasCreatureBlocker,
   hasCreatureSlayer,
-  hasCreatureSpeedAttacker,
   canCreatureAttack,
   canCreatureAttackUntapped,
   canCreatureBeAttackedBy,
@@ -17,7 +16,6 @@ import {
 } from '../../engine/combat';
 import { isCreatureUnblockable } from '../../engine/continuous';
 import { canActivateTapAbility, getAvailableTapAbilities } from '../../engine/tapAbilities';
-import { getSurvivorSharedAbilities } from '../../engine/effects';
 import { isCreatureMandatoryAttacker } from '../../engine/cardUtils';
 import {
   AbilityBadgeChip,
@@ -154,10 +152,16 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
         );
         const basePower = card.power ?? 0;
         const powerBoosted = effectivePower > basePower;
-        const breakerCount = getCreatureBreakerCount(creature, battleZone, oppBZ, gameState, owner);
+        const breakerCount = getCreatureBreakerCount(
+          creature,
+          battleZone,
+          oppBZ,
+          gameState,
+          owner,
+          isAttacker
+        );
         const isBlocker = hasCreatureBlocker(creature, battleZone, oppBZ, friendlyState);
         const isSlayer = hasCreatureSlayer(creature, battleZone, oppBZ, friendlyState);
-        const isSpeedAttacker = hasCreatureSpeedAttacker(creature, battleZone, gameState, owner);
         const isUnblockable = isCreatureUnblockable(
           creature,
           { type: 'player' },
@@ -270,21 +274,15 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
           (evolutionSelectionMode && !isOpponent && !isBaitCandidate) ||
           (selectedAttackerId && isOpponent && !canBeAttacked);
 
-        const sharedSurvivorPA =
-          card.isSurvivor && playerState
-            ? getSurvivorSharedAbilities(battleZone).powerAttackerBonus
-            : 0;
         const abilityBadges = deriveCardAbilityBadges({
           card,
           isBlocker,
           isSlayer,
-          isSpeedAttacker,
           breakerCount,
           isEvolution,
           isUnblockable,
           isMandatoryAttacker,
-          hasTapAbility: availableTapAbilities.length > 0,
-          powerAttackerBonus: Math.max(card.powerAttackerBonus || 0, sharedSurvivorPA)
+          hasTapAbility: availableTapAbilities.length > 0
         });
 
         const imageSrc = card.imageAssetPath ? `/${card.imageAssetPath}` : card.imageUrl;
@@ -469,20 +467,26 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
                       )}
                       {sick && (
                         <span
-                          className="inline-flex items-center justify-center w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-on-surface-variant"
+                          className="inline-flex items-center justify-center w-[clamp(14px,1.9dvh,18px)] h-[clamp(14px,1.9dvh,18px)] rounded-[3px] bg-dark-surface-container border border-dark-outline-variant/60"
                           title="Summoning sickness"
                           aria-label="Summoning sickness"
                         >
-                          <Moon className="w-3 h-3" />
+                          <img
+                            src="/icons/abilities/sleep_zz.svg"
+                            alt=""
+                            aria-hidden="true"
+                            draggable={false}
+                            className="w-[85%] h-[85%] object-contain select-none pointer-events-none"
+                          />
                         </span>
                       )}
                       {isAttacker && (
                         <span
-                          className="inline-flex items-center justify-center w-5 h-5 rounded bg-dark-primary text-dark-on-primary shadow"
+                          className="inline-flex items-center justify-center w-[clamp(14px,1.9dvh,18px)] h-[clamp(14px,1.9dvh,18px)] rounded-[3px] bg-dark-primary text-dark-on-primary shadow"
                           title="Attacking"
                           aria-label="Attacking"
                         >
-                          <Swords className="w-3 h-3" />
+                          <Swords className="w-[65%] h-[65%]" />
                         </span>
                       )}
                       {isTapped && (
