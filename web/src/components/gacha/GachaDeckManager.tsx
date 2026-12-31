@@ -37,11 +37,11 @@ export const GachaDeckManager: React.FC<Props> = ({ collection }) => {
     accentClass: string
   ) => (
     <section className="flex flex-col min-w-0 flex-1 font-body">
-      <div className="flex items-center gap-2 mb-2">
-        <Sparkles className={`w-4 h-4 ${accentClass}`} />
-        <div>
+      <div className="flex items-start gap-2 mb-2 min-w-0">
+        <Sparkles className={`w-4 h-4 shrink-0 mt-0.5 ${accentClass}`} />
+        <div className="min-w-0">
           <h3 className="font-display font-bold text-sm text-dark-on-surface">{title}</h3>
-          <p className="text-[11px] text-dark-outline tabular-nums">{subtitle}</p>
+          <p className="text-[11px] text-dark-outline tabular-nums break-words">{subtitle}</p>
         </div>
       </div>
       <DeckPanel
@@ -70,7 +70,7 @@ export const GachaDeckManager: React.FC<Props> = ({ collection }) => {
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start min-w-0 px-0 sm:px-2 md:px-6 pb-4">
       {renderPanel(
         'Gacha Decks',
         `Owned: ${Object.keys(ownedCards).filter((id) => ownedCards[id] > 0).length} cards — adds gated to your collection`,
