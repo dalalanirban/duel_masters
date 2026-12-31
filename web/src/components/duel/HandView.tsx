@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Swords, Wand2, Eye } from 'lucide-react';
+import { Sparkles, Swords, Wand2, Eye, X } from 'lucide-react';
 import { m, AnimatePresence } from 'motion/react';
 import type { CardInstance, CreatureInstance, ManaCardInstance, Phase, PlayerId } from '../../engine/types';
 import type { CardDefinition } from '../../types/card';
@@ -26,6 +26,7 @@ interface HandViewProps {
   onSummonCreature?: (cardInstanceId: string) => void;
   onCastSpell?: (cardInstanceId: string) => void;
   onInspectCard?: (card: CardDefinition) => void;
+  onOpenInspector?: (card: CardDefinition) => void;
   onHoverCard?: (card: CardDefinition | null) => void;
 }
 
@@ -47,6 +48,7 @@ export const HandView: React.FC<HandViewProps> = ({
   onSummonCreature,
   onCastSpell,
   onInspectCard,
+  onOpenInspector,
   onHoverCard
 }) => {
   const isOpponent = owner !== localSeat;
@@ -70,7 +72,8 @@ export const HandView: React.FC<HandViewProps> = ({
         data-vfx-id={`hand-${owner}`}
         aria-label={`Opponent hand: ${hand.length} cards`}
         title={`Opponent Hand: ${hand.length} cards`}
-        className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 select-none"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="flex items-center justify-end gap-1 sm:gap-1.5 max-w-full overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0 select-none"
       >
         {hand.slice(0, 10).map((item, idx) => (
           <m.div
@@ -139,7 +142,8 @@ export const HandView: React.FC<HandViewProps> = ({
     >
       <m.div
         layoutScroll
-        className="w-full relative pt-2 pb-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="w-full relative pt-2 pb-1 px-1 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {hand.length === 0 ? (
           <div className="h-[var(--arena-hand-h,clamp(74px,13.4dvh,174px))] flex items-center justify-center text-xs text-dark-on-surface-variant/60 font-arena-mono italic pointer-events-none">
@@ -287,9 +291,9 @@ export const HandView: React.FC<HandViewProps> = ({
         )}
       </m.div>
 
-      {/* Mobile / Touch Tap-to-Select Action Bar */}
+      {/* Mobile / Touch Tap-to-Select Action Bar (always shown when a hand card is tapped so Inspect & status stay reachable) */}
       <AnimatePresence>
-        {selectedItem && (selectedCanPlay || selectedCanCharge) && (
+        {selectedItem && (
           <m.div
             key="hand-selected-action-bar"
             initial={{ opacity: 0, y: 8 }}
@@ -298,15 +302,26 @@ export const HandView: React.FC<HandViewProps> = ({
             transition={{ duration: 0.14 }}
             data-testid="hand-selected-action-bar"
             onClick={(e) => e.stopPropagation()}
-            className="lg:hidden w-full max-w-md mx-auto px-2.5 py-1.5 rounded-md bg-dark-surface-container-low border border-dark-primary/50 shadow-lg flex items-center justify-between gap-2 text-xs z-30"
+            className="lg:hidden w-full max-w-md mx-auto px-2 py-1.5 rounded-md bg-dark-surface-container-low border border-dark-primary/50 shadow-lg flex flex-wrap items-center justify-between gap-1.5 text-xs z-30"
           >
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
               <span className="font-title font-semibold text-dark-on-surface truncate">
                 {selectedItem.card.name}
               </span>
               <span className="font-arena-mono text-[10px] px-1.5 py-0.5 rounded bg-dark-surface-container text-dark-secondary shrink-0 tabular-nums">
                 {getEffectiveManaCost(selectedItem.card, battleZone, opponentBattleZone)}
               </span>
+              {!selectedCanPlay && !selectedCanCharge && (
+                <span className="font-label text-[10px] text-dark-on-surface-variant whitespace-nowrap shrink-0">
+                  {!isPlayerTurn
+                    ? 'Opp turn'
+                    : phase === 'ATTACK'
+                    ? 'Attack phase'
+                    : manaChargedThisTurn
+                    ? 'Need mana'
+                    : ''}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
@@ -317,9 +332,9 @@ export const HandView: React.FC<HandViewProps> = ({
                     if (selectedIsCreature) onSummonCreature?.(selectedItem.instanceId);
                     else if (selectedIsSpell) onCastSpell?.(selectedItem.instanceId);
                   }}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-dark-primary text-dark-on-primary font-label font-semibold text-[11px] cursor-pointer"
+                  className="flex items-center justify-center gap-1 min-h-[40px] px-3 rounded bg-dark-primary text-dark-on-primary font-label font-semibold text-[11px] cursor-pointer"
                 >
-                  {selectedIsCreature ? <Swords className="w-3 h-3" /> : <Wand2 className="w-3 h-3" />}
+                  {selectedIsCreature ? <Swords className="w-3.5 h-3.5" /> : <Wand2 className="w-3.5 h-3.5" />}
                   <span>{selectedIsCreature ? 'Summon' : 'Cast'}</span>
                 </button>
               )}
@@ -331,21 +346,31 @@ export const HandView: React.FC<HandViewProps> = ({
                     onChargeMana?.(selectedItem.instanceId);
                     setSelectedCardId(null);
                   }}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-dark-secondary text-dark-on-secondary font-label font-semibold text-[11px] cursor-pointer"
+                  className="flex items-center justify-center gap-1 min-h-[40px] px-3 rounded bg-dark-secondary text-dark-on-secondary font-label font-semibold text-[11px] cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <Sparkles className="w-3.5 h-3.5" />
                   <span>+1 Mana</span>
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={() => onInspectCard?.(selectedItem.card)}
-                className="p-1.5 rounded bg-dark-surface-container text-dark-primary border border-dark-outline-variant/60 cursor-pointer"
+                onClick={() => (onOpenInspector ?? onInspectCard)?.(selectedItem.card)}
+                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded bg-dark-surface-container text-dark-primary border border-dark-outline-variant/60 cursor-pointer"
                 title="Inspect Card"
                 aria-label="Inspect Card"
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedCardId(null)}
+                className="inline-flex items-center justify-center min-w-[36px] min-h-[40px] rounded bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant/40 cursor-pointer"
+                title="Dismiss"
+                aria-label="Dismiss card actions"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </m.div>
