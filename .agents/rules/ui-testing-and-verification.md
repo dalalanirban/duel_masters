@@ -17,7 +17,7 @@
 No UI feature may be declared done without:
 1. TypeScript typecheck & production build passing (`npm run build --prefix web`).
 2. UI seam contract tests passing (`node --test web/src/components/duel/uiSeamContracts.test.mjs`).
-3. Live browser verification with screenshot evidence across desktop viewports.
+3. Live browser verification with screenshot evidence across desktop (`1280×720`, `1440×900`, `1920×1080`) and mobile (`360×740`, `390×844`, `844×390`) viewports.
 4. When raising or sharing a PR, verify live PR status via `gh pr view` per `pr-workflow-and-status-checks.md`.
 
 ## 3. Mandatory Arena Layout Guardrails
@@ -32,3 +32,7 @@ No UI feature may be declared done without:
   - Keep ALL ability emblems (icon-only fluid `clamp(14px,1.9dvh,18px)` chips sourced from `web/public/icons/abilities/` + dynamic civ-colored `*B` breaker chips, no extra text), state chips (`Tap`, `zZz` via `sleep_zz.svg`, `Atk`, `+N`), civilization dots, and tabular power cleanly **below** the artwork. Only transient combat targeting crosshairs overlay the art.
 - [ ] **Live Visual Verification Gate**:
   - Verify live in the browser: initial turn/coin toss, card hover/click inspection with action buttons, mana charge & right-click non-toggle guard, Battle Zone creature cards with both rows populated, and rail collapse/expand.
+- [ ] **Mobile Browser Guardrails (`360×740`, `390×844`, `844×390`)**:
+  - Zero horizontal page overflow (`AppHeader` + `MobileBottomNav`, Store/Gacha, Explorer, Profile, Auth, PvP Lobby, Duel Arena).
+  - `#battlefield-mat` stays `flex-auto shrink-0 min-h-fit` below `lg` so short landscape never overlaps Player Shields/Mana; portrait shows 5 shields in one scrollable row.
+  - `100dvh` modals with pinned headers/footers, `>= 40–44px` touch targets, `text-base` inputs/selects on `< sm` (no iOS auto-zoom), and `touch-pan-x` hand/mana scrolling.
