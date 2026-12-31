@@ -251,12 +251,12 @@ export const TriggerModal: React.FC<TriggerModalProps> = ({
         </div>
 
         {/* Pinned Action Buttons */}
-        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 border-t border-dark-outline-variant/60 pt-2.5">
+        <div className="shrink-0 flex flex-col gap-2 border-t border-dark-outline-variant/60 pt-2.5">
           <span className="font-body text-[10.5px] text-dark-on-surface-variant">
             Skipping will put this card into your hand.
           </span>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+          <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center sm:justify-end gap-2 w-full">
             <button
               type="button"
               onClick={handleSkip}
