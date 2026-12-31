@@ -37,7 +37,8 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
   className = ''
 }) => {
   const isOpponent = owner !== localSeat;
-  const cardDimensions = 'h-[var(--arena-shield-h,clamp(36px,6.8dvh,86px))] aspect-[5/7]';
+  const cardDimensions =
+    'h-[clamp(38px,5.8dvh,56px)] sm:h-[var(--arena-shield-h,clamp(36px,6.8dvh,86px))] aspect-[5/7] shrink-0';
 
   // Direct Attack target when opponent has 0 unbroken shields
   if (canDirectAttack) {
@@ -71,7 +72,8 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
   return (
     <div
       data-vfx-id={`shields-zone-${owner}`}
-      className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-full select-none ${className}`}
+      style={{ WebkitOverflowScrolling: 'touch' }}
+      className={`flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1 sm:gap-2 max-w-full overflow-x-auto sm:overflow-visible touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden select-none ${className}`}
     >
       {shields.map((shield, index) => {
         const isBroken = shield.isBroken;
@@ -92,7 +94,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
             <div
               key={shield.id || `empty-${index}`}
               data-vfx-id={vfxId}
-              className={`${cardDimensions} rounded border border-dashed border-dark-outline-variant/60 flex items-center justify-center text-dark-on-surface-variant/40`}
+              className={`${cardDimensions} first:ml-auto last:mr-auto rounded border border-dashed border-dark-outline-variant/60 flex items-center justify-center text-dark-on-surface-variant/40`}
               title="Broken shield slot"
               aria-label="Broken shield slot"
             >
@@ -181,7 +183,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
                   ? `Strike Face-up Shield: ${shield.card.name}`
                   : 'Strike Shield'
               }
-              className={`relative overflow-hidden ${cardDimensions} rounded flex items-center justify-center border cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+              className={`relative overflow-hidden ${cardDimensions} first:ml-auto last:mr-auto rounded flex items-center justify-center border cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
                 isSelectedInMulti
                   ? 'border-2 border-dark-error bg-dark-error-container/70 scale-105'
                   : 'border-dark-error/90 bg-dark-surface-container-lowest animate-pulse'
@@ -219,7 +221,7 @@ export const ShieldsView: React.FC<ShieldsViewProps> = ({
               if (isFaceUp) onHoverCard?.(null);
             }}
             title={isFaceUp ? `${shield.card.name} (Face-up Shield)` : 'Intact Shield'}
-            className={`relative overflow-hidden ${cardDimensions} rounded flex items-center justify-center border bg-dark-surface-container-lowest ${
+            className={`relative overflow-hidden ${cardDimensions} first:ml-auto last:mr-auto rounded flex items-center justify-center border bg-dark-surface-container-lowest ${
               isFaceUp ? 'cursor-pointer hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary' : ''
             } ${
               isTargeted

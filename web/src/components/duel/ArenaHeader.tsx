@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  Eye,
   Flag,
+  History,
   LogOut,
   RotateCcw,
   SlidersHorizontal,
@@ -62,6 +64,26 @@ function formatPhaseLabel(phase: Phase, isPlayerTurn: boolean): string {
   }
 }
 
+function formatCompactPhaseLabel(phase: Phase, isPlayerTurn: boolean): string {
+  if (!isPlayerTurn) return 'Opp';
+  switch (phase) {
+    case 'START_OF_TURN':
+      return 'Start';
+    case 'DRAW':
+      return 'Draw';
+    case 'MANA_CHARGE':
+      return 'Mana';
+    case 'MAIN':
+      return 'Main';
+    case 'ATTACK':
+      return 'Attack';
+    case 'END_OF_TURN':
+      return 'End';
+    default:
+      return String(phase).replace(/_/g, ' ');
+  }
+}
+
 export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
   turn,
   phase,
@@ -104,7 +126,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
 
   useEffect(() => {
     if (!isSettingsOpen) return;
-    const handleOutside = (e: MouseEvent) => {
+    const handleOutside = (e: Event) => {
       if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
         setIsSettingsOpen(false);
       }
@@ -115,10 +137,10 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
         setIsSettingsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('pointerdown', handleOutside);
     document.addEventListener('keydown', handleEsc, true);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('keydown', handleEsc, true);
     };
   }, [isSettingsOpen]);
@@ -133,24 +155,25 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
   };
 
   const phaseText = formatPhaseLabel(phase, isPlayerTurn);
+  const compactPhaseText = formatCompactPhaseLabel(phase, isPlayerTurn);
 
   return (
     <header
       onClick={(e) => e.stopPropagation()}
-      className="shrink-0 min-h-[var(--arena-header-h,46px)] bg-dark-surface-container-lowest border-b border-dark-outline-variant/60 px-2.5 sm:px-4 py-1 flex items-center z-40 select-none"
+      className="shrink-0 min-h-[var(--arena-header-h,46px)] bg-dark-surface-container-lowest border-b border-dark-outline-variant/60 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] lg:px-4 py-1 flex items-center z-40 select-none"
     >
-      <div className="w-full flex items-center justify-between gap-2 min-w-0">
+      <div className="w-full flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         {/* Left: Brand & Match Mode Switcher */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-primary-container text-dark-on-primary-container shrink-0">
+            <span className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded bg-dark-primary-container text-dark-on-primary-container shrink-0">
               <Swords className="w-4 h-4" aria-hidden="true" />
             </span>
             <div className="hidden sm:block leading-tight min-w-0">
-              <h1 className="font-headline text-[15px] font-semibold text-dark-on-surface tracking-tight truncate">
+              <h1 className="font-headline text-[14px] lg:text-[15px] font-semibold text-dark-on-surface tracking-tight truncate">
                 Kaijudo Arena
               </h1>
-              <p className="font-body text-[11px] text-dark-on-surface-variant truncate">
+              <p className="hidden lg:block font-body text-[11px] text-dark-on-surface-variant truncate">
                 {formatLabel}
               </p>
             </div>
@@ -212,54 +235,73 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span
             role="status"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-dark-surface-container text-dark-on-surface font-label text-[11px] sm:text-xs font-semibold whitespace-nowrap truncate"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full bg-dark-surface-container text-dark-on-surface font-label text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 isPlayerTurn ? 'bg-dark-primary' : 'bg-dark-secondary animate-pulse'
               }`}
             />
-            <span className="truncate">
+            <span className="sm:hidden">
+              T{turn} &bull; {compactPhaseText}
+            </span>
+            <span className="hidden sm:inline truncate">
               Turn {turn} &bull; {phaseText}
             </span>
+            {isPvpMode && (
+              <span
+                className={`md:hidden w-1.5 h-1.5 rounded-full shrink-0 ${
+                  pvpConnectionStatus === 'connected' ? 'bg-civ-nature' : 'bg-dark-secondary animate-pulse'
+                }`}
+                title={`PvP ${pvpConnectionStatus}`}
+              />
+            )}
           </span>
-          <div className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant/60">
+          <div className="hidden lg:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-dark-surface-container-low border border-dark-outline-variant/60">
             <Timer className="w-3.5 h-3.5 text-dark-on-surface-variant shrink-0" aria-hidden="true" />
             <PlayerClockBadge showIcon={false} className="border-0 bg-transparent px-0 py-0 min-w-[36px] text-dark-on-surface" />
           </div>
         </div>
 
         {/* Right: Utility Controls + Mobile Drawer Shortcuts */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Mobile Inspector & Log Shortcuts */}
           {onOpenMobileInspector && (
             <button
               type="button"
               onClick={onOpenMobileInspector}
-              aria-label="Open Card Inspector"
-              className="lg:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-primary text-[11px] font-label font-semibold cursor-pointer max-w-[90px]"
+              aria-label={inspectedCardName ? `Open Card Inspector (${inspectedCardName})` : 'Open Card Inspector'}
+              title={inspectedCardName || 'Open Card Inspector'}
+              className="lg:hidden relative inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] sm:min-w-0 px-2 sm:px-2.5 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-primary text-[11px] font-label font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer sm:max-w-[96px]"
             >
-              <span className="truncate">{inspectedCardName || 'Inspect'}</span>
+              <Eye className="w-4 h-4 shrink-0 sm:hidden" aria-hidden="true" />
+              {inspectedCardName && (
+                <span className="sm:hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-dark-primary" />
+              )}
+              <span className="hidden sm:inline truncate">{inspectedCardName || 'Inspect'}</span>
             </button>
           )}
           {onOpenMobileLog && (
             <button
               type="button"
               onClick={onOpenMobileLog}
-              aria-label="Open Controls and Duel Log"
-              className="lg:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-secondary text-[11px] font-arena-mono cursor-pointer tabular-nums"
+              aria-label={`Open Controls and Duel Log (${logCount} events)`}
+              title="Open Duel Log & Controls"
+              className="lg:hidden inline-flex items-center justify-center gap-0.5 min-w-[40px] min-h-[40px] px-1.5 sm:px-2 rounded bg-dark-surface-container border border-dark-outline-variant/60 text-dark-secondary text-[11px] font-arena-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer tabular-nums"
             >
-              <span>#{logCount}</span>
+              <History className="w-3.5 h-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+              <span className="sm:hidden text-[10px] leading-none">{logCount}</span>
+              <span className="hidden sm:inline">#{logCount}</span>
             </button>
           )}
 
-          {/* Audio Mute */}
+          {/* Audio Mute (shown directly on sm+ and inside Settings popover on < sm) */}
           <button
             type="button"
             onClick={onToggleAudioMute}
             aria-label={audioMuted ? 'Unmute arena audio' : 'Mute arena audio'}
             title={audioMuted ? 'Unmute Duel Audio' : 'Mute Duel Audio'}
-            className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer ${
+            className={`hidden sm:inline-flex items-center justify-center min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 lg:w-8 lg:h-8 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer ${
               audioMuted
                 ? 'bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest'
                 : 'bg-dark-surface-container text-dark-primary hover:bg-dark-surface-container-highest'
@@ -268,7 +310,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
             {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
 
-          {/* Settings Popover (VFX Lite/Drama, Volume, Restart, PvP on small screens) */}
+          {/* Settings Popover (VFX Lite/Drama, Volume, Audio Mute on < sm, Restart, PvP on small screens) */}
           <div ref={settingsRef} className="relative">
             <button
               type="button"
@@ -277,7 +319,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
               aria-haspopup="menu"
               aria-expanded={isSettingsOpen}
               title="Duel Settings (VFX Mode, Volume, Restart)"
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer ${
+              className={`inline-flex items-center justify-center min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 lg:w-8 lg:h-8 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer ${
                 isSettingsOpen
                   ? 'bg-dark-surface-container-highest text-dark-primary'
                   : 'bg-dark-surface-container text-dark-on-surface hover:bg-dark-surface-container-highest'
@@ -287,7 +329,26 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
             </button>
 
             {isSettingsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-56 p-3 rounded-md bg-dark-surface-container-low border border-dark-outline-variant shadow-2xl z-50 flex flex-col gap-3">
+              <div className="absolute right-0 top-full mt-2 w-64 sm:w-56 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-y-auto custom-scrollbar p-3 rounded-md bg-dark-surface-container-low border border-dark-outline-variant shadow-2xl z-50 flex flex-col gap-3">
+                {/* Mobile Audio Mute Toggle (< sm) */}
+                <button
+                  type="button"
+                  onClick={onToggleAudioMute}
+                  className="sm:hidden w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface font-label text-xs font-semibold cursor-pointer"
+                >
+                  {audioMuted ? (
+                    <>
+                      <VolumeX className="w-4 h-4 text-dark-on-surface-variant" />
+                      <span>Audio Muted (Tap to Unmute)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-4 h-4 text-dark-primary" />
+                      <span>Audio On (Tap to Mute)</span>
+                    </>
+                  )}
+                </button>
+
                 {/* VFX Mode */}
                 <div className="space-y-1.5">
                   <span className="block font-label text-[11px] font-semibold text-dark-on-surface-variant uppercase tracking-wider">
@@ -297,7 +358,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleVisualMode('lite')}
-                      className={`flex items-center justify-center gap-1 py-1 rounded text-[11px] font-label font-semibold cursor-pointer ${
+                      className={`flex items-center justify-center gap-1 min-h-[40px] lg:min-h-0 py-1.5 lg:py-1 rounded text-[11px] font-label font-semibold cursor-pointer ${
                         visualMode === 'lite'
                           ? 'bg-dark-surface-container-high text-dark-primary'
                           : 'text-dark-on-surface-variant hover:text-dark-on-surface'
@@ -310,7 +371,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                       type="button"
                       onClick={() => onToggleVisualMode('drama')}
                       title={supportsWebGL2 ? 'Anime Drama VFX' : 'WebGL2 unavailable; Lite fallback'}
-                      className={`flex items-center justify-center gap-1 py-1 rounded text-[11px] font-label font-semibold cursor-pointer ${
+                      className={`flex items-center justify-center gap-1 min-h-[40px] lg:min-h-0 py-1.5 lg:py-1 rounded text-[11px] font-label font-semibold cursor-pointer ${
                         visualMode === 'drama'
                           ? 'bg-dark-surface-container-high text-dark-secondary'
                           : 'text-dark-on-surface-variant hover:text-dark-on-surface'
@@ -333,17 +394,19 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                         {audioMuted ? 'Muted' : `${Math.round(audioVolume * 100)}%`}
                       </span>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={audioVolume}
-                      onChange={(e) => onAudioVolumeChange(Number(e.target.value))}
-                      aria-label="Duel Audio Volume Slider"
-                      data-testid="audio-volume-slider"
-                      className="w-full h-1.5 accent-[#81D1F0] cursor-pointer bg-dark-surface-container-high rounded-lg"
-                    />
+                    <div className="py-2 lg:py-0">
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={audioVolume}
+                        onChange={(e) => onAudioVolumeChange(Number(e.target.value))}
+                        aria-label="Duel Audio Volume Slider"
+                        data-testid="audio-volume-slider"
+                        className="w-full h-2 lg:h-1.5 accent-[#81D1F0] cursor-pointer bg-dark-surface-container-high rounded-lg"
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -355,7 +418,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                       setIsSettingsOpen(false);
                       onOpenPvpLobby();
                     }}
-                    className="md:hidden w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-primary font-label text-xs font-semibold cursor-pointer"
+                    className="md:hidden w-full min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-primary font-label text-xs font-semibold cursor-pointer"
                   >
                     <User className="w-3.5 h-3.5" />
                     <span>Open 1v1 PvP Lobby</span>
@@ -370,7 +433,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                       setIsSettingsOpen(false);
                       onRestart();
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface font-label text-xs font-semibold cursor-pointer"
+                    className="w-full min-h-[40px] lg:min-h-0 flex items-center justify-center gap-1.5 px-3 py-2 lg:py-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface font-label text-xs font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-dark-secondary" />
                     <span>Restart Match</span>
@@ -390,7 +453,7 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                       setIsSettingsOpen(false);
                       onConcede();
                     }}
-                    className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded border font-label text-xs font-semibold cursor-pointer ${
+                    className={`w-full min-h-[40px] lg:min-h-0 flex items-center justify-center gap-1.5 px-3 py-2 lg:py-1.5 rounded border font-label text-xs font-semibold cursor-pointer ${
                       confirmingConcede
                         ? 'bg-dark-error-container border-dark-error text-dark-on-error-container'
                         : 'bg-dark-surface-container hover:bg-dark-error-container/40 border-dark-outline-variant/60 text-dark-error'
@@ -417,14 +480,14 @@ export const ArenaHeader: React.FC<ArenaHeaderProps> = ({
                     : 'Leave PvP Room'
                   : 'Back to Card Explorer & Deck Builder'
               }
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded border font-label text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-error cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 px-2 lg:px-3 py-1.5 rounded border font-label text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-error cursor-pointer ${
                 confirmingLeavePvp
                   ? 'bg-dark-error-container text-dark-on-error-container border-dark-error'
                   : 'bg-dark-surface-container text-dark-on-surface border-dark-outline-variant/60 hover:bg-dark-error-container hover:text-dark-on-error-container hover:border-dark-error/60'
               }`}
             >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{confirmingLeavePvp ? 'Leave PvP?' : 'Leave'}</span>
+              <LogOut className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
+              <span className="hidden lg:inline">{confirmingLeavePvp ? 'Leave PvP?' : 'Leave'}</span>
             </button>
           )}
         </div>

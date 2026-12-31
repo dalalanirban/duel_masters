@@ -100,7 +100,7 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
             <button
               type="button"
               onClick={onToggleAutoPlay}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-label font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 min-h-[40px] lg:min-h-0 px-2.5 lg:px-2 py-1 rounded text-[11px] font-label font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer ${
                 isAutoPlayOpponent
                   ? 'bg-dark-surface-container-high border-dark-primary/50 text-dark-primary'
                   : 'bg-dark-surface-container border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface'
@@ -123,7 +123,7 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
                 setConfirmingConcede(false);
                 onConcede();
               }}
-              className={`inline-flex items-center gap-1 p-1.5 rounded border text-[11px] font-label font-semibold cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 p-1.5 rounded border text-[11px] font-label font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-error cursor-pointer ${
                 confirmingConcede
                   ? 'bg-dark-error-container border-dark-error text-dark-on-error-container px-2'
                   : 'bg-dark-surface-container hover:bg-dark-error-container text-dark-error border-dark-outline-variant/50'
@@ -138,7 +138,7 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
             <button
               type="button"
               onClick={onRestart}
-              className="p-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface border border-dark-outline-variant/50 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 p-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface border border-dark-outline-variant/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               title="Restart Duel"
               aria-label="Restart Duel"
             >
@@ -150,7 +150,7 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
             <button
               type="button"
               onClick={onLeavePvpRoom ?? onExit}
-              className="p-1.5 rounded bg-dark-surface-container hover:bg-dark-error-container text-dark-on-surface-variant hover:text-dark-on-error-container border border-dark-outline-variant/50 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 p-1.5 rounded bg-dark-surface-container hover:bg-dark-error-container text-dark-on-surface-variant hover:text-dark-on-error-container border border-dark-outline-variant/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-error cursor-pointer"
               title={onLeavePvpRoom ? 'Leave PvP Room' : 'Leave Duel'}
               aria-label={onLeavePvpRoom ? 'Leave PvP Room' : 'Leave Duel'}
             >
@@ -162,7 +162,7 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 p-1.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               aria-label="Close Controls & Log"
             >
               <X className="w-4 h-4" />
@@ -174,7 +174,8 @@ export const DuelLogPane: React.FC<DuelLogPaneProps> = ({
       {/* Scrollable entries */}
       <div
         ref={logContainerRef}
-        className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2 pr-0.5"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar space-y-2 pr-0.5"
         role="log"
         aria-live="polite"
       >
