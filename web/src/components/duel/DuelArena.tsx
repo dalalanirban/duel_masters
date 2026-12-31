@@ -2147,7 +2147,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   {/* ================= UNIFIED BATTLEFIELD MAT ================= */}
                   <div
                     id="battlefield-mat"
-                    className="flex-1 shrink-0 lg:shrink min-h-[104px] lg:min-h-[140px] w-full rounded-md bg-dark-surface-container p-2 sm:p-2.5 border border-dark-outline-variant/40 flex flex-col justify-between gap-2"
+                    className="flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-[140px] w-full rounded-md bg-dark-surface-container p-2 sm:p-2.5 border border-dark-outline-variant/40 flex flex-col justify-between gap-2"
                   >
                     {/* Ephemeral Status & Targeting Banners */}
                     {state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT' && (
@@ -2228,7 +2228,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     )}
 
                     {/* Opponent Creatures Row */}
-                    <div role="region" className="w-full flex-1 min-h-fit lg:min-h-0 flex items-center" aria-label="Opponent creatures">
+                    <div role="region" className="w-full flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-0 flex items-center" aria-label="Opponent creatures">
                       <BattleZoneView
                         battleZone={state.players[remoteSeat].battleZone}
                         opponentBattleZone={state.players[localSeat].battleZone}
@@ -2276,7 +2276,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     </div>
 
                     {/* Player Creatures Row (no permanent controls between rows) */}
-                    <div role="region" className="w-full flex-1 min-h-fit lg:min-h-0 flex items-center" aria-label="Your creatures">
+                    <div role="region" className="w-full flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-0 flex items-center" aria-label="Your creatures">
                       <BattleZoneView
                         battleZone={state.players[localSeat].battleZone}
                         opponentBattleZone={state.players[remoteSeat].battleZone}
@@ -2460,7 +2460,11 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     {/* Hand Dock with Player Identity in Top-Left Background */}
                     <div className="relative px-1 sm:px-2 pt-0.5 pb-0 overflow-hidden">
                       <div
-                        className="pointer-events-none select-none hidden md:flex items-center gap-2 absolute top-1.5 left-1.5 z-0"
+                        className={`pointer-events-none select-none ${
+                          state.players[localSeat].hand.length <= 7
+                            ? 'hidden lg:flex'
+                            : 'hidden 2xl:flex'
+                        } items-center gap-2 absolute top-1.5 left-1.5 z-0`}
                         aria-hidden="true"
                       >
                         <AvatarBadge avatarId={authUser?.avatarId} size="sm" />

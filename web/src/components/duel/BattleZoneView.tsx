@@ -113,7 +113,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
       layoutScroll
       data-vfx-id={`battle-zone-${owner}`}
       style={{ WebkitOverflowScrolling: 'touch' }}
-      className="w-full flex-1 min-h-0 flex items-center justify-start gap-2 sm:gap-3 py-1 px-1 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
+      className="w-full flex-1 lg:min-h-0 flex items-center justify-start gap-2 sm:gap-3 py-1 px-1 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
     >
       {/* Floating targeting alert */}
       {selectedAttackerId && isOpponent && (
