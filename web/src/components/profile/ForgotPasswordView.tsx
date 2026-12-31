@@ -12,7 +12,7 @@ interface ForgotPasswordViewProps {
 const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
+  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-base sm:text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 /**
  * Three-stage forgot-password flow: email → user id + OTP → new password.
@@ -161,7 +161,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
         type="button"
         onClick={handleSubmit}
         disabled={submitting}
-        className="w-full py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+        className="w-full min-h-[44px] py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
       >
         {submitLabel}
       </button>
@@ -170,7 +170,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({ onDone }
         <button
           type="button"
           onClick={startOver}
-          className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
+          className="inline-flex items-center justify-center px-2 py-2 min-h-[40px] sm:min-h-0 sm:py-0 text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
         >
           Start over
         </button>

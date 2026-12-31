@@ -1800,7 +1800,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     target: { type: 'player' }
                   });
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+                className="w-full min-h-[44px] lg:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <span>Direct Attack Opponent</span>
               </button>
@@ -1808,7 +1808,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectAttacker(activeInspectedCreature.instanceId)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+                className="w-full min-h-[44px] lg:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <span>
                   {canTap && canAtk
@@ -1865,7 +1865,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     ? handleCastSpell(handItem.instanceId)
                     : undefined
                 }
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+                className="w-full min-h-[44px] lg:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <span>
                   {isCreature ? 'Summon Creature' : 'Cast Spell'} ({getEffectiveManaCost(handItem.card, state.players[localSeat].battleZone, state.players[remoteSeat].battleZone)} Mana)
@@ -1876,7 +1876,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               <button
                 type="button"
                 onClick={() => handleChargeMana(handItem.instanceId)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-sm font-semibold transition-colors hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+                className="w-full min-h-[44px] lg:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-sm font-semibold transition-colors hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <span>Charge as Mana</span>
               </button>
@@ -1982,14 +1982,14 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             {/* Left 75%: Tabletop Battlefield Mat + Trauma + VFX Stage + Anime Cut-Ins */}
             <div
               ref={stageRootRef}
-              className="relative flex-1 h-full min-w-0 overflow-hidden bg-dark-surface p-1.5 sm:p-2.5 flex flex-col"
+              className="relative flex-1 h-full min-h-0 min-w-0 overflow-hidden bg-dark-surface p-1.5 lg:p-2.5 flex flex-col"
             >
               <TraumaViewport
                 visualMode={visualMode}
                 impulse={activeBeat?.trauma ?? 0}
                 impulseKey={activeBeat?.id ?? null}
                 clearSignal={vfxClearSignal}
-                className="w-full h-full"
+                className="w-full h-full min-h-0 flex-1"
               >
                 <m.div
                   layoutScroll
@@ -1998,11 +1998,12 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   data-webgl-failed={webglFailed ? 'true' : 'false'}
                   data-active-beat={activeBeat?.event.type ?? ''}
                   data-is-presenting={isPresenting ? 'true' : 'false'}
+                  style={{ WebkitOverflowScrolling: 'touch' }}
                   onClick={() => {
                     setInspectedCard(null);
                     setInspectedCreature(null);
                   }}
-                  className="relative w-full h-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 px-2 sm:px-3 pt-2 pb-1 flex flex-col justify-between gap-1.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
+                  className="relative w-full h-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 px-2 sm:px-3 pt-2 pb-1 flex flex-col justify-between gap-1.5 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar"
                 >
                   {/* Fast-Forward Skip Layer during Presentation Beats */}
                   {isPresenting && (
@@ -2135,6 +2136,10 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                       onHoverCard={handleHoverCard}
                       onInspectCard={handleInspectCard}
                       onInspectGraveyardCard={handleModalInspectCard}
+                      onTapDeck={() => {
+                        const count = state.players[remoteSeat].deck.length;
+                        showToast(`Opponent's Deck: ${count} card${count === 1 ? '' : 's'} remaining`);
+                      }}
                       isInspectorCollapsed={isDesktopInspectorCollapsed}
                     />
                   </div>
@@ -2142,7 +2147,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   {/* ================= UNIFIED BATTLEFIELD MAT ================= */}
                   <div
                     id="battlefield-mat"
-                    className="flex-1 min-h-[140px] w-full rounded-md bg-dark-surface-container p-2 sm:p-2.5 border border-dark-outline-variant/40 flex flex-col justify-between gap-2"
+                    className="flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-[140px] w-full rounded-md bg-dark-surface-container p-2 sm:p-2.5 border border-dark-outline-variant/40 flex flex-col justify-between gap-2"
                   >
                     {/* Ephemeral Status & Targeting Banners */}
                     {state.pendingInteraction?.type === 'WAITING_FOR_OPPONENT' && (
@@ -2156,10 +2161,10 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     )}
 
                     {blockerArenaSelection && (
-                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Shield className="w-4 h-4 text-dark-primary animate-pulse shrink-0" />
-                          <span className="font-label font-semibold text-dark-on-primary-container truncate">
+                          <span className="font-label font-semibold text-dark-on-primary-container sm:truncate">
                             Click any highlighted Blocker in your Battle Zone to intercept!
                           </span>
                         </div>
@@ -2171,7 +2176,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDeclareBlock(null)}
-                            className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                            className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                           >
                             <X className="w-3.5 h-3.5" />
                             <span>Pass</span>
@@ -2181,17 +2186,17 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     )}
 
                     {triggerTargetSelection && (
-                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-secondary-container/60 border border-dark-secondary/60 text-xs z-30">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded bg-dark-secondary-container/60 border border-dark-secondary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Zap className="w-4 h-4 text-dark-secondary animate-pulse shrink-0" />
-                          <span className="font-label font-semibold text-dark-on-secondary-container truncate">
+                          <span className="font-label font-semibold text-dark-on-secondary-container sm:truncate">
                             Shield Trigger: Choose target for <strong>{triggerTargetSelection.card.name}</strong>
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleResolveShieldTrigger(triggerTargetSelection.shieldId, false)}
-                          className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                          className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Keep in Hand</span>
@@ -2200,10 +2205,10 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     )}
 
                     {evolutionCandidate && (
-                      <div className="w-full flex items-center justify-between px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded bg-dark-primary-container/60 border border-dark-primary/60 text-xs z-30">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Sparkles className="w-4 h-4 text-dark-primary animate-pulse shrink-0" />
-                          <span className="font-label font-semibold text-dark-on-primary-container truncate">
+                          <span className="font-label font-semibold text-dark-on-primary-container sm:truncate">
                             {evolutionCandidate.isVortex
                               ? evolutionCandidate.selectedBaitIds.length === 0
                                 ? `Vortex Evolution (${evolutionCandidate.card.name}): Click 1st bait creature`
@@ -2214,7 +2219,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                         <button
                           type="button"
                           onClick={() => setEvolutionCandidate(null)}
-                          className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                          className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Cancel</span>
@@ -2223,7 +2228,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     )}
 
                     {/* Opponent Creatures Row */}
-                    <div role="region" className="w-full flex-1 min-h-0 flex items-center" aria-label="Opponent creatures">
+                    <div role="region" className="w-full flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-0 flex items-center" aria-label="Opponent creatures">
                       <BattleZoneView
                         battleZone={state.players[remoteSeat].battleZone}
                         opponentBattleZone={state.players[localSeat].battleZone}
@@ -2271,7 +2276,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     </div>
 
                     {/* Player Creatures Row (no permanent controls between rows) */}
-                    <div role="region" className="w-full flex-1 min-h-0 flex items-center" aria-label="Your creatures">
+                    <div role="region" className="w-full flex-auto shrink-0 min-h-fit lg:flex-1 lg:shrink lg:min-h-0 flex items-center" aria-label="Your creatures">
                       <BattleZoneView
                         battleZone={state.players[localSeat].battleZone}
                         opponentBattleZone={state.players[remoteSeat].battleZone}
@@ -2386,7 +2391,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                             type="button"
                             disabled={!manaPaymentValidation.valid}
                             onClick={handleConfirmManaPayment}
-                            className={`px-3 py-1 rounded font-label font-semibold text-xs flex items-center gap-1 ${
+                            className={`min-h-[40px] lg:min-h-0 px-3.5 lg:px-3 py-2 lg:py-1 rounded font-label font-semibold text-xs flex items-center gap-1 ${
                               manaPaymentValidation.valid
                                 ? 'bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90'
                                 : 'bg-dark-surface-container text-dark-on-surface-variant opacity-70 cursor-not-allowed'
@@ -2398,7 +2403,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                           <button
                             type="button"
                             onClick={() => setManaPaymentCandidate(null)}
-                            className="px-2.5 py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-xs cursor-pointer"
+                            className="min-h-[40px] lg:min-h-0 px-3 lg:px-2.5 py-2 lg:py-1 rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-xs cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -2439,6 +2444,10 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                       onHoverCard={handleHoverCard}
                       onInspectCard={handleInspectCard}
                       onInspectGraveyardCard={handleModalInspectCard}
+                      onTapDeck={() => {
+                        const count = state.players[localSeat].deck.length;
+                        showToast(`Your Deck: ${count} card${count === 1 ? '' : 's'} remaining`);
+                      }}
                       isInspectorCollapsed={isDesktopInspectorCollapsed}
                     />
 
@@ -2451,7 +2460,11 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     {/* Hand Dock with Player Identity in Top-Left Background */}
                     <div className="relative px-1 sm:px-2 pt-0.5 pb-0 overflow-hidden">
                       <div
-                        className="pointer-events-none select-none hidden md:flex items-center gap-2 absolute top-1.5 left-1.5 z-0"
+                        className={`pointer-events-none select-none ${
+                          state.players[localSeat].hand.length <= 7
+                            ? 'hidden lg:flex'
+                            : 'hidden 2xl:flex'
+                        } items-center gap-2 absolute top-1.5 left-1.5 z-0`}
                         aria-hidden="true"
                       >
                         <AvatarBadge avatarId={authUser?.avatarId} size="sm" />
@@ -2493,6 +2506,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                           onCastSpell={handleCastSpell}
                           onHoverCard={handleHoverCard}
                           onInspectCard={handleInspectCard}
+                          onOpenInspector={handleModalInspectCard}
                         />
                       </div>
                     </div>
@@ -2549,60 +2563,71 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           {/* Mobile / Tablet Bottom Turn Controls Bar (< 1024px) */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`lg:hidden shrink-0 bg-dark-surface-container-lowest border-t border-dark-outline-variant/60 px-2.5 py-2 flex items-center justify-between gap-2 ${
+            className={`lg:hidden shrink-0 bg-dark-surface-container-lowest border-t border-dark-outline-variant/60 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1 z-30 ${
               isInterruptLocked ? 'pointer-events-none opacity-45' : ''
             }`}
           >
+            {isPlayerTurn && hasMandatoryAttackers(state, localSeat) && (
+              <div className="flex items-center justify-center">
+                <span className="px-2 py-0.5 rounded bg-dark-error-container/70 border border-dark-error/40 text-dark-error text-[10px] font-label font-semibold">
+                  Must Attack this turn
+                </span>
+              </div>
+            )}
             {isPlayerTurn ? (
               <div className="w-full grid grid-cols-2 gap-2">
                 {canDirectAttack ? (
                   <button
                     type="button"
                     onClick={handleDirectAttack}
-                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer animate-pulse"
                   >
-                    Direct Attack
+                    <Zap className="w-4 h-4 shrink-0" />
+                    <span>Direct Attack</span>
                   </button>
                 ) : state.phase === 'MANA_CHARGE' ? (
                   <button
                     type="button"
                     onClick={handlePassPhase}
-                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
                   >
-                    Main Phase
+                    <span>Main Phase</span>
                   </button>
                 ) : state.phase === 'MAIN' ? (
                   <button
                     type="button"
                     onClick={handlePassPhase}
-                    className="py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
                   >
-                    Attack
+                    <Swords className="w-4 h-4 shrink-0" />
+                    <span>Attack</span>
                   </button>
                 ) : (
-                  <div className="py-2 rounded bg-dark-surface-container text-center font-arena-mono text-xs text-dark-on-surface-variant">
+                  <div className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-surface-container text-center font-arena-mono text-xs text-dark-on-surface-variant">
                     {state.phase.replace(/_/g, ' ')}
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={handleEndTurn}
-                  className="py-2 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold cursor-pointer"
                 >
-                  End Turn
+                  <span>End Turn</span>
                 </button>
               </div>
             ) : !isAutoPlayOpponent && !transport && state.seatControl?.[remoteSeat] !== 'human' ? (
               <button
                 type="button"
                 onClick={triggerAiStep}
-                className="w-full py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold cursor-pointer"
               >
-                Play AI Move
+                <Bot className="w-4 h-4 shrink-0" />
+                <span>Play AI Move</span>
               </button>
             ) : (
-              <div className="w-full py-1.5 text-center font-label text-xs text-dark-on-surface-variant">
-                Opponent Turn...
+              <div className="w-full min-h-[38px] flex items-center justify-center gap-2 font-label text-xs text-dark-on-surface-variant">
+                <Bot className="w-4 h-4 text-dark-secondary animate-pulse shrink-0" />
+                <span>Opponent Turn...</span>
               </div>
             )}
           </div>
@@ -2616,78 +2641,121 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               }`}
               onClick={() => setActiveDrawer('none')}
             >
-              {activeDrawer === 'inspector' && (
-                <div className="h-full flex ml-auto" onClick={(e) => e.stopPropagation()}>
-                  <CardInspectorPane
-                    className="w-80 max-w-[90vw] shrink-0 h-full shadow-2xl"
-                    inspectedCard={hoveredCard || inspectedCard}
-                    inspectedCreature={activeInspectedCreature}
-                    gameState={state}
-                    livePower={liveInspectedPower}
-                    friendlyBattleZone={state.players[localSeat].battleZone}
-                    turn={state.turn}
-                    activePlayer={state.activePlayer}
-                    localSeat={localSeat}
-                    phase={state.phase}
-                    opponentDeck={selectedOpponentDeck}
-                    availableOpponentDecks={availableOpponentDecks}
-                    isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
-                    onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
-                    actionButtons={inspectorActions}
-                    pvpInspectorMeta={
-                      pvpMeta
-                        ? {
-                            roomCode: pvpMeta.roomCode,
-                            opponentDisplayName: pvpMeta.opponentDisplayName,
-                            opponentDeckName: pvpMeta.opponentDeckName,
-                            connectionStatus: pvpMeta.connectionStatus
-                          }
-                        : undefined
-                    }
-                    onClose={() => setActiveDrawer('none')}
-                  />
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="h-[100dvh] max-h-[100dvh] w-[min(22rem,92vw)] ml-auto flex flex-col bg-dark-surface-container-low border-l border-dark-outline-variant/60 shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)]"
+              >
+                {/* Shared Mobile Drawer Header: Tab Switcher + Close */}
+                <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-2 border-b border-dark-outline-variant/40 bg-dark-surface-container-lowest/80">
+                  <div role="tablist" aria-label="Arena drawer panels" className="flex-1 flex items-center gap-1 p-0.5 rounded-md bg-dark-surface-container">
+                    <button
+                      role="tab"
+                      type="button"
+                      aria-selected={activeDrawer === 'inspector'}
+                      onClick={() => setActiveDrawer('inspector')}
+                      className={`flex-1 min-h-[40px] px-2 rounded font-label text-xs font-semibold transition-colors cursor-pointer ${
+                        activeDrawer === 'inspector'
+                          ? 'bg-dark-surface-container-high text-dark-primary shadow-sm'
+                          : 'text-dark-on-surface-variant'
+                      }`}
+                    >
+                      Inspector
+                    </button>
+                    <button
+                      role="tab"
+                      type="button"
+                      aria-selected={activeDrawer === 'controls'}
+                      onClick={() => setActiveDrawer('controls')}
+                      className={`flex-1 min-h-[40px] px-2 rounded font-label text-xs font-semibold transition-colors cursor-pointer ${
+                        activeDrawer === 'controls'
+                          ? 'bg-dark-surface-container-high text-dark-secondary shadow-sm'
+                          : 'text-dark-on-surface-variant'
+                      }`}
+                    >
+                      Duel Log ({state.actionLog.length})
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer('none')}
+                    aria-label={activeDrawer === 'inspector' ? 'Close Card Inspector' : 'Close Controls & Log'}
+                    className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-md bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-              )}
 
-              {activeDrawer === 'controls' && (
-                <div className="h-full flex ml-auto" onClick={(e) => e.stopPropagation()}>
-                  <DuelLogPane
-                    className="w-80 max-w-[90vw] shrink-0 h-full shadow-2xl"
-                    actionLog={state.actionLog}
-                    activePlayer={state.activePlayer}
-                    phase={state.phase}
-                    isAutoPlayOpponent={isAutoPlayOpponent}
-                    onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
-                    onRestart={() => {
-                      handleRestart();
-                      setActiveDrawer('none');
-                    }}
-                    onConcede={
-                      pvpMeta
-                        ? () => {
-                            pvpMeta.onConcede();
-                            setActiveDrawer('none');
-                          }
-                        : undefined
-                    }
-                    onLeavePvpRoom={
-                      pvpMeta
-                        ? () => {
-                            pvpMeta.onLeaveRoom();
-                            setActiveDrawer('none');
-                          }
-                        : undefined
-                    }
-                    onExit={onNavigateToBuilder}
-                    onInspectCard={(c) => {
-                      handleInspectCard(c);
-                      setActiveDrawer('inspector');
-                    }}
-                    onHoverCard={handleHoverCard}
-                    onClose={() => setActiveDrawer('none')}
-                  />
+                {/* Drawer Body */}
+                <div className="flex-1 min-h-0 flex flex-col p-2.5 overflow-hidden">
+                  {activeDrawer === 'inspector' ? (
+                    <CardInspectorPane
+                      embedded={true}
+                      className="flex-1 min-h-0"
+                      inspectedCard={hoveredCard || inspectedCard}
+                      inspectedCreature={activeInspectedCreature}
+                      gameState={state}
+                      livePower={liveInspectedPower}
+                      friendlyBattleZone={state.players[localSeat].battleZone}
+                      turn={state.turn}
+                      activePlayer={state.activePlayer}
+                      localSeat={localSeat}
+                      phase={state.phase}
+                      opponentDeck={selectedOpponentDeck}
+                      availableOpponentDecks={availableOpponentDecks}
+                      isRandomOpponentDeck={opponentDeckSelectionMode === 'random'}
+                      onSelectOpponentDeck={transport ? undefined : handleSelectOpponentDeck}
+                      actionButtons={inspectorActions}
+                      pvpInspectorMeta={
+                        pvpMeta
+                          ? {
+                              roomCode: pvpMeta.roomCode,
+                              opponentDisplayName: pvpMeta.opponentDisplayName,
+                              opponentDeckName: pvpMeta.opponentDeckName,
+                              connectionStatus: pvpMeta.connectionStatus
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <DuelLogPane
+                      embedded={true}
+                      isActive={activeDrawer === 'controls'}
+                      className="flex-1 min-h-0"
+                      actionLog={state.actionLog}
+                      activePlayer={state.activePlayer}
+                      phase={state.phase}
+                      isAutoPlayOpponent={isAutoPlayOpponent}
+                      onToggleAutoPlay={() => setIsAutoPlayOpponent(!isAutoPlayOpponent)}
+                      onRestart={() => {
+                        handleRestart();
+                        setActiveDrawer('none');
+                      }}
+                      onConcede={
+                        pvpMeta
+                          ? () => {
+                              pvpMeta.onConcede();
+                              setActiveDrawer('none');
+                            }
+                          : undefined
+                      }
+                      onLeavePvpRoom={
+                        pvpMeta
+                          ? () => {
+                              pvpMeta.onLeaveRoom();
+                              setActiveDrawer('none');
+                            }
+                          : undefined
+                      }
+                      onExit={onNavigateToBuilder}
+                      onInspectCard={(c) => {
+                        handleInspectCard(c);
+                        setActiveDrawer('inspector');
+                      }}
+                      onHoverCard={handleHoverCard}
+                    />
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           )}
 
@@ -2742,7 +2810,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         >
           <div
             data-testid="finished-board-bar"
-            className="pointer-events-auto px-4 py-2 rounded-lg bg-dark-surface-container-low/95 border border-dark-primary/60 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md"
+            className="pointer-events-auto max-h-[42dvh] overflow-y-auto px-3 sm:px-4 py-2 rounded-lg bg-dark-surface-container-low/95 border border-dark-primary/60 shadow-2xl flex flex-wrap items-center justify-center gap-2 backdrop-blur-md"
           >
             <span className="text-xs font-headline font-semibold text-dark-primary flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5" />
@@ -2751,7 +2819,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             <button
               type="button"
               onClick={() => setInspectingFinishedBoard(false)}
-              className="px-3 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
+              className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
             >
               Back to Summary
             </button>
@@ -2759,7 +2827,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToMatchHistory}
-                className="px-3 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-primary text-xs font-label font-semibold border border-dark-outline-variant flex items-center gap-1 cursor-pointer"
+                className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-primary text-xs font-label font-semibold border border-dark-outline-variant flex items-center gap-1 cursor-pointer"
               >
                 <History className="w-3.5 h-3.5" />
                 Match History
@@ -2768,7 +2836,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             <button
               type="button"
               onClick={pvpMeta ? pvpMeta.onRematch : handleRestart}
-              className="px-3 py-1 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
+              className="min-h-[38px] lg:min-h-0 px-3 py-1.5 lg:py-1 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {pvpMeta ? 'Rematch' : 'Play Again'}
@@ -2785,7 +2853,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           aria-labelledby="deck-change-prompt-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-dark-surface-container-lowest/85 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-md rounded-lg border border-dark-secondary/50 bg-dark-surface-container-low p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-lg border border-dark-secondary/50 bg-dark-surface-container-low p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-md bg-dark-secondary-container/40 border border-dark-secondary/40 text-dark-secondary shrink-0">
                 <Layers className="w-5 h-5" />
@@ -2807,7 +2875,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   dismissedDeckFpRef.current = deckChangePrompt.fingerprint;
                   setDeckChangePrompt(null);
                 }}
-                className="w-full sm:w-1/2 py-2.5 px-3 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
+                className="w-full sm:w-1/2 min-h-[44px] lg:min-h-0 py-2.5 px-3 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
               >
                 Continue Current Match
               </button>
@@ -2835,7 +2903,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   });
                   startNewCoinToss();
                 }}
-                className="w-full sm:w-1/2 py-2.5 px-3 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold cursor-pointer hover:opacity-90"
+                className="w-full sm:w-1/2 min-h-[44px] lg:min-h-0 py-2.5 px-3 rounded bg-dark-primary text-dark-on-primary text-xs font-label font-semibold cursor-pointer hover:opacity-90"
               >
                 Restart with New Deck
               </button>
@@ -2846,13 +2914,13 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
 
       {spellCandidate && spellCandidate.maxTargets > 1 && (
         <div
-          className={`fixed bottom-40 lg:bottom-36 left-0 ${
+          className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.75rem))] sm:bottom-20 lg:bottom-36 left-0 ${
             isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
           } z-40 flex justify-center px-3 pointer-events-none`}
         >
           <div
             data-testid="multi-spell-target-bar"
-            className="pointer-events-auto px-4 py-2.5 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-3 backdrop-blur-md"
+            className="pointer-events-auto max-h-[42dvh] overflow-y-auto px-3.5 sm:px-4 py-2.5 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 backdrop-blur-md"
           >
             <span className="font-body text-xs font-medium text-dark-on-surface">
               {spellCandidate.card.name}: Selected {spellCandidate.selectedTargetIds.length} / {spellCandidate.maxTargets}
@@ -2870,7 +2938,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   targets: cand.selectedTargetIds
                 });
               }}
-              className={`px-3 py-1 rounded text-xs font-label font-semibold ${
+              className={`min-h-[40px] lg:min-h-0 px-3.5 lg:px-3 py-2 lg:py-1 rounded text-xs font-label font-semibold ${
                 spellCandidate.selectedTargetIds.length >= spellCandidate.minTargets
                   ? 'bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90'
                   : 'bg-dark-surface-container text-dark-on-surface-variant opacity-60 cursor-not-allowed'
@@ -2881,7 +2949,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             <button
               type="button"
               onClick={() => setSpellCandidate(null)}
-              className="px-2.5 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant text-xs font-label cursor-pointer"
+              className="min-h-[40px] lg:min-h-0 px-3 lg:px-2.5 py-2 lg:py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant text-xs font-label cursor-pointer"
             >
               Cancel
             </button>
@@ -2917,13 +2985,13 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         );
         return (
           <div
-            className={`fixed bottom-40 lg:bottom-36 left-0 ${
+            className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.75rem))] sm:bottom-20 lg:bottom-36 left-0 ${
               isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
             } z-40 flex justify-center px-3 pointer-events-none`}
           >
             <div
               data-testid="tap-choice-bar"
-              className="pointer-events-auto px-4 py-3 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-2.5 backdrop-blur-md"
+              className="pointer-events-auto max-h-[42dvh] overflow-y-auto px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-lg bg-dark-surface-container-low/95 border border-civ-darkness/70 shadow-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 backdrop-blur-md"
             >
               <span className="text-xs font-headline font-semibold text-dark-on-surface">
                 {tapChoiceCreature.card.name}:
@@ -2937,7 +3005,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                   setSelectedShieldIndices([]);
                   showToast('Select an opponent shield or creature target to attack!');
                 }}
-                className={`px-3.5 py-1.5 rounded text-xs font-label font-semibold transition-colors ${
+                className={`min-h-[40px] lg:min-h-0 px-3.5 py-2 lg:py-1.5 rounded text-xs font-label font-semibold transition-colors ${
                   canAttackWithChoice
                     ? 'bg-dark-secondary text-dark-on-secondary cursor-pointer hover:opacity-90'
                     : 'bg-dark-surface-container text-dark-on-surface-variant border border-dark-outline-variant/50 opacity-60 cursor-not-allowed'
@@ -2960,7 +3028,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                     });
                   }}
                   title={opt.description}
-                  className="px-3.5 py-1.5 rounded text-xs font-label font-semibold bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90"
+                  className="min-h-[40px] lg:min-h-0 px-3.5 py-2 lg:py-1.5 rounded text-xs font-label font-semibold bg-dark-primary text-dark-on-primary cursor-pointer hover:opacity-90"
                 >
                   {opt.label}
                 </button>
@@ -2968,7 +3036,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
               <button
                 type="button"
                 onClick={() => setTapChoiceCreatureId(null)}
-                className="px-2.5 py-1.5 rounded text-xs font-label text-dark-on-surface bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant cursor-pointer"
+                className="min-h-[40px] lg:min-h-0 px-3 lg:px-2.5 py-2 lg:py-1.5 rounded text-xs font-label text-dark-on-surface bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant cursor-pointer"
               >
                 Cancel
               </button>
@@ -3024,18 +3092,18 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
         state.pendingInteraction.player === localSeat &&
         state.pendingInteraction.minTargets === 0 && (
           <div
-            className={`fixed bottom-40 lg:bottom-36 left-0 ${
+            className={`fixed bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.75rem))] sm:bottom-20 lg:bottom-36 left-0 ${
               isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
             } z-40 flex justify-center px-3 pointer-events-none`}
           >
-            <div className="pointer-events-auto flex items-center gap-2.5 bg-dark-surface-container-low/95 border border-dark-secondary/60 rounded-lg px-4 py-2 shadow-2xl backdrop-blur-md">
+            <div className="pointer-events-auto max-h-[42dvh] overflow-y-auto flex flex-wrap items-center justify-center gap-2.5 bg-dark-surface-container-low/95 border border-dark-secondary/60 rounded-lg px-4 py-2 shadow-2xl backdrop-blur-md">
               <span className="text-xs text-dark-secondary font-body font-medium">
                 {state.pendingInteraction.prompt}
               </span>
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'SELECT_TARGETS', player: localSeat, selectedIds: [] })}
-                className="px-2.5 py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
+                className="min-h-[40px] lg:min-h-0 px-3 lg:px-2.5 py-1.5 lg:py-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface text-xs font-label font-semibold border border-dark-outline-variant cursor-pointer"
               >
                 Skip Ability
               </button>
@@ -3051,7 +3119,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
           aria-labelledby="illegal-deck-dialog-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-dark-surface-container-lowest/90 backdrop-blur-md p-4"
         >
-          <div className="w-full max-w-md rounded-lg border border-dark-error/40 bg-dark-surface-container-low p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-lg border border-dark-error/40 bg-dark-surface-container-low p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-md bg-dark-error-container/50 border border-dark-error/40 text-dark-error shrink-0">
                 <AlertTriangle className="w-5 h-5" />
@@ -3100,7 +3168,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToBuilder}
-                  className="flex-1 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold shadow-sm hover:opacity-90 cursor-pointer"
+                  className="flex-1 min-h-[44px] lg:min-h-0 px-4 py-2.5 rounded bg-dark-primary text-dark-on-primary font-label text-xs font-semibold shadow-sm hover:opacity-90 cursor-pointer"
                 >
                   Fix in Deck Builder
                 </button>
@@ -3109,7 +3177,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleUsePresetFallback}
-                  className="flex-1 px-4 py-2.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-xs font-semibold cursor-pointer"
+                  className="flex-1 min-h-[44px] lg:min-h-0 px-4 py-2.5 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-xs font-semibold cursor-pointer"
                 >
                   Use Preset: {fallbackPresetDeck.name}
                 </button>
@@ -3125,7 +3193,7 @@ const DuelArenaCore: React.FC<DuelArenaProps> = ({
             isDesktopInspectorCollapsed ? 'right-0 lg:right-10' : 'right-0 lg:right-[clamp(260px,22vw,420px)]'
           } z-50 flex justify-center px-3 pointer-events-none`}
         >
-          <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-surface-container-lowest/95 text-dark-secondary border border-dark-secondary/70 font-label font-semibold text-xs shadow-2xl backdrop-blur-sm animate-fade-in">
+          <div className="max-w-[calc(100vw-24px)] flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-surface-container-lowest/95 text-dark-secondary border border-dark-secondary/70 font-label font-semibold text-xs text-center shadow-2xl backdrop-blur-sm animate-fade-in">
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>{toastMessage}</span>
           </div>

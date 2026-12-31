@@ -183,7 +183,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface cursor-pointer"
+            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-md bg-dark-surface-container hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
             aria-label="Close Card Inspector"
           >
             <X className="w-4 h-4" />
@@ -230,7 +230,7 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
                     ? `Random (${opponentDeck?.name || 'Auto'})`
                     : opponentDeck?.name
                 }
-                className="w-full min-w-0 bg-dark-surface-container-lowest text-dark-on-surface border border-dark-outline-variant/60 rounded pl-2 pr-5 py-1 text-[10.5px] font-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
+                className="w-full min-w-0 min-h-[44px] sm:min-h-0 bg-dark-surface-container-lowest text-dark-on-surface border border-dark-outline-variant/60 rounded pl-2 pr-6 py-2 sm:py-1 text-base sm:text-[10.5px] font-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
               >
                 <option value={RANDOM_AI_DECK_OPTION_VALUE}>
                   Auto: {opponentDeck?.name || 'Random'}
@@ -246,111 +246,116 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
         </div>
       )}
 
-      {/* Main Stitch Elevated Card */}
+      {/* Main Stitch Elevated Card (scrollable body + sticky action footer) */}
       {inspectedCard ? (
-        <article className="flex-1 min-h-0 rounded-md bg-dark-surface-container-low p-[clamp(10px,1.2vw,16px)] shadow-md border border-dark-outline-variant/50 flex flex-col gap-[clamp(6px,1.1dvh,12px)] overflow-y-auto custom-scrollbar">
-          {/* Header: Name + Race/Civ + Cost Orb */}
-          <header className="flex items-start justify-between gap-2 shrink-0">
-            <div className="min-w-0">
-              <h2
-                className="font-headline text-[17px] font-semibold text-dark-on-surface leading-snug break-words"
-                title={inspectedCard.name}
+        <article className="flex-1 min-h-0 rounded-md bg-dark-surface-container-low shadow-md border border-dark-outline-variant/50 flex flex-col overflow-hidden">
+          <div
+            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-[clamp(10px,1.2vw,16px)] flex flex-col gap-[clamp(6px,1.1dvh,12px)]"
+          >
+            {/* Header: Name + Race/Civ + Cost Orb */}
+            <header className="flex items-start justify-between gap-2 shrink-0">
+              <div className="min-w-0">
+                <h2
+                  className="font-headline text-[17px] font-semibold text-dark-on-surface leading-snug break-words"
+                  title={inspectedCard.name}
+                >
+                  {inspectedCard.name}
+                </h2>
+                <p className="font-body text-xs text-dark-on-surface-variant truncate">
+                  {inspectedCard.races && inspectedCard.races.length > 0
+                    ? `${inspectedCard.races.join(' / ')} • ${inspectedCard.civilizations.join('/')}`
+                    : `${inspectedCard.type} • ${inspectedCard.civilizations.join('/')}`}
+                </p>
+              </div>
+              <span
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-dark-secondary text-dark-on-secondary font-arena-mono text-sm font-semibold tabular-nums shrink-0"
+                title={`Mana Cost ${inspectedCard.manaCost}`}
               >
-                {inspectedCard.name}
-              </h2>
-              <p className="font-body text-xs text-dark-on-surface-variant truncate">
-                {inspectedCard.races && inspectedCard.races.length > 0
-                  ? `${inspectedCard.races.join(' / ')} • ${inspectedCard.civilizations.join('/')}`
-                  : `${inspectedCard.type} • ${inspectedCard.civilizations.join('/')}`}
-              </p>
+                {inspectedCard.manaCost}
+              </span>
+            </header>
+
+            {/* Artwork — scales fluidly with available rail height */}
+            <div className="h-[clamp(140px,34dvh,320px)] lg:h-auto lg:flex-1 lg:min-h-[110px] lg:max-h-[52%] shrink-0 lg:shrink w-full rounded overflow-hidden bg-dark-surface-container flex items-center justify-center">
+              <img
+                src={imageSrc || ''}
+                alt={inspectedCard.name}
+                className="w-full h-full object-contain bg-dark-surface-container-lowest"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  if (inspectedCard.imageUrl && target.src !== inspectedCard.imageUrl) {
+                    target.src = inspectedCard.imageUrl;
+                  }
+                }}
+              />
             </div>
-            <span
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-dark-secondary text-dark-on-secondary font-arena-mono text-sm font-semibold tabular-nums shrink-0"
-              title={`Mana Cost ${inspectedCard.manaCost}`}
-            >
-              {inspectedCard.manaCost}
-            </span>
-          </header>
 
-          {/* Artwork — scales fluidly with available rail height */}
-          <div className="flex-1 min-h-[110px] max-h-[52%] w-full rounded overflow-hidden bg-dark-surface-container flex items-center justify-center">
-            <img
-              src={imageSrc || ''}
-              alt={inspectedCard.name}
-              className="w-full h-full object-contain bg-dark-surface-container-lowest"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                if (inspectedCard.imageUrl && target.src !== inspectedCard.imageUrl) {
-                  target.src = inspectedCard.imageUrl;
-                }
-              }}
-            />
-          </div>
+            {/* Power / Type Row */}
+            <div className="shrink-0 flex items-center justify-between gap-2 py-1.5 border-y border-dark-outline-variant/40">
+              <span className="font-label text-xs font-semibold text-dark-on-surface-variant">
+                {inspectedCard.power !== null ? 'Power' : 'Type'}
+              </span>
+              {displayPower !== null ? (
+                <span className="font-arena-mono text-sm text-dark-on-surface tabular-nums">
+                  {displayPower}
+                  {effectivePABonus > 0 ? '+' : ''}
+                  {powerDelta !== 0 && (
+                    <span
+                      className={`ml-1 text-xs ${
+                        powerDelta > 0 ? 'text-emerald-400' : 'text-dark-error'
+                      }`}
+                    >
+                      ({powerDelta > 0 ? `+${powerDelta}` : powerDelta})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="font-label text-xs font-semibold text-dark-on-surface">
+                  Spell
+                </span>
+              )}
+            </div>
 
-          {/* Power / Type Row */}
-          <div className="shrink-0 flex items-center justify-between gap-2 py-1.5 border-y border-dark-outline-variant/40">
-            <span className="font-label text-xs font-semibold text-dark-on-surface-variant">
-              {inspectedCard.power !== null ? 'Power' : 'Type'}
-            </span>
-            {displayPower !== null ? (
-              <span className="font-arena-mono text-sm text-dark-on-surface tabular-nums">
-                {displayPower}
-                {effectivePABonus > 0 ? '+' : ''}
-                {powerDelta !== 0 && (
-                  <span
-                    className={`ml-1 text-xs ${
-                      powerDelta > 0 ? 'text-emerald-400' : 'text-dark-error'
-                    }`}
-                  >
-                    ({powerDelta > 0 ? `+${powerDelta}` : powerDelta})
-                  </span>
-                )}
-              </span>
-            ) : (
-              <span className="font-label text-xs font-semibold text-dark-on-surface">
-                Spell
-              </span>
+            {/* Evolution Bait Hint */}
+            {isEvolution && evoRequirement && (
+              <p className="shrink-0 font-body text-xs text-dark-secondary">
+                Evolution: {evoRequirement}
+              </p>
+            )}
+
+            {/* Rules Text */}
+            <div className="font-body text-[13px] text-dark-on-surface leading-relaxed space-y-1.5">
+              {inspectedCard.rulesText ? (
+                inspectedCard.rulesText
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .filter(Boolean)
+                  .map((line, idx) => (
+                    <p key={idx} className="break-words">
+                      {line.replace(/^[■•\-]\s*/, '')}
+                    </p>
+                  ))
+              ) : (
+                <p className="text-dark-on-surface-variant italic text-xs">
+                  No abilities (vanilla creature).
+                </p>
+              )}
+            </div>
+
+            {/* Official Ability Badges (Icon + Label Pills inside Inspector) */}
+            {badges.length > 0 && (
+              <div className="shrink-0 flex flex-wrap items-center gap-1.5 pt-0.5">
+                {badges.map((badge) => (
+                  <AbilityBadgeChip key={badge.key} badge={badge} variant="pill" />
+                ))}
+              </div>
             )}
           </div>
 
-          {/* Evolution Bait Hint */}
-          {isEvolution && evoRequirement && (
-            <p className="shrink-0 font-body text-xs text-dark-secondary">
-              Evolution: {evoRequirement}
-            </p>
-          )}
-
-          {/* Rules Text */}
-          <div className="font-body text-[13px] text-dark-on-surface leading-relaxed space-y-1.5">
-            {inspectedCard.rulesText ? (
-              inspectedCard.rulesText
-                .split('\n')
-                .map((l) => l.trim())
-                .filter(Boolean)
-                .map((line, idx) => (
-                  <p key={idx} className="break-words">
-                    {line.replace(/^[■•\-]\s*/, '')}
-                  </p>
-                ))
-            ) : (
-              <p className="text-dark-on-surface-variant italic text-xs">
-                No abilities (vanilla creature).
-              </p>
-            )}
-          </div>
-
-          {/* Official Ability Badges (Icon + Label Pills inside Inspector) */}
-          {badges.length > 0 && (
-            <div className="shrink-0 flex flex-wrap items-center gap-1.5 pt-0.5">
-              {badges.map((badge) => (
-                <AbilityBadgeChip key={badge.key} badge={badge} variant="pill" />
-              ))}
-            </div>
-          )}
-
-          {/* Optional Contextual Action Buttons */}
+          {/* Sticky Contextual Action Footer (always reachable without scrolling rules text) */}
           {actionButtons && (
-            <footer className="shrink-0 flex flex-col gap-2 pt-2 mt-auto">
+            <footer className="shrink-0 flex flex-col gap-2 px-[clamp(10px,1.2vw,16px)] py-2.5 border-t border-dark-outline-variant/40 bg-dark-surface-container-low">
               {actionButtons}
             </footer>
           )}
@@ -364,7 +369,12 @@ export const CardInspectorPane: React.FC<CardInspectorPaneProps> = ({
             Card Inspector
           </h2>
           <p className="font-body text-xs text-dark-on-surface-variant max-w-[200px] leading-relaxed">
-            Hover or click any card on the battlefield, hand, or log to inspect details.
+            <span className="lg:hidden">
+              Tap any card on the battlefield, hand, or log to inspect details.
+            </span>
+            <span className="hidden lg:inline">
+              Hover or click any card on the battlefield, hand, or log to inspect details.
+            </span>
           </p>
         </article>
       )}

@@ -88,27 +88,27 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
   return (
     <div
       data-modal="graveyard"
-      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center p-3 sm:p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md animate-fade-in`}
+      className={`${getInspectorClearOverlayPositionClass(isInspectorCollapsed)} z-50 flex items-center justify-center pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] lg:p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md animate-fade-in`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
     >
       <div
-        className="bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl shadow-black/80 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden text-dark-on-surface"
+        className="bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl shadow-black/80 w-full max-w-4xl max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] lg:max-h-[85vh] flex flex-col overflow-hidden text-dark-on-surface"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-dark-outline-variant/60 bg-dark-surface-container">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-civ-darkness/25 border border-civ-darkness/55 flex items-center justify-center text-dark-on-surface shadow-inner">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3.5 border-b border-dark-outline-variant/60 bg-dark-surface-container">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-lg bg-civ-darkness/25 border border-civ-darkness/55 flex items-center justify-center text-dark-on-surface shadow-inner shrink-0">
               <Skull className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-display font-bold text-dark-on-surface flex items-center gap-2">
-                <span>{modalTitle}</span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm sm:text-lg font-display font-bold text-dark-on-surface truncate">
+                {modalTitle}
               </h2>
-              <p className="text-[11px] text-dark-on-surface-variant font-body">
+              <p className="text-[10.5px] sm:text-[11px] text-dark-on-surface-variant font-body truncate sm:whitespace-normal">
                 Destroyed creatures and cast spells sent to the graveyard
               </p>
             </div>
@@ -117,7 +117,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            className="min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             title="Close Graveyard"
             aria-label="Close"
           >
@@ -126,9 +126,9 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
         </div>
 
         {/* Modal Body: Cards Grid */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 custom-scrollbar">
           {cards.length === 0 ? (
-            <div className="py-16 flex flex-col items-center justify-center text-center text-dark-outline">
+            <div className="py-12 sm:py-16 flex flex-col items-center justify-center text-center text-dark-outline">
               <div className="w-16 h-16 rounded-full bg-dark-surface-container border border-dark-outline-variant/60 flex items-center justify-center mb-3 text-dark-outline">
                 <Skull className="w-8 h-8" />
               </div>
@@ -140,7 +140,7 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
               {cards.map((item, idx) => {
                 const card = item.card;
                 const isSelected = selectedCardIds.includes(item.instanceId);
@@ -244,7 +244,8 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
                       {/* Action Prompt */}
                       <div className="mt-1.5 pt-1 border-t border-dark-outline-variant/50 flex items-center justify-between text-[10px] text-dark-outline font-body">
                         <span className="text-dark-secondary/90 group-hover:text-dark-secondary transition-colors">
-                          {isSelectable ? 'Click to select' : 'Click to inspect'}
+                          <span className="lg:hidden">{isSelectable ? 'Tap to select' : 'Tap to inspect'}</span>
+                          <span className="hidden lg:inline">{isSelectable ? 'Click to select' : 'Click to inspect'}</span>
                         </span>
                         <span className="font-arena-mono tabular-nums text-dark-outline">#{idx + 1}</span>
                       </div>
@@ -257,16 +258,17 @@ export const GraveyardModal: React.FC<GraveyardModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-dark-outline-variant/60 bg-dark-surface-container text-xs">
-          <div className="text-dark-on-surface-variant font-body flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-dark-secondary inline-block animate-pulse" />
-            <span>Hover card to preview in right pane inspector. Click to view or select.</span>
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-6 py-2.5 border-t border-dark-outline-variant/60 bg-dark-surface-container text-xs">
+          <div className="text-dark-on-surface-variant font-body flex items-center gap-1.5 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-dark-secondary inline-block animate-pulse shrink-0" />
+            <span className="lg:hidden">Tap a card to inspect or select.</span>
+            <span className="hidden lg:inline">Hover card to preview in right pane inspector. Click to view or select.</span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest text-dark-on-surface font-body font-semibold text-xs transition-colors border border-dark-outline-variant cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            className="min-h-[40px] lg:min-h-0 px-4 py-1.5 rounded-lg bg-dark-surface-container-high hover:bg-dark-surface-container-highest text-dark-on-surface font-body font-semibold text-xs transition-colors border border-dark-outline-variant cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             Close
           </button>

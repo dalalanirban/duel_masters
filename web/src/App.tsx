@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { Swords, Check, ExternalLink, Layers, AlertTriangle, RotateCcw, User, Sparkles, Menu, X } from 'lucide-react';
 import type { CardCatalog } from './data/cardCatalogCore';
 import { loadCardCatalog } from './data/cardCatalogBrowser';
 import { useDeckBuilder } from './hooks/useDeckBuilder';
@@ -76,14 +76,14 @@ const ExplorerLoadingSkeleton: React.FC = () => (
         ))}
       </div>
     </div>
-    <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 h-[65vh] lg:h-[calc(100vh-5rem)] rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/60" />
+    <div className="hidden lg:block w-full lg:w-[380px] xl:w-[420px] shrink-0 h-[65vh] lg:h-[calc(100vh-5rem)] rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/60" />
   </div>
 );
 
 const DuelLoadingSkeleton: React.FC = () => (
   <div
     data-testid="duel-loading-skeleton"
-    className="h-[100dvh] w-full overflow-hidden bg-dark-background flex flex-col justify-between p-4 sm:p-6"
+    className="h-[100dvh] w-full overflow-hidden bg-dark-background flex flex-col justify-between safe-p-modal sm:p-6"
   >
     <div className="h-12 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/50 animate-pulse" />
     <div className="my-auto mx-auto flex flex-col items-center gap-3 text-center">
@@ -244,7 +244,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
         className={
           activeTab === 'duel'
             ? 'flex-1 min-h-0 overflow-hidden p-0 max-w-none w-full'
-            : 'flex-1 max-w-[1700px] w-full mx-auto p-4 md:p-6 lg:p-8'
+            : 'flex-1 max-w-[1700px] w-full mx-auto pt-3 sm:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-6 lg:py-8 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] md:pl-[max(1.5rem,env(safe-area-inset-left,0px))] md:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:pl-8 lg:pr-8'
         }
       >
         {hasOpenedDuel && (
@@ -320,6 +320,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
                   onNotify={onNotify}
                   canAddCard={canAddCard}
                   presetDecks={presetDecks}
+                  onPlayDuel={() => onSelectTab('duel')}
                 />
               ) : (
                 <LazyProfilePage onRematch={handleRematch} />
@@ -341,6 +342,14 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           </ChunkErrorBoundary>
         )}
       </main>
+
+      {activeTab !== 'duel' && (
+        <MobileBottomNav
+          activeTab={activeTab}
+          onSelectTab={onSelectTab}
+          isStandard={isStandard}
+        />
+      )}
     </>
   );
 };
@@ -363,10 +372,10 @@ const HeaderAccount: React.FC<HeaderAccountProps> = ({ onSelectTab }) => {
         type="button"
         onClick={() => onSelectTab('profile')}
         title={`Signed in as ${user.displayName}`}
-        className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-lg bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 hover:border-dark-outline/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+        className="flex items-center justify-center gap-2 min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 p-1 md:pl-1 md:pr-2.5 md:py-1 rounded-lg bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 hover:border-dark-outline/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
       >
         <AvatarBadge avatarId={user.avatarId} size="sm" />
-        <span className="hidden sm:block font-display font-semibold text-xs text-dark-on-surface max-w-[120px] truncate">
+        <span className="hidden md:block font-display font-semibold text-xs text-dark-on-surface max-w-[84px] lg:max-w-[120px] truncate">
           {user.displayName}
         </span>
       </button>
@@ -378,11 +387,79 @@ const HeaderAccount: React.FC<HeaderAccountProps> = ({ onSelectTab }) => {
       type="button"
       onClick={() => onSelectTab('profile')}
       title="Sign in to track your duels"
-      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dark-primary/45 text-dark-primary hover:bg-dark-primary-container/30 font-display font-semibold text-xs transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+      aria-label="Sign in"
+      className="flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 px-2.5 py-1.5 md:py-1 rounded-lg border border-dark-primary/45 text-dark-primary hover:bg-dark-primary-container/30 font-display font-semibold text-xs transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
     >
-      <User className="w-3.5 h-3.5 shrink-0" />
-      <span className="hidden sm:inline">Sign in</span>
+      <User className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
+      <span className="hidden md:inline">Sign in</span>
     </button>
+  );
+};
+
+interface MobileBottomNavProps {
+  activeTab: ActiveTab;
+  onSelectTab: (tab: ActiveTab) => void;
+  isStandard: boolean;
+}
+
+const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+  activeTab,
+  onSelectTab,
+  isStandard
+}) => {
+  const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; pulse?: boolean }[] = [
+    { id: 'explorer', label: 'Explorer', icon: <Layers className="w-5 h-5 shrink-0" /> },
+    { id: 'duel', label: 'Play', icon: <Swords className="w-5 h-5 shrink-0" />, pulse: true },
+    ...(!isStandard
+      ? [{ id: 'store' as ActiveTab, label: 'Store', icon: <Sparkles className="w-5 h-5 shrink-0" /> }]
+      : []),
+    { id: 'profile', label: 'Profile', icon: <User className="w-5 h-5 shrink-0" /> }
+  ];
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-dark-surface-container-lowest/95 backdrop-blur-md border-t border-dark-outline-variant/70 pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+    >
+      <div className={`grid ${isStandard ? 'grid-cols-3' : 'grid-cols-4'}`}>
+        {navItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 py-1.5 font-display text-[11px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dark-primary/70 ${
+                isActive
+                  ? 'text-dark-primary bg-dark-primary-container/15'
+                  : 'text-dark-on-surface-variant hover:text-dark-on-surface'
+              }`}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-dark-primary"
+                />
+              )}
+              <span className="relative">
+                {item.icon}
+                {item.pulse && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1 flex h-2 w-2"
+                  >
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-dark-secondary opacity-70" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-dark-secondary" />
+                  </span>
+                )}
+              </span>
+              <span className="truncate max-w-full leading-tight">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 };
 
@@ -400,129 +477,268 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   deckName,
   totalCards,
   isStandard = false
-}) => (
-  <header className="sticky top-0 z-30 bg-dark-surface-container-lowest/90 backdrop-blur-md border-b border-dark-outline-variant/60 px-3 md:px-6 lg:px-8 py-2">
-    <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2 h-full min-w-0">
-      {/* Logo & Branding */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-dark-primary-container border border-dark-primary/40 text-dark-on-primary-container shadow-sm shrink-0">
-          <Swords className="w-[18px] h-[18px]" />
+}) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const handleMenuSelect = (tab: ActiveTab) => {
+    setMenuOpen(false);
+    onSelectTab(tab);
+  };
+
+  return (
+    <header
+      ref={menuContainerRef}
+      className="sticky top-0 z-30 bg-dark-surface-container-lowest/90 backdrop-blur-md border-b border-dark-outline-variant/60 pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] md:pl-[max(1rem,env(safe-area-inset-left,0px))] md:pr-[max(1rem,env(safe-area-inset-right,0px))] lg:px-8 py-1.5 md:py-2"
+    >
+      <div className="max-w-[1700px] mx-auto flex items-center justify-between gap-2 h-full min-w-0">
+        {/* Logo & Branding */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+          <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-dark-primary-container border border-dark-primary/40 text-dark-on-primary-container shadow-sm shrink-0">
+            <Swords className="w-[18px] h-[18px]" />
+          </div>
+          <div className="flex flex-col leading-none min-w-0">
+            <h1 className="font-display font-bold whitespace-nowrap text-sm sm:text-base tracking-tight text-dark-on-surface">
+              DUEL MASTERS
+            </h1>
+            <span className="hidden lg:block font-arena-mono text-[9px] uppercase tracking-[0.14em] text-dark-secondary/90 mt-0.5">
+              Kaijudo Arena
+            </span>
+          </div>
         </div>
-        <div className="hidden min-[420px]:flex flex-col leading-none">
-          <h1 className="font-display font-bold whitespace-nowrap text-sm sm:text-base tracking-tight text-dark-on-surface">
-            DUEL MASTERS
-          </h1>
-          <span className="hidden sm:block font-arena-mono text-[9px] uppercase tracking-[0.14em] text-dark-secondary/90 mt-0.5">
-            Kaijudo Arena
-          </span>
-        </div>
-      </div>
 
-      {/* Top Navigation Tabs */}
-      <nav
-        aria-label="Primary navigation"
-        className="flex items-center gap-1 p-1 bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl shrink-0"
-      >
-        <button
-          type="button"
-          onClick={() => onSelectTab('explorer')}
-          aria-current={activeTab === 'explorer' ? 'page' : undefined}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
-            activeTab === 'explorer'
-              ? 'bg-dark-primary text-dark-on-primary shadow-sm'
-              : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
-          }`}
+        {/* Top Navigation Tabs (md+) */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-1 p-1 bg-dark-surface-container-low border border-dark-outline-variant/60 rounded-xl shrink-0"
         >
-          <Layers className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Card Explorer &amp; Deck Builder</span>
-          <span className="lg:hidden">Explorer</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab('duel')}
-          aria-current={activeTab === 'duel' ? 'page' : undefined}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
-            activeTab === 'duel'
-              ? 'bg-dark-primary text-dark-on-primary shadow-sm'
-              : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
-          }`}
-        >
-          <Swords className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Duel Battle Arena</span>
-          <span className="lg:hidden">Battle Arena</span>
-          <span className="flex h-2 w-2 relative shrink-0" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-dark-secondary opacity-70" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-dark-secondary" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab('profile')}
-          aria-current={activeTab === 'profile' ? 'page' : undefined}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
-            activeTab === 'profile'
-              ? 'bg-dark-primary text-dark-on-primary shadow-sm'
-              : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
-          }`}
-        >
-          <User className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">Player Profile</span>
-          <span className="lg:hidden">Profile</span>
-        </button>
-
-        {isStandard ? null : (
           <button
             type="button"
-            onClick={() => onSelectTab('store')}
-            aria-current={activeTab === 'store' ? 'page' : undefined}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
-              activeTab === 'store'
+            onClick={() => onSelectTab('explorer')}
+            aria-current={activeTab === 'explorer' ? 'page' : undefined}
+            className={`flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+              activeTab === 'explorer'
                 ? 'bg-dark-primary text-dark-on-primary shadow-sm'
                 : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Store</span>
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Card Explorer &amp; Deck Builder</span>
+            <span className="lg:hidden">Explorer</span>
           </button>
-        )}
-      </nav>
 
-      {/* Quick Stats Pill */}
-      <div className="flex items-center gap-2 shrink-0">
-        {deckName !== undefined && totalCards !== undefined ? (
-          <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 text-xs">
-            <span className="text-dark-outline">Active Deck</span>
-            <span className="font-display font-semibold text-dark-secondary truncate max-w-[190px]">
-              {deckName}
+          <button
+            type="button"
+            onClick={() => onSelectTab('duel')}
+            aria-current={activeTab === 'duel' ? 'page' : undefined}
+            className={`flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+              activeTab === 'duel'
+                ? 'bg-dark-primary text-dark-on-primary shadow-sm'
+                : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
+            }`}
+          >
+            <Swords className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Duel Battle Arena</span>
+            <span className="lg:hidden">Arena</span>
+            <span className="flex h-2 w-2 relative shrink-0" aria-hidden="true">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-dark-secondary opacity-70" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-dark-secondary" />
             </span>
-            <span className="font-arena-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-surface-container-high text-dark-on-surface tabular-nums">
-              {totalCards >= 40 ? `${totalCards} Cards` : `${totalCards}/40+ Draft`}
-            </span>
-          </div>
-        ) : (
-          <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 text-xs animate-pulse">
-            <span className="h-3 w-32 rounded bg-dark-surface-container-high" />
-          </div>
-        )}
+          </button>
 
-        <a
-          href="https://github.com/dalalanirban/duel_masters"
-          target="_blank"
-          rel="noreferrer"
-          title="GitHub Repository"
-          className="flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-3 rounded-lg bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
-        >
-          <span className="hidden sm:inline">GitHub</span>
-          <ExternalLink className="w-3 h-3 text-dark-outline shrink-0" />
-        </a>
+          <button
+            type="button"
+            onClick={() => onSelectTab('profile')}
+            aria-current={activeTab === 'profile' ? 'page' : undefined}
+            className={`flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+              activeTab === 'profile'
+                ? 'bg-dark-primary text-dark-on-primary shadow-sm'
+                : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
+            }`}
+          >
+            <User className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Player Profile</span>
+            <span className="lg:hidden">Profile</span>
+          </button>
 
-        <HeaderAccount onSelectTab={onSelectTab} />
+          {isStandard ? null : (
+            <button
+              type="button"
+              onClick={() => onSelectTab('store')}
+              aria-current={activeTab === 'store' ? 'page' : undefined}
+              className={`flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 rounded-lg font-display font-semibold text-[11px] sm:text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                activeTab === 'store'
+                  ? 'bg-dark-primary text-dark-on-primary shadow-sm'
+                  : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>Store</span>
+            </button>
+          )}
+        </nav>
+
+        {/* Quick Stats Pill & Account */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {deckName !== undefined && totalCards !== undefined ? (
+            <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 text-xs">
+              <span className="text-dark-outline">Active Deck</span>
+              <span className="font-display font-semibold text-dark-secondary truncate max-w-[190px]">
+                {deckName}
+              </span>
+              <span className="font-arena-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-surface-container-high text-dark-on-surface tabular-nums">
+                {totalCards >= 40 ? `${totalCards} Cards` : `${totalCards}/40+ Draft`}
+              </span>
+            </div>
+          ) : (
+            <div className="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 text-xs animate-pulse">
+              <span className="h-3 w-32 rounded bg-dark-surface-container-high" />
+            </div>
+          )}
+
+          <a
+            href="https://github.com/dalalanirban/duel_masters"
+            target="_blank"
+            rel="noreferrer"
+            title="GitHub Repository"
+            aria-label="GitHub Repository"
+            className="hidden md:flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-3 rounded-lg bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          >
+            <span className="hidden lg:inline">GitHub</span>
+            <ExternalLink className="w-3 h-3 text-dark-outline shrink-0" />
+          </a>
+
+          <HeaderAccount onSelectTab={onSelectTab} />
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-header-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            className="md:hidden flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          >
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
-    </div>
-  </header>
-);
+
+      {/* Compact Mobile Drawer Menu (< md) */}
+      {menuOpen && (
+        <div
+          id="mobile-header-menu"
+          className="md:hidden absolute inset-x-0 top-full bg-dark-surface-container-low border-b border-dark-outline-variant shadow-2xl px-3 py-3 space-y-2 z-40 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] animate-fade-in"
+        >
+          {deckName !== undefined && totalCards !== undefined && (
+            <button
+              type="button"
+              onClick={() => handleMenuSelect('explorer')}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 min-h-[44px] rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/70 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            >
+              <div className="min-w-0">
+                <span className="block font-arena-mono text-[10px] uppercase tracking-wider text-dark-outline">
+                  Active Deck
+                </span>
+                <span className="block font-display font-semibold text-xs text-dark-secondary truncate">
+                  {deckName}
+                </span>
+              </div>
+              <span className="font-arena-mono text-xs px-2 py-1 rounded-lg bg-dark-surface-container-high text-dark-on-surface tabular-nums shrink-0">
+                {totalCards >= 40 ? `${totalCards} Cards` : `${totalCards}/40`}
+              </span>
+            </button>
+          )}
+
+          <div className="grid grid-cols-1 gap-1">
+            <button
+              type="button"
+              onClick={() => handleMenuSelect('explorer')}
+              className={`flex items-center gap-2.5 px-3 min-h-[44px] rounded-xl font-display font-semibold text-sm text-left cursor-pointer transition-colors ${
+                activeTab === 'explorer'
+                  ? 'bg-dark-primary text-dark-on-primary'
+                  : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <Layers className="w-4 h-4 shrink-0" />
+              Card Explorer &amp; Deck Builder
+            </button>
+            <button
+              type="button"
+              onClick={() => handleMenuSelect('duel')}
+              className={`flex items-center gap-2.5 px-3 min-h-[44px] rounded-xl font-display font-semibold text-sm text-left cursor-pointer transition-colors ${
+                activeTab === 'duel'
+                  ? 'bg-dark-primary text-dark-on-primary'
+                  : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <Swords className="w-4 h-4 shrink-0" />
+              Duel Battle Arena (AI &amp; PvP)
+            </button>
+            {!isStandard && (
+              <button
+                type="button"
+                onClick={() => handleMenuSelect('store')}
+                className={`flex items-center gap-2.5 px-3 min-h-[44px] rounded-xl font-display font-semibold text-sm text-left cursor-pointer transition-colors ${
+                  activeTab === 'store'
+                    ? 'bg-dark-primary text-dark-on-primary'
+                    : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                Store &amp; Gacha Packs
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleMenuSelect('profile')}
+              className={`flex items-center gap-2.5 px-3 min-h-[44px] rounded-xl font-display font-semibold text-sm text-left cursor-pointer transition-colors ${
+                activeTab === 'profile'
+                  ? 'bg-dark-primary text-dark-on-primary'
+                  : 'text-dark-on-surface hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <User className="w-4 h-4 shrink-0" />
+              Player Profile &amp; Match History
+            </button>
+          </div>
+
+          <a
+            href="https://github.com/dalalanirban/duel_masters"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="flex items-center justify-between px-3 min-h-[44px] rounded-xl bg-dark-surface-container hover:bg-dark-surface-container-high border border-dark-outline-variant/60 text-xs font-body text-dark-on-surface-variant hover:text-dark-on-surface transition-colors"
+          >
+            <span>GitHub Repository</span>
+            <ExternalLink className="w-3.5 h-3.5 text-dark-outline shrink-0" />
+          </a>
+        </div>
+      )}
+    </header>
+  );
+};
 
 const AppShell: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>(resolveInitialTab);
@@ -621,9 +837,16 @@ const AppShell: React.FC = () => {
           ) : activeTab === 'duel' ? (
             <DuelLoadingSkeleton />
           ) : (
-            <main className="flex-1 max-w-[1700px] w-full mx-auto p-4 md:p-6 lg:p-8">
+            <main className="flex-1 max-w-[1700px] w-full mx-auto pt-3 sm:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-6 lg:py-8 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] md:pl-[max(1.5rem,env(safe-area-inset-left,0px))] md:pr-[max(1.5rem,env(safe-area-inset-right,0px))] lg:pl-8 lg:pr-8">
               <ExplorerLoadingSkeleton />
             </main>
+          )}
+          {activeTab !== 'duel' && (
+            <MobileBottomNav
+              activeTab={activeTab}
+              onSelectTab={handleSelectTab}
+              isStandard={true}
+            />
           )}
         </>
       ) : (
@@ -641,7 +864,7 @@ const AppShell: React.FC = () => {
       {notification && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg bg-dark-surface-container-high border border-dark-primary/50 text-dark-on-surface font-medium text-xs shadow-2xl animate-fade-in"
+          className="fixed top-[calc(3.75rem+env(safe-area-inset-top,0px))] left-4 right-4 md:top-auto md:left-auto md:bottom-6 md:right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg bg-dark-surface-container-high border border-dark-primary/50 text-dark-on-surface font-medium text-xs shadow-2xl animate-fade-in"
         >
           <Check className="w-4 h-4 text-dark-primary shrink-0" />
           <span>{notification}</span>

@@ -16,7 +16,7 @@ export const AuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
     return (
       <div
         data-testid="auth-loading"
-        className="min-h-screen w-full bg-dark-background flex items-center justify-center"
+        className="min-h-[100dvh] w-full bg-dark-background flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="w-10 h-10 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 flex items-center justify-center text-dark-secondary">
           <Swords className="w-5 h-5 fill-current" />

@@ -16,7 +16,7 @@ export interface AuthModalProps {
 const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
+  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-base sm:text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 /**
  * Login/register dialog. Fields reset every time the dialog opens; server
@@ -87,7 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md font-body"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-dark-surface-container-lowest/80 backdrop-blur-md font-body"
       onClick={onClose}
       role="presentation"
     >
@@ -96,10 +96,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl"
+        className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-4 mb-5">
-          <div>
+        <div className="shrink-0 flex items-start justify-between gap-4 px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4 border-b border-dark-outline-variant/60">
+          <div className="min-w-0">
             <h2
               id="auth-modal-title"
               className="font-display font-bold text-lg tracking-wider text-dark-on-surface"
@@ -116,13 +116,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-4 py-4 sm:px-6 sm:py-5 space-y-4">
           {mode === 'forgot' ? (
             <ForgotPasswordView onDone={onClose} />
           ) : (
@@ -194,14 +194,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
 
               <div>
                 <p className={LABEL_CLASS}>Avatar</p>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                   {AVATAR_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => setAvatarId(preset.id)}
                       title={preset.label}
-                      className={`flex flex-col items-center gap-1 p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                      className={`min-h-[44px] flex flex-col items-center gap-1 p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                         avatarId === preset.id
                           ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
                           : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
@@ -209,7 +209,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                     >
                       <AvatarBadge avatarId={preset.id} size="sm" />
                       <span
-                        className={`text-[10px] font-display font-semibold tracking-wider uppercase ${
+                        className={`text-[10px] font-display font-semibold tracking-wider uppercase whitespace-nowrap ${
                           avatarId === preset.id ? 'text-dark-secondary' : 'text-dark-on-surface-variant'
                         }`}
                       >
@@ -231,7 +231,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            className="w-full min-h-[44px] py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             {submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Register'}
           </button>
@@ -244,23 +244,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
+                className="inline-flex items-center justify-center px-2 py-2 min-h-[40px] sm:min-h-0 sm:py-0 text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
               >
                 Back to sign in
               </button>
             ) : mode === 'login' ? (
-              <div className="flex flex-col items-center gap-2">
+              <div className="flex flex-col items-center gap-0.5 sm:gap-2 mt-1">
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
-                  className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
+                  className="inline-flex items-center justify-center px-2 py-2 min-h-[40px] sm:min-h-0 sm:py-0 text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
                 >
                   Create an account
                 </button>
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
-                  className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
+                  className="inline-flex items-center justify-center px-2 py-2 min-h-[40px] sm:min-h-0 sm:py-0 text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
                 >
                   Forgot Password?
                 </button>
@@ -269,7 +269,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
+                className="inline-flex items-center justify-center px-2 py-2 min-h-[40px] sm:min-h-0 sm:py-0 text-dark-primary hover:text-dark-on-primary-container font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded"
               >
                 Sign in
               </button>

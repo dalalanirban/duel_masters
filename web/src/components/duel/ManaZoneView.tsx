@@ -66,6 +66,8 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
   const isDraggingRef = useRef(false);
   const targetTapRef = useRef<boolean>(true);
   const dragVisitedRef = useRef<Set<string>>(new Set());
+  const touchStartRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef(false);
 
   useEffect(() => {
     const handleGlobalPointerUp = () => {
@@ -84,13 +86,13 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
     };
   }, []);
 
-  // Fluid mana card dimensions derived from viewport height (no fixed breakpoint boxes)
+  // Fluid mana card dimensions derived from viewport height (larger minimum on touch viewports)
   const cardSizeClass = isOpponent
-    ? 'h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] aspect-[5/7]'
-    : 'h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] aspect-[5/7]';
+    ? 'h-[max(34px,var(--arena-opp-mana-h,34px))] lg:h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] aspect-[5/7]'
+    : 'h-[max(44px,var(--arena-player-mana-h,44px))] lg:h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] aspect-[5/7]';
   const slotSizeClass = isOpponent
-    ? 'h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] min-w-[calc(var(--arena-opp-mana-h,40px)*0.72)]'
-    : 'h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] min-w-[calc(var(--arena-player-mana-h,56px)*0.72)]';
+    ? 'h-[max(34px,var(--arena-opp-mana-h,34px))] min-w-[calc(max(34px,var(--arena-opp-mana-h,34px))*0.72)] lg:h-[var(--arena-opp-mana-h,clamp(26px,4.4dvh,54px))] lg:min-w-[calc(var(--arena-opp-mana-h,40px)*0.72)]'
+    : 'h-[max(44px,var(--arena-player-mana-h,44px))] min-w-[calc(max(44px,var(--arena-player-mana-h,44px))*0.72)] lg:h-[var(--arena-player-mana-h,clamp(38px,6.2dvh,80px))] lg:min-w-[calc(var(--arena-player-mana-h,56px)*0.72)]';
 
   if (totalCount === 0) {
     return (
@@ -146,12 +148,12 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
       />
 
       {/* Mobile Summary & Toggle */}
-      <div className="lg:hidden flex items-center justify-between gap-2 px-2 py-1 min-h-[30px]">
+      <div className="lg:hidden flex items-center justify-between gap-2 px-2 py-0.5 min-h-[38px]">
         <button
           type="button"
           onClick={() => setManualMobileToggle((prev) => (prev !== null ? !prev : !isMobileExpanded))}
           data-testid={`mana-collapse-toggle-${owner}`}
-          className="flex items-center gap-1.5 text-[11px] font-arena-mono text-dark-primary cursor-pointer"
+          className="flex items-center gap-1.5 min-h-[36px] px-1.5 rounded text-[11px] font-arena-mono text-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary cursor-pointer"
         >
           <span className="font-label text-[10px] uppercase text-dark-on-surface-variant">
             {isOpponent ? 'Opp Mana' : 'Mana'}
@@ -167,7 +169,7 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
             type="button"
             onClick={onUndoMana}
             title="Undo mana charge"
-            className="flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-secondary/50 text-dark-secondary font-arena-mono text-[10px] cursor-pointer"
+            className="flex items-center gap-1 min-h-[34px] px-2.5 rounded bg-dark-surface-container-high border border-dark-secondary/50 text-dark-secondary font-arena-mono text-[10px] cursor-pointer"
           >
             <Undo2 className="w-3 h-3" />
             <span>Undo</span>
@@ -179,13 +181,14 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
       <div
         className={`${
           isMobileExpanded ? 'flex' : 'hidden lg:flex'
-        } ${isOpponent ? 'items-start pt-0 pb-1.5' : 'items-end pt-1.5 pb-0'} justify-between gap-2 px-2.5`}
+        } ${isOpponent ? 'items-start pt-0.5 pb-1.5 lg:pt-0' : 'items-end pt-1.5 pb-1.5 lg:pb-0'} justify-between gap-2 px-2.5`}
       >
         <m.div
           layoutScroll
           data-mana-strip={owner}
+          style={{ WebkitOverflowScrolling: 'touch' }}
           onPointerMove={(e) => {
-            if (isOpponent || !isDraggingRef.current || !activeToggleHandler) return;
+            if (e.pointerType === 'touch' || isOpponent || !isDraggingRef.current || !activeToggleHandler) return;
             const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
             const cardEl = el?.closest<HTMLElement>('[data-mana-id]');
             const hoveredId = cardEl?.dataset.manaId;
@@ -193,7 +196,7 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
               applyDragToggleIfUnvisited(hoveredId);
             }
           }}
-          className={`flex ${isOpponent ? 'items-start' : 'items-end'} gap-1.5 sm:gap-2 overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          className={`flex ${isOpponent ? 'items-start' : 'items-end'} gap-2 overflow-x-auto touch-pan-x min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
         >
           {manaZone.map((manaCard) => {
             const card = manaCard.card;
@@ -242,7 +245,13 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
                   }
                 }}
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'touch') {
+                    // Defer touch handling to click so horizontal swipes scroll smoothly without accidental taps
+                    touchStartRef.current = { id: manaCard.instanceId, x: e.clientX, y: e.clientY };
+                    return;
+                  }
                   if (e.button !== 0) return;
+                  suppressNextClickRef.current = true;
                   if (isOpponent || !activeToggleHandler) {
                     onInspectCard?.(card);
                     return;
@@ -258,13 +267,35 @@ export const ManaZoneView: React.FC<ManaZoneViewProps> = ({
                   targetTapRef.current = nextState;
                   activeToggleHandler(manaCard.instanceId, nextState);
                 }}
-                onPointerEnter={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (suppressNextClickRef.current) {
+                    suppressNextClickRef.current = false;
+                    return;
+                  }
+                  const start = touchStartRef.current;
+                  touchStartRef.current = null;
+                  if (start && start.id === manaCard.instanceId) {
+                    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+                    if (dist > 8) return;
+                  }
+                  onInspectCard?.(card);
+                  if (isOpponent || !activeToggleHandler) return;
+                  if (isLockedSpent) {
+                    activeToggleHandler(manaCard.instanceId, false);
+                    return;
+                  }
+                  const nextState = isPlayerPaymentMode ? !isSelectedForPay : !manaCard.isTapped;
+                  activeToggleHandler(manaCard.instanceId, nextState);
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'touch') return;
                   onHoverCard?.(card);
                   applyDragToggleIfUnvisited(manaCard.instanceId);
                 }}
                 className={`relative shrink-0 ${slotSizeClass} flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
                   isTapped ? 'items-center mx-[clamp(4px,0.8dvh,10px)]' : isOpponent ? 'items-start' : 'items-end'
-                } justify-center ${isPlayer ? 'touch-none' : ''} ${
+                } justify-center touch-pan-x ${
                   isLockedSpent ? 'cursor-not-allowed' : 'cursor-pointer'
                 }`}
                 title={`${card.name} (${card.civilizations.join('/')}) — ${

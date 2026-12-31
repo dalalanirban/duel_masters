@@ -101,17 +101,19 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
     );
   }
 
-  // Fluid creature width sized so 2 rows (art 394:333 + ~54px details) always clear each other across 720p-4K
+  // Fluid creature width sized so 2 rows (art 394:333 + ~54px details) always clear each other across 720p-4K;
+  // on mobile/tablet (< lg) creatures use a larger readable tap-friendly width with smooth horizontal scroll.
   const bzCols = Math.max(battleZone.length, 4);
-  const bzCardWidthStyle: React.CSSProperties = {
-    width: `clamp(54px, min(calc((26dvh - 118px) * 1.18), calc(66vw / ${bzCols} - 12px)), 190px)`
-  };
+  const bzCardWidthStyle = {
+    '--bz-desktop-w': `clamp(54px, min(calc((26dvh - 118px) * 1.18), calc(66vw / ${bzCols} - 12px)), 190px)`
+  } as React.CSSProperties;
 
   return (
     <m.div
       layoutScroll
       data-vfx-id={`battle-zone-${owner}`}
-      className="w-full flex-1 min-h-0 flex items-center justify-start sm:justify-center gap-2 sm:gap-3 py-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
+      style={{ WebkitOverflowScrolling: 'touch' }}
+      className="w-full flex-1 lg:min-h-0 flex items-center justify-start gap-2 sm:gap-3 py-1 px-1 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden relative select-none"
     >
       {/* Floating targeting alert */}
       {selectedAttackerId && isOpponent && (
@@ -362,7 +364,7 @@ export const BattleZoneView: React.FC<BattleZoneViewProps> = ({
             transition={{ type: 'spring', stiffness: 360, damping: 26 }}
             data-vfx-id={`bz-${creature.instanceId}`}
             style={bzCardWidthStyle}
-            className={`relative shrink-0 overflow-visible ${
+            className={`relative shrink-0 overflow-visible w-[clamp(74px,21vw,96px)] lg:w-[var(--bz-desktop-w)] first:ml-auto last:mr-auto ${
               isBeatAttacker || isBeatBlocker ? 'z-30' : ''
             }`}
           >

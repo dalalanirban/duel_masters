@@ -16,7 +16,7 @@ const StatTile: React.FC<{
   labelClass?: string;
   valueClass?: string;
 }> = ({ label, value, labelClass = 'text-dark-on-surface-variant', valueClass = 'text-dark-on-surface text-xl' }) => (
-  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-2.5 sm:p-3 text-center min-w-0">
     <p className={`text-[10px] font-display font-semibold tracking-wider uppercase ${labelClass}`}>{label}</p>
     <p className={`font-arena-mono font-bold mt-1 tabular-nums truncate ${valueClass}`} title={value}>
       {value}
@@ -41,13 +41,13 @@ export const ReadOnlyProfile: React.FC<{
   }, [player.createdAt]);
 
   return (
-    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl font-body">
+    <div className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl font-body">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-5">
-        <div className="flex items-center gap-4 min-w-0">
+      <div className="shrink-0 flex items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4 border-b border-dark-outline-variant/60">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <AvatarBadge avatarId={player.avatarId} size="lg" />
           <div className="min-w-0">
-            <h2 className="font-display font-bold text-xl tracking-wider text-dark-on-surface truncate">
+            <h2 id="view-profile-title" className="font-display font-bold text-xl tracking-wider text-dark-on-surface truncate">
               {player.displayName}
             </h2>
             <p className="text-sm text-dark-on-surface-variant truncate">@{player.username}</p>
@@ -64,7 +64,7 @@ export const ReadOnlyProfile: React.FC<{
           type="button"
           onClick={onClose}
           aria-label="Close profile"
-          className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
@@ -72,8 +72,9 @@ export const ReadOnlyProfile: React.FC<{
         </button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-4 py-4 sm:px-6 sm:py-5">
       {/* Stats grid */}
-      <div className="grid grid-cols-2 gap-3 mb-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-5">
         <StatTile label="Games" value={String(stats.games)} />
         <StatTile
           label="Wins"
@@ -123,10 +124,16 @@ export const ReadOnlyProfile: React.FC<{
         </div>
         <p className="text-sm text-dark-on-surface-variant">
           {stats.games > 0 ? (
-            <span className="inline-flex items-center gap-1.5 font-arena-mono tabular-nums">
-              <Trophy className="w-3.5 h-3.5 text-emerald-400" /> {stats.wins}W
-              <Skull className="w-3.5 h-3.5 text-dark-error" /> {stats.losses}L
-              <TrendingUp className="w-3.5 h-3.5 text-dark-tertiary" /> {stats.currentStreak} streak
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 font-arena-mono tabular-nums">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> {stats.wins}W
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Skull className="w-3.5 h-3.5 text-dark-error shrink-0" /> {stats.losses}L
+              </span>
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <TrendingUp className="w-3.5 h-3.5 text-dark-tertiary shrink-0" /> {stats.currentStreak} streak
+              </span>
             </span>
           ) : (
             <span className="text-dark-outline">No recorded duels yet</span>
@@ -145,6 +152,7 @@ export const ReadOnlyProfile: React.FC<{
       <p className="mt-4 text-[10px] font-display font-semibold tracking-wider uppercase text-dark-outline text-center">
         Public profile · read-only
       </p>
+      </div>
     </div>
   );
 };

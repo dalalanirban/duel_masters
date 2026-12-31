@@ -62,7 +62,7 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
             animate={{ x: '0%', skewX: -8 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { x: '16%', opacity: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className="relative w-[112%] py-3 sm:py-4 px-6 border-y-2 border-white/80 shadow-[0_0_50px_rgba(0,0,0,0.9)] overflow-hidden"
+            className="relative w-[112%] py-2.5 sm:py-4 [@media(max-height:500px)]:py-2 px-7 sm:px-6 border-y-2 border-white/80 shadow-[0_0_50px_rgba(0,0,0,0.9)] overflow-hidden"
             style={{
               boxShadow: `0 0 42px ${palette.primary.glowRgba}, inset 0 0 28px rgba(0,0,0,0.65)`
             }}
@@ -90,13 +90,13 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
             </svg>
 
             {/* Un-skewed Content Row */}
-            <div className="relative z-10 mx-auto max-w-3xl flex items-center justify-center gap-4 sm:gap-6 skew-x-[8deg]">
+            <div className="relative z-10 mx-auto w-[89%] max-w-3xl flex items-center justify-center gap-3 sm:gap-6 skew-x-[8deg]">
               {/* Real Card Scan Artwork Frame */}
               <m.div
                 initial={prefersReducedMotion ? { opacity: 0 } : { x: -24, scale: 0.9 }}
                 animate={{ x: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                className="relative w-20 h-28 sm:w-24 sm:h-[134px] aspect-[491/682] rounded-lg overflow-hidden border-2 border-white/90 shadow-2xl shrink-0 bg-dark-surface-container-lowest"
+                className="relative w-14 h-[78px] sm:w-24 sm:h-[134px] [@media(max-height:500px)]:w-16 [@media(max-height:500px)]:h-[89px] aspect-[491/682] rounded-lg overflow-hidden border-2 border-white/90 shadow-2xl shrink-0 bg-dark-surface-container-lowest"
               >
                 {imageSrc && (
                   <img
@@ -114,14 +114,14 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
               </m.div>
 
               {/* Typography & Civilization Crest */}
-              <div className="flex flex-col items-start text-left min-w-0">
-                <div className="flex items-center gap-1.5 mb-1">
+              <div className="flex flex-col items-start text-left min-w-0 flex-1 max-w-md">
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
                   {cutIn.civilizations.map((civ) => (
                     <span
                       key={civ}
                       className="p-1 rounded-full bg-dark-surface-container-lowest/80 border border-white/40 shadow"
                     >
-                      <CivilizationIcon civilization={civ} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <CivilizationIcon civilization={civ} className="w-3 h-3 sm:w-4 sm:h-4" />
                     </span>
                   ))}
                   <span className="px-2 py-0.5 rounded bg-dark-surface-container-lowest/85 border border-white/30 text-[9px] sm:text-[10px] font-arena-mono font-bold uppercase tracking-widest text-dark-secondary">
@@ -129,16 +129,16 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
                   </span>
                 </div>
 
-                <h2 className="font-display font-black text-xl sm:text-3xl tracking-wider text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)] uppercase leading-tight">
+                <h2 className="font-display font-black text-base sm:text-3xl [@media(max-height:500px)]:text-xl tracking-wider text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)] uppercase leading-tight break-words max-w-full">
                   {cutIn.title}
                 </h2>
 
-                <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <span className="font-display font-bold text-sm sm:text-lg text-dark-on-secondary-container drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] truncate max-w-[260px] sm:max-w-[380px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 max-w-full">
+                  <span className="font-display font-bold text-xs sm:text-lg [@media(max-height:500px)]:text-sm text-dark-on-secondary-container drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] truncate max-w-full sm:max-w-[380px]">
                     {cutIn.subtitle}
                   </span>
                   {typeof cutIn.card.power === 'number' && (
-                    <span className="px-2 py-0.5 rounded bg-dark-surface-container-lowest/85 border border-dark-secondary/60 font-arena-mono font-bold text-xs sm:text-sm text-dark-secondary tabular-nums shadow">
+                    <span className="px-2 py-0.5 rounded bg-dark-surface-container-lowest/85 border border-dark-secondary/60 font-arena-mono font-bold text-[10px] sm:text-sm text-dark-secondary tabular-nums shadow shrink-0">
                       {cutIn.card.power} PWR
                     </span>
                   )}
@@ -158,17 +158,17 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
           transition={{ duration: 0.14, ease: 'easeOut' }}
-          className="pointer-events-none absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-[34] w-[min(92vw,440px)]"
+          className="pointer-events-none absolute top-2 sm:top-14 left-1/2 -translate-x-1/2 z-[34] w-[min(calc(100%-1rem),440px)] max-w-full"
         >
           <div
-            className={`relative rounded-xl border p-2.5 sm:p-3 bg-dark-surface-container-lowest/90 backdrop-blur-md shadow-2xl shadow-black/70 flex items-center gap-3 overflow-hidden ${
+            className={`relative rounded-xl border p-2 sm:p-3 bg-dark-surface-container-lowest/90 backdrop-blur-md shadow-2xl shadow-black/70 flex items-center gap-2.5 sm:gap-3 overflow-hidden ${
               cutIn.actor && cutIn.actor !== localSeat
                 ? 'border-dark-error/70'
                 : 'border-dark-secondary/70'
             }`}
           >
             <div
-              className={`w-12 h-[67px] sm:w-14 sm:h-[78px] aspect-[491/682] rounded-md overflow-hidden border shrink-0 bg-dark-surface-container-low ${
+              className={`w-11 h-[61px] sm:w-14 sm:h-[78px] aspect-[491/682] rounded-md overflow-hidden border shrink-0 bg-dark-surface-container-low ${
                 cutIn.actor && cutIn.actor !== localSeat ? 'border-dark-error/75' : 'border-dark-secondary/75'
               }`}
             >
@@ -188,7 +188,7 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
             </div>
 
             <div className="min-w-0 flex-1 text-left">
-              <div className="flex items-center gap-1.5 mb-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                 {cutIn.civilizations.map((civ) => (
                   <CivilizationIcon key={civ} civilization={civ} className="w-3.5 h-3.5 shrink-0" />
                 ))}
@@ -203,8 +203,8 @@ export const AnimeCutInOverlay: React.FC<AnimeCutInOverlayProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2">
-                <span className="font-display font-bold text-sm sm:text-base text-dark-on-surface truncate">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                <span className="font-display font-bold text-xs sm:text-base text-dark-on-surface truncate max-w-full">
                   {cutIn.card.name}
                 </span>
                 <span className="text-[10px] font-arena-mono tabular-nums text-dark-primary shrink-0">
