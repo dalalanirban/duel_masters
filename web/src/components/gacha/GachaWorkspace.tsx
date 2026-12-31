@@ -24,7 +24,7 @@ import {
 const LABEL_CLASS =
   'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
+  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-base sm:text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 const SET_OPTIONS = (setsData as { id: string; fullName: string }[]).map((s) => ({
   id: s.id,
@@ -133,7 +133,7 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full text-dark-on-surface-variant font-display font-semibold">
+      <div className="flex items-center justify-center py-12 px-4 text-center text-dark-on-surface-variant font-display font-semibold">
         Loading Gacha…
       </div>
     );
@@ -141,26 +141,26 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
 
   if (!profile) {
     return (
-      <div className="flex items-center justify-center h-full text-dark-on-surface-variant font-body">
+      <div className="flex items-center justify-center py-12 px-4 text-center text-dark-on-surface-variant font-body">
         No Gacha profile available.
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1500px] mx-auto p-4 md:p-6 space-y-8 font-body">
+    <div className="max-w-[1500px] w-full min-w-0 mx-auto p-0 sm:p-2 md:p-6 space-y-6 sm:space-y-8 font-body overflow-x-clip">
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-dark-secondary" />
+          <Sparkles className="w-5 h-5 text-dark-secondary shrink-0" />
           <h2 className="font-display text-lg md:text-xl font-bold text-dark-on-surface">
             Starter Choice
           </h2>
         </div>
 
         {isStarterPromptVisible(profile) ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             {/* Grant 10 starter packs from a chosen set */}
-            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
               <label className={LABEL_CLASS}>Set for starter packs</label>
               <select
                 aria-label="Starter pack set"
@@ -178,15 +178,15 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                 type="button"
                 disabled={busy}
                 onClick={grantStarterPacks}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
-                <Package className="w-4 h-4" />
+                <Package className="w-4 h-4 shrink-0" />
                 Grant 10 starter packs
               </button>
             </div>
 
             {/* Choose one preset starter deck */}
-            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
               <p className="text-xs text-dark-on-surface-variant">
                 Or start directly with one preset deck.
               </p>
@@ -197,12 +197,12 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                     type="button"
                     disabled={busy}
                     onClick={() => grantStarterDeck(id)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest text-sm text-dark-on-surface hover:border-dark-primary/60 hover:bg-dark-surface-container-high transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                    className="w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2.5 sm:py-2 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest text-sm text-dark-on-surface hover:border-dark-primary/60 hover:bg-dark-surface-container-high transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
-                    <span className="font-display font-semibold text-left leading-snug">
+                    <span className="font-display font-semibold text-left leading-snug break-words min-w-0">
                       {getStarterDeckLabel(id)}
                     </span>
-                    <Gift className="w-4 h-4 text-dark-secondary" />
+                    <Gift className="w-4 h-4 text-dark-secondary shrink-0" />
                   </button>
                 ))}
               </div>
@@ -235,16 +235,16 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Package className="w-5 h-5 text-dark-secondary" />
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Package className="w-5 h-5 text-dark-secondary shrink-0" />
             <h2 className="font-display text-lg md:text-xl font-bold text-dark-on-surface">
               Daily Pack Opener
             </h2>
           </div>
           {collection && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums whitespace-nowrap shrink-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {Object.values(collection.ownedCards).reduce((a, b) => a + b, 0)} owned
               </span>
@@ -252,9 +252,9 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
           )}
         </div>
 
-        <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+        <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-            <div>
+            <div className="min-w-0">
               <label className={LABEL_CLASS}>Set to open</label>
               <select
                 aria-label="Daily pack set"
@@ -270,8 +270,8 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
               </select>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums whitespace-nowrap shrink-0">
                 <span>
                   {computeRemainingDailyPacks(profile, today)} of{' '}
                   {MAX_DAILY_PACKS} today
@@ -281,7 +281,7 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                 type="button"
                 disabled={busy || isPackOpenDisabled(profile, today)}
                 onClick={openPack}
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                className="min-h-[44px] sm:min-h-[40px] flex items-center justify-center gap-2 px-5 py-2.5 sm:py-2 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 Open Pack
               </button>
@@ -289,14 +289,14 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
           </div>
 
           {isPackOpenDisabled(profile) && (
-            <div className="flex items-center gap-2 text-xs text-dark-tertiary bg-dark-tertiary-container/25 border border-dark-tertiary/45 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-dark-tertiary bg-dark-tertiary-container/25 border border-dark-tertiary/45 rounded-xl px-3 py-2 break-words">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>You've used your daily packs. Come back tomorrow.</span>
             </div>
           )}
 
           {error && (
-            <div className="flex items-center gap-2 text-xs text-dark-error bg-dark-error-container/35 border border-dark-error/45 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-dark-error bg-dark-error-container/35 border border-dark-error/45 rounded-xl px-3 py-2 break-words">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -308,15 +308,21 @@ export const GachaWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
             <p className="text-xs text-dark-on-surface-variant font-display font-semibold uppercase tracking-wider">
               Pulls
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10 gap-4">
-              {pullCards.map(({ card, quantity }) => (
-                <DuelCard
-                  key={card?.id}
-                  card={card!}
-                  compact
-                  deckCount={quantity}
-                />
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10 gap-3 sm:gap-4">
+              {pullCards
+                .filter((entry): entry is { card: CardDefinition; quantity: number } => Boolean(entry.card))
+                .map(({ card, quantity }) => (
+                  <div
+                    key={card.id}
+                    className="min-w-0 flex justify-center [&>*]:!w-full [&>*]:max-w-[9rem]"
+                  >
+                    <DuelCard
+                      card={card}
+                      compact
+                      deckCount={quantity}
+                    />
+                  </div>
+                ))}
             </div>
           </div>
         )}

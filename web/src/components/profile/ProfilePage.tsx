@@ -31,7 +31,7 @@ type ProfileView = 'profile' | 'rankings';
 const LABEL_CLASS = 'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
+  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-base sm:text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 function formatPercent(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -80,7 +80,7 @@ const StatTile: React.FC<StatTileProps> = ({
   labelClass = 'text-dark-on-surface-variant',
   valueClass = 'text-dark-on-surface text-xl'
 }) => (
-  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-3 text-center">
+  <div className="rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 p-2.5 sm:p-3 text-center min-w-0">
     <p className={`text-[10px] font-display font-semibold tracking-wider uppercase ${labelClass}`}>{label}</p>
     <p
       className={`font-arena-mono font-bold mt-1 tabular-nums truncate ${valueClass}`}
@@ -323,9 +323,9 @@ export const ProfilePage: React.FC<{
 
   if (status === 'guest') {
     return (
-      <div className="max-w-3xl mx-auto space-y-4 font-body">
+      <div className="max-w-3xl mx-auto space-y-4 font-body min-w-0 pb-[env(safe-area-inset-bottom)]">
         {/* Hero */}
-        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-10 text-center space-y-5">
+        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-6 sm:p-10 text-center space-y-5">
           <div className="mx-auto flex items-center justify-center w-16 h-16 rounded-2xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
             <Swords className="w-8 h-8" />
           </div>
@@ -341,14 +341,14 @@ export const ProfilePage: React.FC<{
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           >
             <User className="w-4 h-4" /> Sign in / Register
           </button>
         </div>
 
         {/* Local device stats */}
-        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
+        <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5">
           <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface mb-1">
             Local Stats
           </h2>
@@ -384,10 +384,10 @@ export const ProfilePage: React.FC<{
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 font-body">
+    <div className="max-w-4xl mx-auto space-y-4 font-body min-w-0 pb-[env(safe-area-inset-bottom)]">
       {/* Sub-navigation + sign out */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-0.5 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-1 p-0.5 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60 overflow-x-auto max-w-full">
           {(
             [
               { id: 'profile' as ProfileView, label: 'My Profile', icon: User },
@@ -398,13 +398,13 @@ export const ProfilePage: React.FC<{
               key={option.id}
               type="button"
               onClick={() => setView(option.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-bold tracking-wider uppercase transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+              className={`min-h-[40px] sm:min-h-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display font-bold tracking-wider uppercase whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                 view === option.id
                   ? 'bg-dark-primary text-dark-on-primary shadow-md'
                   : 'text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
               }`}
             >
-              <option.icon className="w-3.5 h-3.5" />
+              <option.icon className="w-3.5 h-3.5 shrink-0" />
               {option.label}
             </button>
           ))}
@@ -412,9 +412,9 @@ export const ProfilePage: React.FC<{
         <button
           type="button"
           onClick={logout}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
         >
-          <LogOut className="w-3.5 h-3.5" /> Sign out
+          <LogOut className="w-3.5 h-3.5 shrink-0" /> Sign out
         </button>
       </div>
 
@@ -423,8 +423,8 @@ export const ProfilePage: React.FC<{
       ) : (
         <>
           {/* Header card: avatar, identity, stats grid, edit form */}
-          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
-            <div className="flex items-center gap-4">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <AvatarBadge avatarId={user.avatarId} size="lg" />
               <div className="min-w-0">
                 <h1 className="font-display font-bold text-xl tracking-wider text-dark-on-surface truncate">
@@ -441,7 +441,7 @@ export const ProfilePage: React.FC<{
             </div>
 
             {stats ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5">
                 <StatTile label="Games" value={String(stats.games)} />
                 <StatTile
                   label="Wins"
@@ -526,7 +526,7 @@ export const ProfilePage: React.FC<{
                           onClick={() => setEditAvatar(preset.id)}
                           title={preset.label}
                           aria-pressed={editAvatar === preset.id}
-                          className={`flex items-center justify-center p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                          className={`min-h-[44px] flex items-center justify-center p-2 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                             editAvatar === preset.id
                               ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
                               : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
@@ -552,7 +552,7 @@ export const ProfilePage: React.FC<{
                           type="button"
                           onClick={() => setActiveModeState(option.id)}
                           aria-pressed={editActiveMode === option.id}
-                          className={`flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                          className={`min-h-[48px] flex flex-col items-start gap-0.5 px-3 py-2 rounded-xl border text-left min-w-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                             editActiveMode === option.id
                               ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
                               : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
@@ -612,12 +612,12 @@ export const ProfilePage: React.FC<{
                       {editError}
                     </p>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleSaveProfile()}
                       disabled={savingProfile}
-                      className="px-4 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                      className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-4 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       {savingProfile ? 'Saving…' : 'Save'}
                     </button>
@@ -625,7 +625,7 @@ export const ProfilePage: React.FC<{
                       type="button"
                       onClick={cancelEditing}
                       disabled={savingProfile}
-                      className="px-4 py-2 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                      className="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                     >
                       Cancel
                     </button>
@@ -635,9 +635,9 @@ export const ProfilePage: React.FC<{
                 <button
                   type="button"
                   onClick={startEditing}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                  className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
-                  <Pencil className="w-3.5 h-3.5" /> Edit profile
+                  <Pencil className="w-3.5 h-3.5 shrink-0" /> Edit profile
                 </button>
               )}
             </div>
@@ -646,13 +646,13 @@ export const ProfilePage: React.FC<{
           {/* Standalone Deck Mode switcher (issue #89): visible after login,
               shows the active mode and toggles GACHA <-> STANDARD, persisting
               to the server and updating the display in place. */}
-          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary shrink-0">
                   <Cpu className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                     Deck Mode
                   </h2>
@@ -665,7 +665,7 @@ export const ProfilePage: React.FC<{
             <p className="text-xs text-dark-outline mb-4 px-1">
               Gacha and Standard decks are stored separately. Switching modes never overwrites or mixes your decks.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               {([
                 { id: 'GACHA' as const, label: 'Gacha', desc: 'Pull & build' },
                 { id: 'STANDARD' as const, label: 'Standard', desc: 'Fixed decks' }
@@ -676,7 +676,7 @@ export const ProfilePage: React.FC<{
                   aria-pressed={user.activeMode === option.id}
                   onClick={() => void handleSwitchMode(option.id)}
                   disabled={switchingMode}
-                  className={`flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                  className={`min-h-[48px] flex flex-col items-start gap-0.5 px-3 py-3 rounded-xl border text-left min-w-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                     user.activeMode === option.id
                       ? 'border-dark-secondary/70 bg-dark-secondary-container/25'
                       : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-outline/60'
@@ -697,9 +697,9 @@ export const ProfilePage: React.FC<{
           </div>
 
           {/* Favourites */}
-          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5">
             <div className="flex items-center gap-2 mb-4">
-              <Heart className="w-5 h-5 text-rose-400" />
+              <Heart className="w-5 h-5 text-rose-400 shrink-0" />
               <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                 Favourites
               </h2>
@@ -710,24 +710,24 @@ export const ProfilePage: React.FC<{
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className={LABEL_CLASS}>Favourite Card</p>
-                  <p className="text-sm text-dark-on-surface">
+                  <p className="text-sm text-dark-on-surface break-words">
                     {favCard || <span className="text-dark-outline">Not set yet</span>}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
                   <input
                     type="text"
                     value={favCard}
                     onChange={(event) => setFavCard(event.target.value)}
                     maxLength={40}
                     placeholder="e.g. Thunder Kaiser"
-                    className={`min-w-[13rem] ${INPUT_CLASS}`}
+                    className={`min-w-0 flex-1 sm:min-w-[13rem] ${INPUT_CLASS}`}
                   />
                   <button
                     type="button"
                     onClick={() => void saveFavouriteCard()}
                     disabled={savingFavCard}
-                    className="shrink-0 px-3 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                    className="min-h-[44px] sm:min-h-0 shrink-0 px-3 py-2 rounded-xl bg-dark-primary text-dark-on-primary font-display font-bold tracking-wider uppercase text-xs shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
                     {savingFavCard ? 'Saving…' : 'Save'}
                   </button>
@@ -757,13 +757,13 @@ export const ProfilePage: React.FC<{
               </p>
             )}
           </div>
-          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-5">
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary">
+          <div className="rounded-2xl bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-secondary-container/25 border border-dark-secondary/45 text-dark-secondary shrink-0">
                   <History className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                     Server Duels History
                   </h2>
@@ -772,14 +772,14 @@ export const ProfilePage: React.FC<{
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setHistoryCollapsed((c) => !c)}
                   title={historyCollapsed ? 'Expand history' : 'Collapse history'}
                   aria-label={historyCollapsed ? 'Expand history' : 'Collapse history'}
                   aria-expanded={!historyCollapsed}
-                  className="p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                  className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   {historyCollapsed ? (
                     <ChevronDown className="w-4 h-4" />
@@ -793,7 +793,7 @@ export const ProfilePage: React.FC<{
                   disabled={matchesLoading}
                   title="Refresh"
                   aria-label="Refresh duel history"
-                  className="p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                  className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-2 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high border border-transparent hover:border-dark-outline-variant transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -827,38 +827,42 @@ export const ProfilePage: React.FC<{
                 {serverMatches.map((match) => (
                   <li
                     key={match.id}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
+                    className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/60"
                   >
-                    <ResultChip result={match.result} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm text-dark-on-surface-variant truncate">
-                        <span className="font-medium text-dark-on-surface">{match.playerDeckName}</span>
-                        <span className="text-dark-outline"> vs </span>
-                        {match.opponentDeckName}
-                      </p>
-                      <p className="text-xs font-arena-mono text-dark-outline mt-0.5 tabular-nums">
-                        {match.turns} turns · {formatServerDate(match.createdAt)}
-                      </p>
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <ResultChip result={match.result} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-dark-on-surface-variant break-words sm:truncate">
+                          <span className="font-medium text-dark-on-surface">{match.playerDeckName}</span>
+                          <span className="text-dark-outline"> vs </span>
+                          {match.opponentDeckName}
+                        </p>
+                        <p className="text-xs font-arena-mono text-dark-outline mt-0.5 tabular-nums">
+                          {match.turns} turns · {formatServerDate(match.createdAt)}
+                        </p>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onRematch?.(match.opponentDeckName)}
-                      aria-label={`Rematch against ${match.opponentDeckName}`}
-                      title="Rematch"
-                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Rematch
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMatch(match.id)}
-                      disabled={deletingMatchId === match.id}
-                      aria-label={`Delete duel against ${match.opponentDeckName}`}
-                      title="Delete"
-                      className="shrink-0 p-2 rounded-lg text-dark-outline hover:text-dark-error hover:bg-dark-error-container/35 border border-transparent hover:border-dark-error/45 transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center justify-end gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onRematch?.(match.opponentDeckName)}
+                        aria-label={`Rematch against ${match.opponentDeckName}`}
+                        title="Rematch"
+                        className="min-h-[40px] sm:min-h-0 shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-display font-bold uppercase tracking-wider text-dark-secondary border border-dark-secondary/45 hover:bg-dark-secondary-container/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 shrink-0" /> Rematch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMatch(match.id)}
+                        disabled={deletingMatchId === match.id}
+                        aria-label={`Delete duel against ${match.opponentDeckName}`}
+                        title="Delete"
+                        className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 flex items-center justify-center shrink-0 p-2 rounded-lg text-dark-outline hover:text-dark-error hover:bg-dark-error-container/35 border border-transparent hover:border-dark-error/45 transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -883,12 +887,12 @@ export const ProfilePage: React.FC<{
                authed branch. The password prompt reuses AuthModal styling; on
                success the flow flips to 'confirmed' (brief "Account deleted"),
                the auth hook clears the session, and the guest hero renders. */}
-           <div className="rounded-2xl bg-dark-surface-container-low border border-dark-error/45 p-5">
-             <div className="flex items-center gap-3 mb-1">
-               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-error-container/35 border border-dark-error/45 text-dark-error">
+           <div className="rounded-2xl bg-dark-surface-container-low border border-dark-error/45 p-4 sm:p-5">
+             <div className="flex items-start gap-3 mb-2">
+               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-dark-error-container/35 border border-dark-error/45 text-dark-error shrink-0">
                  <Trash2 className="w-5 h-5" />
                </div>
-               <div>
+               <div className="min-w-0">
                  <h2 className="font-display font-bold text-lg tracking-wider text-dark-on-surface">
                    Danger Zone
                  </h2>
@@ -921,9 +925,9 @@ export const ProfilePage: React.FC<{
                      setDeletePassword('');
                      deleteFlow.open();
                    }}
-                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                   className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider text-dark-error border border-dark-error/45 hover:bg-dark-error-container/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                  >
-                   <Trash2 className="w-3.5 h-3.5" /> Delete Account
+                   <Trash2 className="w-3.5 h-3.5 shrink-0" /> Delete Account
                  </button>
 
                  {deleteFlow.state === 'error' && (
@@ -939,7 +943,7 @@ export const ProfilePage: React.FC<{
                while the flow is in the 'prompt' state. */}
             {(deleteFlow.state === 'prompt' || deleteFlow.state === 'deleting' || deleteFlow.state === 'error') && (
              <div
-               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-surface-container-lowest/80 backdrop-blur-md"
+               className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-dark-surface-container-lowest/80 backdrop-blur-md"
                onClick={handleDeleteCancel}
                role="presentation"
              >
@@ -948,10 +952,10 @@ export const ProfilePage: React.FC<{
                  aria-modal="true"
                  aria-labelledby="delete-account-modal-title"
                  onClick={(event) => event.stopPropagation()}
-                 className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-6 shadow-2xl"
+                 className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl shadow-2xl"
                >
-                 <div className="flex items-start justify-between gap-4 mb-5">
-                   <div>
+                 <div className="shrink-0 flex items-start justify-between gap-4 px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4 border-b border-dark-outline-variant/60">
+                   <div className="min-w-0">
                      <h2
                        id="delete-account-modal-title"
                        className="font-display font-bold text-lg tracking-wider text-dark-on-surface"
@@ -966,7 +970,7 @@ export const ProfilePage: React.FC<{
                      type="button"
                      onClick={handleDeleteCancel}
                      aria-label="Close"
-                     className="p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                     className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 rounded-lg text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                    >
                      <X className="w-4 h-4" />
                    </button>
@@ -978,7 +982,7 @@ export const ProfilePage: React.FC<{
                      if (deleteFlow.state === 'deleting') return;
                      void handleDeleteSubmit();
                    }}
-                   className="space-y-4"
+                   className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-4 py-4 sm:px-6 sm:py-5 space-y-4"
                  >
                    <div>
                      <label htmlFor="delete-account-password" className={LABEL_CLASS}>
@@ -1001,18 +1005,18 @@ export const ProfilePage: React.FC<{
                      </p>
                    )}
 
-                   <div className="flex items-center gap-2">
+                   <div className="flex flex-wrap items-center gap-2">
                      <button
                        type="submit"
                        disabled={deleteFlow.state === 'deleting'}
-                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-dark-error text-dark-on-error font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                       className="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-dark-error text-dark-on-error font-display font-bold tracking-wider uppercase text-sm shadow-md hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                      >
                        {deleteFlow.state === 'deleting' ? 'Deleting…' : 'Confirm Delete'}
                      </button>
                      <button
                        type="button"
                        onClick={handleDeleteCancel}
-                       className="px-4 py-2.5 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                       className="min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-display font-bold tracking-wider uppercase text-dark-on-surface-variant border border-dark-outline-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                      >
                        Cancel
                      </button>

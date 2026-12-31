@@ -31,11 +31,11 @@ export const StoreTab: React.FC = () => {
   }, [refresh]);
 
   return (
-    <div className="flex flex-col gap-5 max-w-6xl mx-auto w-full">
+    <div className="flex flex-col gap-5 max-w-6xl mx-auto w-full min-w-0 pb-[env(safe-area-inset-bottom)]">
       {error && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-500/10 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200"
+          className="rounded-xl bg-rose-500/10 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200 break-words"
         >
           {error}
         </div>

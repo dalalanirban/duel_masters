@@ -26,7 +26,7 @@ import {
 const LABEL_CLASS =
   'block text-[10px] font-display font-semibold tracking-wider text-dark-on-surface-variant uppercase mb-1';
 const INPUT_CLASS =
-  'w-full px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
+  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant text-base sm:text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none focus:border-dark-primary/70 focus-visible:ring-2 focus-visible:ring-dark-primary/70';
 
 const SET_OPTIONS = (setsData as { id: string; code: string; name: string; fullName: string }[]).map((s) => ({
   id: s.id,
@@ -172,7 +172,7 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full text-dark-on-surface-variant font-display font-semibold">
+      <div className="flex items-center justify-center py-12 px-4 text-center text-dark-on-surface-variant font-display font-semibold">
         Loading Store…
       </div>
     );
@@ -180,26 +180,26 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
 
   if (!profile) {
     return (
-      <div className="flex items-center justify-center h-full text-dark-on-surface-variant font-body">
+      <div className="flex items-center justify-center py-12 px-4 text-center text-dark-on-surface-variant font-body">
         No Gacha profile available.
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1500px] mx-auto p-4 md:p-6 space-y-8 font-body">
+    <div className="max-w-[1500px] w-full min-w-0 mx-auto p-0 sm:p-2 md:p-6 space-y-6 sm:space-y-8 font-body overflow-x-clip">
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-dark-secondary" />
+          <Sparkles className="w-5 h-5 text-dark-secondary shrink-0" />
           <h2 className="font-display text-lg md:text-xl font-bold text-dark-on-surface">
             Starter Choice
           </h2>
         </div>
 
         {isStarterPromptVisible(profile) ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             {/* Grant 10 starter packs split across any combination of sets */}
-            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
               <p className="text-xs text-dark-on-surface-variant">
                 Split your 10 starter packs across any sets you choose. Select how many of
                 each set you want.
@@ -208,27 +208,27 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                 {SET_OPTIONS.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest px-3 py-2"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest px-3 py-2.5 sm:py-2"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-dark-surface-container-high border border-dark-outline-variant/60 font-arena-mono text-[10px] font-semibold text-dark-secondary tabular-nums">
+                    <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-dark-surface-container-high border border-dark-outline-variant/60 font-arena-mono text-[10px] font-semibold text-dark-secondary tabular-nums mt-0.5 sm:mt-0">
                         {s.code}
                       </span>
-                      <span className="font-display font-semibold text-sm text-dark-on-surface leading-snug">
+                      <span className="font-display font-semibold text-sm text-dark-on-surface leading-snug break-words min-w-0">
                         {s.shortName}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                       <button
                         type="button"
                         aria-label={`Decrease ${s.name} starter packs`}
-                        disabled={busy}
+                        disabled={busy || multiSelection[s.id] <= 0}
                         onClick={() => setSetCount(s.id, multiSelection[s.id] - 1)}
-                        className="flex items-center justify-center w-7 h-7 rounded-lg bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-primary hover:text-dark-on-primary transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                        className="flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-primary hover:text-dark-on-primary transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                       >
                         -
                       </button>
-                      <span className="w-6 text-center text-sm font-arena-mono font-bold text-dark-on-surface tabular-nums">
+                      <span className="w-7 sm:w-6 text-center text-sm font-arena-mono font-bold text-dark-on-surface tabular-nums">
                         {multiSelection[s.id]}
                       </span>
                       <button
@@ -236,7 +236,7 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                         aria-label={`Increase ${s.name} starter packs`}
                         disabled={busy || multiSelection[s.id] >= STARTER_PACK_TOTAL}
                         onClick={() => setSetCount(s.id, multiSelection[s.id] + 1)}
-                        className="flex items-center justify-center w-7 h-7 rounded-lg bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-primary hover:text-dark-on-primary transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                        className="flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-primary hover:text-dark-on-primary transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                       >
                         +
                       </button>
@@ -244,25 +244,25 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums">
-                  <Package className="w-3.5 h-3.5" />
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3">
+                <div className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums whitespace-nowrap">
+                  <Package className="w-3.5 h-3.5 shrink-0" />
                   <span>{selectionTotal} / {STARTER_PACK_TOTAL} packs selected</span>
                 </div>
                 <button
                   type="button"
                   disabled={busy || selectionTotal !== STARTER_PACK_TOTAL}
                   onClick={grantStarterPacks}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                  className="w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 >
-                  <Package className="w-4 h-4" />
+                  <Package className="w-4 h-4 shrink-0" />
                   Grant 10 starter packs
                 </button>
               </div>
             </div>
 
             {/* Choose one preset starter deck */}
-            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+            <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
               <p className="text-xs text-dark-on-surface-variant">
                 Or start directly with one preset deck.
               </p>
@@ -273,12 +273,12 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                     type="button"
                     disabled={busy}
                     onClick={() => grantStarterDeck(id)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest text-sm text-dark-on-surface hover:border-dark-primary/60 hover:bg-dark-surface-container-high transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                    className="w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2.5 sm:py-2 rounded-lg border border-dark-outline-variant/60 bg-dark-surface-container-lowest text-sm text-dark-on-surface hover:border-dark-primary/60 hover:bg-dark-surface-container-high transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                   >
-                    <span className="font-display font-semibold text-left leading-snug">
+                    <span className="font-display font-semibold text-left leading-snug break-words min-w-0">
                       {getStarterDeckLabel(id)}
                     </span>
-                    <Gift className="w-4 h-4 text-dark-secondary" />
+                    <Gift className="w-4 h-4 text-dark-secondary shrink-0" />
                   </button>
                 ))}
               </div>
@@ -311,16 +311,16 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Package className="w-5 h-5 text-dark-secondary" />
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Package className="w-5 h-5 text-dark-secondary shrink-0" />
             <h2 className="font-display text-lg md:text-xl font-bold text-dark-on-surface">
               Daily Pack Opener
             </h2>
           </div>
           {collection && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums whitespace-nowrap shrink-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {Object.values(collection.ownedCards).reduce((a, b) => a + b, 0)} owned
               </span>
@@ -328,9 +328,9 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
           )}
         </div>
 
-        <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-5 space-y-4">
+        <div className="rounded-2xl border border-dark-outline-variant bg-dark-surface-container-low p-4 sm:p-5 space-y-4 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-            <div>
+            <div className="min-w-0">
               <label className={LABEL_CLASS}>Set to open</label>
               <select
                 aria-label="Daily pack set"
@@ -346,8 +346,8 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
               </select>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-dark-secondary-container/25 border border-dark-secondary/45 text-xs font-arena-mono font-bold text-dark-secondary tabular-nums whitespace-nowrap shrink-0">
                 <span>
                   {computeRemainingDailyPacks(profile, today)} of{' '}
                   {MAX_DAILY_PACKS} today
@@ -357,7 +357,7 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
                 type="button"
                 disabled={busy || isPackOpenDisabled(profile, today)}
                 onClick={openPack}
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                className="min-h-[44px] sm:min-h-[40px] flex items-center justify-center gap-2 px-5 py-2.5 sm:py-2 rounded-xl font-display font-bold text-sm bg-dark-secondary text-dark-on-secondary hover:brightness-110 shadow-md transition-all disabled:opacity-60 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
                 Open Pack
               </button>
@@ -365,14 +365,14 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
           </div>
 
           {isPackOpenDisabled(profile) && (
-            <div className="flex items-center gap-2 text-xs text-dark-tertiary bg-dark-tertiary-container/25 border border-dark-tertiary/45 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-dark-tertiary bg-dark-tertiary-container/25 border border-dark-tertiary/45 rounded-xl px-3 py-2 break-words">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>You've used your daily packs. Come back tomorrow.</span>
             </div>
           )}
 
           {error && (
-            <div className="flex items-center gap-2 text-xs text-dark-error bg-dark-error-container/35 border border-dark-error/45 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-dark-error bg-dark-error-container/35 border border-dark-error/45 rounded-xl px-3 py-2 break-words">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -384,15 +384,21 @@ export const StoreWorkspace: React.FC<{ profile?: GachaProfile | null; collectio
             <p className="text-xs text-dark-on-surface-variant font-display font-semibold uppercase tracking-wider">
               Pulls
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10 gap-4">
-              {pullCards.map(({ card, quantity }) => (
-                <DuelCard
-                  key={card?.id}
-                  card={card!}
-                  compact
-                  deckCount={quantity}
-                />
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10 gap-3 sm:gap-4">
+              {pullCards
+                .filter((entry): entry is { card: CardDefinition; quantity: number } => Boolean(entry.card))
+                .map(({ card, quantity }) => (
+                  <div
+                    key={card.id}
+                    className="min-w-0 flex justify-center [&>*]:!w-full [&>*]:max-w-[9rem]"
+                  >
+                    <DuelCard
+                      card={card}
+                      compact
+                      deckCount={quantity}
+                    />
+                  </div>
+                ))}
             </div>
           </div>
         )}
