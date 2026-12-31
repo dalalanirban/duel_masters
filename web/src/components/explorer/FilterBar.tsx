@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Civilization, CardType, CardFilterOptions, SetDefinition } from '../../types/card';
 import { getRegisteredCardCatalog } from '../../data/cardCatalogCore';
 import { CivilizationIcon } from '../card/CivilizationIcon';
@@ -16,7 +16,8 @@ import {
   Combine,
   Skull,
   Flame,
-  Swords
+  Swords,
+  SlidersHorizontal
 } from 'lucide-react';
 
 interface Props {
@@ -61,6 +62,7 @@ export const FilterBar: React.FC<Props> = ({
   sets,
   allRaces
 }) => {
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const catalog = getRegisteredCardCatalog();
   const availableSets = sets ?? catalog?.sets ?? [];
   const availableRaces = allRaces ?? catalog?.allRaces ?? [];
@@ -99,47 +101,100 @@ export const FilterBar: React.FC<Props> = ({
     });
   };
 
-  const isFiltered =
-    Boolean(filters.searchQuery) ||
-    Boolean(filters.set && filters.set !== 'all') ||
-    Boolean(filters.race && filters.race !== 'all') ||
-    Boolean(filters.civilizations && filters.civilizations.length > 0) ||
-    Boolean(filters.cardTypes && filters.cardTypes.length > 0) ||
-    Boolean(filters.keywords && filters.keywords.length > 0) ||
-    Boolean(filters.isShieldTrigger) ||
-    Boolean(filters.isBlocker) ||
-    Boolean(filters.isSlayer) ||
-    Boolean(filters.isDoubleBreaker) ||
-    Boolean(filters.isPowerAttacker);
+  const activePanelFilterCount =
+    (filters.set && filters.set !== 'all' ? 1 : 0) +
+    (filters.race && filters.race !== 'all' ? 1 : 0) +
+    (filters.civilizations?.length || 0) +
+    (filters.cardTypes && filters.cardTypes.length > 0 ? 1 : 0) +
+    (filters.keywords?.length || 0) +
+    (filters.isShieldTrigger ? 1 : 0) +
+    (filters.isBlocker ? 1 : 0) +
+    (filters.isSlayer ? 1 : 0) +
+    (filters.isDoubleBreaker ? 1 : 0) +
+    (filters.isPowerAttacker ? 1 : 0);
+
+  const isFiltered = Boolean(filters.searchQuery) || activePanelFilterCount > 0;
 
   return (
-    <div className="relative z-30 bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-4 shadow-xl space-y-3.5">
+    <div className="relative z-30 bg-dark-surface-container-low border border-dark-outline-variant rounded-2xl p-3 lg:p-4 shadow-xl space-y-3 lg:space-y-3.5">
       {/* Row 1: Search & Toolbar Controls */}
-      <div className="flex flex-col 2xl:flex-row gap-3 items-stretch 2xl:items-center justify-between">
+      <div className="flex flex-col 2xl:flex-row gap-2.5 lg:gap-3 items-stretch 2xl:items-center justify-between">
         {/* Search Input */}
         <div className="relative flex-1 min-w-0 2xl:max-w-lg">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-on-surface-variant" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-on-surface-variant pointer-events-none" />
           <input
             type="text"
             value={filters.searchQuery || ''}
             onChange={e => onChange({ ...filters, searchQuery: e.target.value })}
             placeholder="Search by name, race, or rules text..."
-            className="w-full pl-9 pr-8 py-2 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant text-sm font-body text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-all"
+            aria-label="Search cards"
+            className="w-full min-h-[44px] lg:min-h-0 pl-9 pr-10 lg:pr-8 py-2.5 lg:py-2 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant text-base lg:text-sm font-body text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 transition-all"
           />
           {filters.searchQuery && (
             <button
+              type="button"
               onClick={() => onChange({ ...filters, searchQuery: '' })}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+              aria-label="Clear search"
+              className="absolute right-1.5 lg:right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[34px] min-h-[34px] lg:min-w-0 lg:min-h-0 p-1 lg:p-0.5 rounded-full hover:bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Dropdowns, Count Badge, & Reset Button */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0 relative z-40">
-          {/* Integrated Count & Reset Badge */}
-          <div className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/80 font-arena-mono tabular-nums text-xs text-dark-on-surface-variant shrink-0">
+        {/* Mobile (< lg) Compact Filters Toggle Row */}
+        <div className="flex lg:hidden items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsMobileFiltersOpen(prev => !prev)}
+            aria-expanded={isMobileFiltersOpen}
+            aria-controls="explorer-collapsible-filters"
+            className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl border text-xs font-display font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+              isMobileFiltersOpen || activePanelFilterCount > 0
+                ? 'bg-dark-primary-container/25 border-dark-primary/60 text-dark-primary'
+                : 'bg-dark-surface-container-lowest border-dark-outline-variant text-dark-on-surface-variant'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" />
+            <span>Filters</span>
+            {activePanelFilterCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-primary text-dark-on-primary font-arena-mono tabular-nums text-[11px] font-bold">
+                {activePanelFilterCount}
+              </span>
+            )}
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                isMobileFiltersOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          <div className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/80 font-arena-mono tabular-nums text-xs text-dark-on-surface-variant shrink-0">
+            <span className="text-dark-secondary font-bold">{totalMatches}</span>
+            <span className="text-dark-outline font-body">cards</span>
+            {isFiltered && (
+              <>
+                <span className="text-dark-outline-variant">|</span>
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="flex items-center gap-1 text-dark-primary hover:text-dark-on-primary-container transition-colors font-body font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 rounded px-1 py-1"
+                  title="Reset all filters"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Dropdowns, Count Badge, & Reset Button (desktop inline, mobile collapsible) */}
+        <div
+          id="explorer-collapsible-filters"
+          className={`${isMobileFiltersOpen ? 'flex' : 'hidden lg:flex'} flex-wrap items-center gap-2 min-w-0 relative z-40`}
+        >
+          {/* Integrated Count & Reset Badge (desktop) */}
+          <div className="hidden lg:flex items-center gap-1.5 h-9 px-3 rounded-xl bg-dark-surface-container-lowest border border-dark-outline-variant/80 font-arena-mono tabular-nums text-xs text-dark-on-surface-variant shrink-0">
             <span className="text-dark-secondary font-bold">{totalMatches}</span>
             <span className="text-dark-outline font-body">cards</span>
             {isFiltered && (
@@ -162,7 +217,8 @@ export const FilterBar: React.FC<Props> = ({
             <select
               value={filters.set || 'all'}
               onChange={e => onChange({ ...filters, set: e.target.value === 'all' ? undefined : e.target.value })}
-              className={`w-full sm:w-auto max-w-full truncate h-9 pl-3 pr-8 text-xs font-body bg-dark-surface-container-lowest border rounded-xl text-dark-on-surface focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 cursor-pointer hover:border-dark-outline/60 transition-colors appearance-none font-medium ${
+              aria-label="Filter by set"
+              className={`w-full sm:w-auto max-w-full truncate min-h-[44px] lg:min-h-0 lg:h-9 pl-3 pr-8 text-base lg:text-xs font-body bg-dark-surface-container-lowest border rounded-xl text-dark-on-surface focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 cursor-pointer hover:border-dark-outline/60 transition-colors appearance-none font-medium ${
                 filters.set && filters.set !== 'all' ? 'border-dark-primary/65 text-dark-primary font-semibold' : 'border-dark-outline-variant'
               }`}
             >
@@ -188,7 +244,8 @@ export const FilterBar: React.FC<Props> = ({
             <select
               value={filters.sortBy || 'id-asc'}
               onChange={e => onChange({ ...filters, sortBy: e.target.value as any })}
-              className={`w-full sm:w-auto max-w-full truncate h-9 pl-3 pr-8 text-xs font-body bg-dark-surface-container-lowest border rounded-xl text-dark-on-surface focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 cursor-pointer hover:border-dark-outline/60 transition-colors appearance-none font-medium ${
+              aria-label="Sort cards"
+              className={`w-full sm:w-auto max-w-full truncate min-h-[44px] lg:min-h-0 lg:h-9 pl-3 pr-8 text-base lg:text-xs font-body bg-dark-surface-container-lowest border rounded-xl text-dark-on-surface focus:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 cursor-pointer hover:border-dark-outline/60 transition-colors appearance-none font-medium ${
                 filters.sortBy && filters.sortBy !== 'id-asc' ? 'border-dark-primary/65 text-dark-primary font-semibold' : 'border-dark-outline-variant'
               }`}
             >
@@ -203,23 +260,26 @@ export const FilterBar: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Row 2: Civilizations, Card Types, and Mechanics */}
-      <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-dark-outline-variant/70">
+      {/* Row 2: Civilizations, Card Types, and Mechanics (desktop always shown, mobile collapsible) */}
+      <div className={`${isMobileFiltersOpen ? 'flex' : 'hidden lg:flex'} flex-wrap items-center gap-2.5 pt-3 border-t border-dark-outline-variant/70`}>
         {/* Civilizations */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {CIVILIZATIONS.map(civ => {
             const isActive = (filters.civilizations || []).includes(civ);
             const style = CIV_BTN_COLORS[civ];
             return (
               <button
+                type="button"
                 key={civ}
                 onClick={() => toggleCiv(civ)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                aria-pressed={isActive}
+                className={`flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 px-2.5 py-1.5 lg:py-1 rounded-lg border text-xs font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   isActive ? style.active : style.inactive
                 }`}
                 title={`Filter by ${civ}`}
+                aria-label={`Filter by ${civ}`}
               >
-                <CivilizationIcon civilization={civ} className="w-3.5 h-3.5" />
+                <CivilizationIcon civilization={civ} className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                 <span className="hidden sm:inline">{civ}</span>
               </button>
             );
@@ -236,9 +296,10 @@ export const FilterBar: React.FC<Props> = ({
             const isActive = (type === 'All' && !current) || current === type;
             return (
               <button
+                type="button"
                 key={type}
                 onClick={() => setCardType(type)}
-                className={`px-2.5 py-1 rounded-md text-xs font-body font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                className={`min-h-[38px] lg:min-h-0 px-3 lg:px-2.5 py-1.5 lg:py-1 rounded-md text-xs font-body font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                   isActive
                     ? 'bg-dark-primary text-dark-on-primary shadow-sm'
                     : 'text-dark-on-surface-variant hover:text-dark-on-surface'
@@ -258,7 +319,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleKeyword('evolution')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               isKeywordActive('evolution')
                 ? 'bg-dark-secondary-container/25 border-dark-secondary text-dark-secondary font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -270,7 +331,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleKeyword('survivor')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               isKeywordActive('survivor')
                 ? 'bg-civ-nature/20 border-civ-nature text-emerald-300 font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -282,7 +343,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleKeyword('charger')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               isKeywordActive('charger')
                 ? 'bg-dark-primary-container/30 border-dark-primary text-dark-primary font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -294,7 +355,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleKeyword('multi-civ')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               isKeywordActive('multi-civ')
                 ? 'bg-gradient-to-r from-civ-light/20 to-civ-water/20 border-dark-secondary text-dark-on-surface font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -306,7 +367,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleLegacyKeyword('isShieldTrigger')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               filters.isShieldTrigger
                 ? 'bg-civ-light/20 border-civ-light text-amber-300 font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -318,7 +379,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleLegacyKeyword('isBlocker')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               filters.isBlocker
                 ? 'bg-civ-water/20 border-civ-water text-sky-300 font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -330,7 +391,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleLegacyKeyword('isSlayer')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               filters.isSlayer
                 ? 'bg-civ-darkness/20 border-civ-darkness text-violet-300 font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -342,7 +403,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleLegacyKeyword('isDoubleBreaker')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               filters.isDoubleBreaker
                 ? 'bg-civ-fire/20 border-civ-fire text-orange-300 font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'
@@ -354,7 +415,7 @@ export const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => toggleLegacyKeyword('isPowerAttacker')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+            className={`flex items-center gap-1 min-h-[36px] lg:min-h-0 px-2.5 lg:px-2 py-1.5 lg:py-1 rounded-lg text-[11px] border font-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
               filters.isPowerAttacker
                 ? 'bg-dark-tertiary-container/30 border-dark-tertiary text-dark-tertiary font-bold shadow-sm'
                 : 'bg-dark-surface-container-lowest border-dark-outline-variant/80 text-dark-on-surface-variant hover:text-dark-on-surface hover:border-dark-outline/60'

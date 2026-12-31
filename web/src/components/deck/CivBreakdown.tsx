@@ -94,12 +94,12 @@ export const CivBreakdown: React.FC<Props> = ({ items }) => {
       )}
 
       {/* Shield Trigger Count */}
-      <div className="flex items-center justify-between p-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/70">
-        <div className="flex items-center gap-1.5">
-          <Zap className="w-4 h-4 text-dark-secondary fill-dark-secondary/20" />
-          <span className="text-xs font-body font-semibold text-dark-on-surface">Shield Triggers</span>
+      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/70">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Zap className="w-4 h-4 text-dark-secondary fill-dark-secondary/20 shrink-0" />
+          <span className="text-xs font-body font-semibold text-dark-on-surface truncate">Shield Triggers</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-sm font-arena-mono tabular-nums font-bold text-dark-secondary">{triggerCount}</span>
           <span className="text-[10px] font-body text-dark-on-surface-variant">
             {triggerCount >= 4 && triggerCount <= 8

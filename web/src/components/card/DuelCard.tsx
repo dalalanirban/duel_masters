@@ -46,14 +46,16 @@ export const DuelCard: React.FC<Props> = ({
 
   return (
     <div
-      onClick={() => onClick?.(card)}
-      className={`group relative flex flex-col items-center justify-between transition-all duration-200 cursor-pointer select-none ${
-        compact ? 'w-36' : 'w-full max-w-[192px] sm:w-52 sm:max-w-none'
+      className={`group relative flex flex-col items-center justify-between transition-all duration-200 select-none ${
+        compact ? 'w-full max-w-[144px]' : 'w-full max-w-[192px] sm:w-52 sm:max-w-none'
       }`}
     >
       {/* Authentic Physical Card Image */}
-      <div
-        className={`relative w-full aspect-[491/682] rounded-xl overflow-hidden shadow-lg shadow-dark-surface-container-lowest/80 group-hover:shadow-xl group-hover:-translate-y-1 transition-all duration-200 bg-dark-surface-container-lowest ${
+      <button
+        type="button"
+        onClick={() => onClick?.(card)}
+        aria-label={`Inspect ${card.name}`}
+        className={`relative block w-full text-left aspect-[491/682] rounded-xl overflow-hidden shadow-lg shadow-dark-surface-container-lowest/80 group-hover:shadow-xl group-hover:-translate-y-1 transition-all duration-200 bg-dark-surface-container-lowest cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/80 ${
           deckCount > 0
             ? 'ring-1 ring-dark-secondary/70 border border-dark-secondary/50'
             : isMultiCiv
@@ -112,7 +114,7 @@ export const DuelCard: React.FC<Props> = ({
             </div>
           )}
         </div>
-      </div>
+      </button>
 
       {/* Sleek Deck Controls Underneath Card */}
       {!compact && (
@@ -123,7 +125,7 @@ export const DuelCard: React.FC<Props> = ({
               type="button"
               disabled
               aria-label={`Max 4 copies of ${card.name} already in deck`}
-              className={`w-full flex items-center justify-center py-1 px-3 rounded-lg font-arena-mono tabular-nums font-bold text-xs border shadow-sm select-none cursor-not-allowed opacity-85 ${
+              className={`w-full flex items-center justify-center min-h-[40px] sm:min-h-0 py-2 sm:py-1 px-2 sm:px-3 rounded-lg font-arena-mono tabular-nums font-bold text-xs border shadow-sm select-none cursor-not-allowed opacity-85 ${
                 effectiveCanonicalCount > 4
                   ? 'bg-dark-error-container/45 border-dark-error/60 text-dark-error'
                   : 'bg-dark-surface-container-low border-dark-secondary/45 text-dark-secondary'
@@ -135,11 +137,11 @@ export const DuelCard: React.FC<Props> = ({
           ) : deckCount === 0 ? (
             /* 1. Not in deck yet (or partial copies in other printings): '+ Add to Deck' */
             showsOwnedCount ? (
-              /* GACHA mode: wrap in a row so the owned badge sits beside the button */
-              <div className="w-full flex items-center justify-between gap-1.5">
+              /* GACHA mode: stack on narrow mobile so button & owned badge never crowd */
+              <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-1.5">
                 {showsOwnedCount && (
                   <span
-                    className="text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container-low border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
+                    className="self-center sm:self-auto text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container-low border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
                     title={`You own ${ownedCount} copies of ${card.name}`}
                   >
                     {ownedCount} owned
@@ -149,24 +151,24 @@ export const DuelCard: React.FC<Props> = ({
                   type="button"
                   onClick={() => onAdd?.(card)}
                   disabled={!canAdd}
-                  className={`w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant/80 shadow-sm transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                  className={`w-full flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 py-2 sm:py-1 px-2.5 sm:px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low text-dark-on-surface-variant border border-dark-outline-variant/80 shadow-sm transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
                     canAdd
                       ? 'hover:bg-dark-primary hover:text-dark-on-primary hover:border-dark-primary'
                       : 'opacity-50 cursor-not-allowed'
                   }`}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
                   {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
                 </button>
               </div>
             ) : (
-              /* STANDARD mode: original bare button, byte-for-byte unchanged */
+              /* STANDARD mode: bare button with comfortable mobile touch target */
               <button
                 type="button"
                 onClick={() => onAdd?.(card)}
-                className="w-full flex items-center justify-center gap-1.5 py-1 px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low hover:bg-dark-primary hover:text-dark-on-primary text-dark-on-surface-variant border border-dark-outline-variant/80 hover:border-dark-primary transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                className="w-full flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 py-2 sm:py-1 px-2.5 sm:px-3 rounded-lg font-body font-semibold text-xs bg-dark-surface-container-low hover:bg-dark-primary hover:text-dark-on-primary text-dark-on-surface-variant border border-dark-outline-variant/80 hover:border-dark-primary transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 shrink-0" />
                 {hasMixedPrintings ? `Add (${effectiveCanonicalCount}/4)` : 'Add to Deck'}
               </button>
             )
@@ -183,10 +185,11 @@ export const DuelCard: React.FC<Props> = ({
                   e.stopPropagation();
                   onRemove?.(card);
                 }}
-                className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                aria-label={`Remove 1 copy of ${card.name}`}
+                className="flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
                 title="Remove 1 copy"
               >
-                <Minus className="w-3 h-3" />
+                <Minus className="w-4 h-4 sm:w-3 sm:h-3" />
               </button>
               <span
                 className={`font-arena-mono tabular-nums font-bold text-xs px-2 flex-1 text-center select-none ${
@@ -205,50 +208,69 @@ export const DuelCard: React.FC<Props> = ({
             </div>
           ) : (
             /* 3. Already added (1 to 3 canonical copies): Sleek segmented Obsidian controller */
-            <div className="flex items-center justify-between w-full bg-dark-surface-container-low border border-dark-primary/45 rounded-lg p-0.5 shadow-sm">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemove?.(card);
-                }}
-                className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
-                title="Remove 1 copy"
-              >
-                <Minus className="w-3 h-3" />
-              </button>
-
-              <span
-                onClick={() => onAdd?.(card)}
-                className="font-arena-mono tabular-nums font-bold text-xs text-dark-primary hover:text-dark-on-primary-container px-2 flex-1 text-center select-none cursor-pointer transition-colors"
-                title="Click to add copy"
-              >
-                {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount} in deck`}
-              </span>
-
+            <div className="space-y-1 sm:space-y-0">
               {showsOwnedCount && (
-                <span
-                  className="text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
-                  title={`You own ${ownedCount} copies of ${card.name}`}
-                >
-                  {ownedCount} owned
-                </span>
+                <div className="flex sm:hidden justify-center">
+                  <span
+                    className="text-[10px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container border border-dark-outline-variant/70 px-1.5 py-0.5 rounded"
+                    title={`You own ${ownedCount} copies of ${card.name}`}
+                  >
+                    {ownedCount} owned
+                  </span>
+                </div>
               )}
+              <div className="flex items-center justify-between w-full bg-dark-surface-container-low border border-dark-primary/45 rounded-lg p-0.5 shadow-sm">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove?.(card);
+                  }}
+                  aria-label={`Remove 1 copy of ${card.name}`}
+                  className="flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-1 rounded bg-dark-surface-container-high hover:bg-dark-error-container/50 hover:text-dark-error text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+                  title="Remove 1 copy"
+                >
+                  <Minus className="w-4 h-4 sm:w-3 sm:h-3" />
+                </button>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAdd?.(card);
-                }}
-                disabled={!canAdd}
-                className={`p-1 rounded bg-dark-primary hover:brightness-110 text-dark-on-primary transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
-                  showsOwnedCount && !canAdd ? 'opacity-40 cursor-not-allowed' : ''
-                }`}
-                title={canAdd ? 'Add another copy' : `Cannot add: you only own ${ownedCount} of ${card.name}`}
-              >
-                <Plus className="w-3 h-3" />
-              </button>
+                <span
+                  onClick={() => onAdd?.(card)}
+                  className="font-arena-mono tabular-nums font-bold text-xs text-dark-primary hover:text-dark-on-primary-container px-1 sm:px-2 flex-1 text-center select-none cursor-pointer transition-colors"
+                  title="Click to add copy"
+                >
+                  <span className="sm:hidden">
+                    {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount}/4`}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {hasMixedPrintings ? `${deckCount} (${effectiveCanonicalCount}/4)` : `${deckCount} in deck`}
+                  </span>
+                </span>
+
+                {showsOwnedCount && (
+                  <span
+                    className="hidden sm:inline text-[11px] font-arena-mono tabular-nums font-bold text-dark-on-surface-variant bg-dark-surface-container border border-dark-outline-variant/70 px-1.5 py-0.5 rounded shrink-0"
+                    title={`You own ${ownedCount} copies of ${card.name}`}
+                  >
+                    {ownedCount} owned
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAdd?.(card);
+                  }}
+                  disabled={!canAdd}
+                  aria-label={`Add another copy of ${card.name}`}
+                  className={`flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:p-1 rounded bg-dark-primary hover:brightness-110 text-dark-on-primary transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70 ${
+                    showsOwnedCount && !canAdd ? 'opacity-40 cursor-not-allowed' : ''
+                  }`}
+                  title={canAdd ? 'Add another copy' : `Cannot add: you only own ${ownedCount} of ${card.name}`}
+                >
+                  <Plus className="w-4 h-4 sm:w-3 sm:h-3" />
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -99,17 +99,19 @@ export const DeckCardItem: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onDecrement(card)}
-          className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-surface-container-highest hover:text-dark-on-surface text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          aria-label={`Remove 1 copy of ${card.name}`}
+          className="flex items-center justify-center min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 lg:p-1 rounded bg-dark-surface-container-high hover:bg-dark-surface-container-highest hover:text-dark-on-surface text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title="Remove 1 copy"
         >
-          <Minus className="w-3 h-3" />
+          <Minus className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
         </button>
 
         <button
           type="button"
           onClick={() => onIncrement(card)}
           disabled={effectiveCanonicalCount >= 4 || isAddDisabled}
-          className="p-1 rounded bg-dark-surface-container-high hover:bg-dark-primary hover:text-dark-on-primary disabled:opacity-30 disabled:cursor-not-allowed text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          aria-label={`Add 1 copy of ${card.name}`}
+          className="flex items-center justify-center min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 lg:p-1 rounded bg-dark-surface-container-high hover:bg-dark-primary hover:text-dark-on-primary disabled:opacity-30 disabled:cursor-not-allowed text-dark-on-surface-variant transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title={
             isAddDisabled
               ? 'Card not in your Gacha collection'
@@ -118,16 +120,17 @@ export const DeckCardItem: React.FC<Props> = ({
                 : 'Add 1 copy'
           }
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
         </button>
 
         <button
           type="button"
           onClick={() => onRemoveAll(card)}
-          className="p-1 rounded hover:bg-dark-error-container/35 text-dark-outline hover:text-dark-error transition-colors ml-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
+          aria-label={`Remove all copies of ${card.name}`}
+          className="flex items-center justify-center min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 lg:p-1 rounded hover:bg-dark-error-container/35 text-dark-outline hover:text-dark-error transition-colors lg:ml-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70"
           title="Remove all copies from deck"
         >
-          <Trash2 className="w-3 h-3" />
+          <Trash2 className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
         </button>
       </div>
     </div>
