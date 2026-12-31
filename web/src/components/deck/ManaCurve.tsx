@@ -31,7 +31,7 @@ export const ManaCurve: React.FC<Props> = ({ items }) => {
         </span>
       </div>
 
-      <div className="grid grid-cols-8 gap-1.5 items-end h-20 pt-2 border-b border-dark-outline-variant/70">
+      <div className="grid grid-cols-8 gap-1 sm:gap-1.5 items-end h-20 pt-2 border-b border-dark-outline-variant/70">
         {[1, 2, 3, 4, 5, 6, 7, 8].map(cost => {
           const count = curve[cost] || 0;
           const heightPercent = totalCards > 0 ? (count / maxCount) * 100 : 0;
@@ -52,7 +52,7 @@ export const ManaCurve: React.FC<Props> = ({ items }) => {
         })}
       </div>
 
-      <div className="grid grid-cols-8 gap-1.5 text-center mt-1">
+      <div className="grid grid-cols-8 gap-1 sm:gap-1.5 text-center mt-1">
         {[1, 2, 3, 4, 5, 6, 7, '8+'].map(c => (
           <span key={String(c)} className="text-[10px] font-arena-mono tabular-nums text-dark-on-surface-variant">
             {c}

@@ -3,8 +3,66 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-dark-background text-dark-on-surface font-body antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .safe-pt {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-pl {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+  .safe-pr {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .safe-px {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .safe-py {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-p-modal {
+    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+  .touch-scroll-x {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .touch-scroll-y {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -75,6 +133,35 @@
   --arena-opp-pile-h: clamp(62px, 10.6dvh, 134px);
   --arena-player-pile-h: clamp(66px, 11.4dvh, 144px);
   --arena-hand-h: clamp(74px, 13.4dvh, 174px);
+}
+
+/* Mobile portrait tuning (< 640px): keep zones legible and touchable */
+@media (max-width: 639.98px) {
+  .kaijudo-arena {
+    --arena-rail-w: 100vw;
+    --arena-header-h: clamp(44px, 6dvh, 52px);
+    --arena-opp-hand-h: clamp(26px, 3.8dvh, 36px);
+    --arena-opp-mana-h: clamp(28px, 4.4dvh, 42px);
+    --arena-player-mana-h: clamp(42px, 6.4dvh, 62px);
+    --arena-shield-h: clamp(40px, 6.2dvh, 60px);
+    --arena-opp-pile-h: clamp(56px, 9.2dvh, 84px);
+    --arena-player-pile-h: clamp(60px, 10dvh, 92px);
+    --arena-hand-h: clamp(88px, 13.5dvh, 128px);
+  }
+}
+
+/* Short mobile landscape tuning (e.g. 844x390) */
+@media (max-height: 500px) and (max-width: 1023.98px) {
+  .kaijudo-arena {
+    --arena-header-h: clamp(36px, 10dvh, 42px);
+    --arena-opp-hand-h: clamp(20px, 5.5dvh, 26px);
+    --arena-opp-mana-h: clamp(22px, 6dvh, 28px);
+    --arena-player-mana-h: clamp(28px, 7.8dvh, 36px);
+    --arena-shield-h: clamp(28px, 7.8dvh, 36px);
+    --arena-opp-pile-h: clamp(46px, 12.5dvh, 58px);
+    --arena-player-pile-h: clamp(50px, 13.5dvh, 62px);
+    --arena-hand-h: clamp(64px, 17.5dvh, 80px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
